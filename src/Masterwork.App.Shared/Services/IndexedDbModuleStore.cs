@@ -18,9 +18,7 @@ public sealed class IndexedDbModuleStore(IJSRuntime js, IModuleLoader loader, IA
     // maps these PascalCase properties to/from the store's camelCase JSON keys.
     private sealed record ModuleMetaRecord(
         string Id,
-        string Title,
         string Version,
-        string? Description,
         string[] Languages,
         string Sha256,
         string? ManifestYaml,
@@ -38,9 +36,7 @@ public sealed class IndexedDbModuleStore(IJSRuntime js, IModuleLoader loader, IA
     // module's playable text, multiple MB for a full module, none of which the carousel/list uses).
     private sealed record ModuleMetaSummary(
         string Id,
-        string Title,
         string Version,
-        string? Description,
         string[] Languages,
         string Sha256,
         string? ManifestYaml
@@ -82,7 +78,10 @@ public sealed class IndexedDbModuleStore(IJSRuntime js, IModuleLoader loader, IA
                 _thumbnailBlobUrls.Add(thumbnailUrl);
             }
 
-            result.Add(new InstalledModule(m.Id, m.Version, m.Title, m.Description ?? "", m.Languages, m.Sha256, thumbnailUrl, manifest?.Dependencies ?? [], manifest?.DefaultLocale ?? ModuleLocales.Default, InstalledModule.VoiceLanguagesOf(manifest)));
+            result.Add(new InstalledModule(m.Id, m.Version, m.Languages, m.Sha256, thumbnailUrl, manifest?.Dependencies ?? [], manifest?.DefaultLocale ?? ModuleLocales.Default, InstalledModule.VoiceLanguagesOf(manifest))
+            {
+                Metadata = manifest?.Metadata ?? PackageMetadata.None,
+            });
         }
 
         return result;
@@ -195,7 +194,7 @@ public sealed class IndexedDbModuleStore(IJSRuntime js, IModuleLoader loader, IA
         var languages = ModuleLocales.SortedLocales(restextByLocale);
 
         var meta = new ModuleMetaRecord(
-            manifest.Id, manifest.Title, manifest.Version, manifest.Description, [.. languages], sha256,
+            manifest.Id, manifest.Version, [.. languages], sha256,
             manifestYaml, variablesYaml, [.. passageYamls], [.. overridePassageYamls], [.. layoutYamls],
             [.. additionalVariableYamls], restextByLocale, restextOverridesByLocale);
         await jsModule.InvokeVoidAsync("putModuleMeta", meta);
@@ -204,7 +203,10 @@ public sealed class IndexedDbModuleStore(IJSRuntime js, IModuleLoader loader, IA
         // always re-lists right after a successful install (to refresh the whole carousel), so
         // resolving a second blob URL here just to have it immediately superseded (and needing its own
         // tracking to avoid leaking it, on top of ListAsync's) isn't worth it.
-        return new InstalledModule(manifest.Id, manifest.Version, manifest.Title, manifest.Description ?? "", languages, sha256, Dependencies: manifest.Dependencies, DefaultLocale: manifest.DefaultLocale, VoiceLanguages: InstalledModule.VoiceLanguagesOf(manifest));
+        return new InstalledModule(manifest.Id, manifest.Version, languages, sha256, Dependencies: manifest.Dependencies, DefaultLocale: manifest.DefaultLocale, VoiceLanguages: InstalledModule.VoiceLanguagesOf(manifest))
+        {
+            Metadata = manifest.Metadata,
+        };
     }
 
     /// <inheritdoc/>

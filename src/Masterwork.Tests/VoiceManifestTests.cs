@@ -142,6 +142,30 @@ public class VoiceManifestTests
     }
 
     [Fact]
+    public void VoicePackManifest_LocalizedTitleAndDescription_ResolveInTheLocaleAskedFor()
+    {
+        var manifest = new VoicePackManifestParser().Parse("""
+            type: 'voices'
+            id: 'p'
+            title:
+              - en-US: 'English narration'
+              - fr-CA: 'Narration anglaise'
+            description:
+              - en-US: 'Two readers.'
+              - fr-CA: 'Deux lecteurs.'
+            version: '1.0.0'
+            for:
+              id: 'm'
+              min_version: '1.0.0'
+            """);
+
+        Assert.Equal("English narration", manifest.Title);
+        Assert.Equal("Narration anglaise", manifest.Metadata.TitleIn("fr-CA"));
+        Assert.Equal("Deux lecteurs.", manifest.Metadata.DescriptionIn("fr-CA"));
+        Assert.Equal("Two readers.", manifest.Metadata.DescriptionIn("de-DE"));
+    }
+
+    [Fact]
     public void VoicePackManifest_MissingFor_Throws()
     {
         Assert.Throws<MwsParseException>(() => new VoicePackManifestParser().Parse("""

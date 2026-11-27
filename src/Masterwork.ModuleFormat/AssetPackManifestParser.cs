@@ -20,13 +20,18 @@ public sealed class AssetPackManifestParser : IAssetPackManifestParser
             ctx.Warn("unexpected_format_version", $"manifest declares format '{format}', expected '{MwsFormatVersion.Current}' — may be stale output from an older extractor/hand-authored file");
         }
 
+        var defaultLocale = root.GetString("default_locale", ctx) ?? ModuleLocales.Default;
+        var title = LocalizedText.ReadRequired(root, "title", ctx);
+        var description = LocalizedText.ReadOptional(root, "description", ctx);
+
         var manifest = new AssetPackManifest
         {
             Id = root.GetRequiredString("id", ctx),
-            Title = root.GetRequiredString("title", ctx),
-            Description = root.GetString("description", ctx),
+            Title = title.Resolve(null, defaultLocale)!,
+            Description = description.Resolve(null, defaultLocale),
+            Metadata = new PackageMetadata(title, description, LocalizedText.None, defaultLocale),
             Version = root.GetRequiredString("version", ctx),
-            DefaultLocale = root.GetString("default_locale", ctx) ?? ModuleLocales.Default,
+            DefaultLocale = defaultLocale,
             Format = format,
         };
 

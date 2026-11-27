@@ -147,13 +147,13 @@ public sealed class CatalogInstallService(
         // Both checks need only the catalog entry, so a pack that can't be installed isn't downloaded first.
         if (module is not null && entry.For is { } target && !VoiceSelection.SupportsModuleVersion(target, module.Version))
         {
-            throw new VoicePackRefusedException(new VoicePackRefusal(VoicePackRefusalKind.NeedsModuleVersion, ModuleVersion: target.MinVersion), entry.Title);
+            throw new VoicePackRefusedException(new VoicePackRefusal(VoicePackRefusalKind.NeedsModuleVersion, ModuleVersion: target.MinVersion), entry.DisplayTitle());
         }
 
         if ((await voicePackStore.ListAsync()).FirstOrDefault(p => p.Manifest.Id == entry.Id) is { } current
             && SemVer.Compare(current.Manifest.Version, entry.Version) > 0)
         {
-            throw new CatalogInstallException($"'{entry.Title}' v{current.Manifest.Version} is already installed, newer than v{entry.Version}.");
+            throw new CatalogInstallException($"'{entry.DisplayTitle()}' v{current.Manifest.Version} is already installed, newer than v{entry.Version}.");
         }
 
         var (bytes, _) = await DownloadVerifiedAsync(source, entry, progress, cancellationToken);
@@ -165,19 +165,19 @@ public sealed class CatalogInstallService(
         }
         catch (Exception ex) when (ex is InvalidOperationException or MwsParseException or YamlDotNet.Core.YamlException)
         {
-            throw new CatalogInstallException($"'{entry.Title}' isn't a readable voice pack.", ex);
+            throw new CatalogInstallException($"'{entry.DisplayTitle()}' isn't a readable voice pack.", ex);
         }
 
         var installed = (await voicePackStore.ListAsync()).Select(p => p.Manifest).ToList();
         if (VoicePackInstallRules.Check(manifest, module, installed) is { } refusal)
         {
             logger.LogWarning("Catalog install: voice pack {PackId} refused ({Kind})", manifest.Id, refusal.Kind);
-            throw new VoicePackRefusedException(refusal, entry.Title);
+            throw new VoicePackRefusedException(refusal, entry.DisplayTitle());
         }
 
-        progress?.Report(new CatalogInstallProgress(CatalogInstallPhase.Installing, entry.Title, 0));
+        progress?.Report(new CatalogInstallProgress(CatalogInstallPhase.Installing, entry.DisplayTitle(), 0));
         await voicePackStore.InstallAsync(bytes, new Progress<(int Done, int Total)>(p => progress?.Report(
-            new CatalogInstallProgress(CatalogInstallPhase.Installing, entry.Title, Percent(p.Done, p.Total)))));
+            new CatalogInstallProgress(CatalogInstallPhase.Installing, entry.DisplayTitle(), Percent(p.Done, p.Total)))));
         logger.LogInformation("Catalog install: installed voice pack {PackId} v{Version}", manifest.Id, manifest.Version);
     }
 
@@ -223,9 +223,9 @@ public sealed class CatalogInstallService(
     {
         var (bytes, sha256) = await DownloadVerifiedAsync(source, entry, progress, cancellationToken);
 
-        progress?.Report(new CatalogInstallProgress(CatalogInstallPhase.Installing, entry.Title, 0));
+        progress?.Report(new CatalogInstallProgress(CatalogInstallPhase.Installing, entry.DisplayTitle(), 0));
         var installProgress = new Progress<(int Done, int Total)>(p => progress?.Report(
-            new CatalogInstallProgress(CatalogInstallPhase.Installing, entry.Title, Percent(p.Done, p.Total))));
+            new CatalogInstallProgress(CatalogInstallPhase.Installing, entry.DisplayTitle(), Percent(p.Done, p.Total))));
 
         if (assetPackSource is { } packSource)
         {
@@ -247,11 +247,11 @@ public sealed class CatalogInstallService(
     {
         var bytes = await DownloadAsync(source, entry, progress, cancellationToken);
 
-        progress?.Report(new CatalogInstallProgress(CatalogInstallPhase.Verifying, entry.Title, 0));
+        progress?.Report(new CatalogInstallProgress(CatalogInstallPhase.Verifying, entry.DisplayTitle(), 0));
         var sha256 = await ModuleHasher.ComputeHashAsync(
             bytes,
             new Progress<(int Done, int Total)>(p => progress?.Report(
-                new CatalogInstallProgress(CatalogInstallPhase.Verifying, entry.Title, Percent(p.Done, p.Total)))),
+                new CatalogInstallProgress(CatalogInstallPhase.Verifying, entry.DisplayTitle(), Percent(p.Done, p.Total)))),
             js,
             crypto);
 
@@ -261,7 +261,7 @@ public sealed class CatalogInstallService(
                 "Catalog install: hash mismatch for {Id} v{Version} (catalog {Expected}, download {Actual})",
                 entry.Id, entry.Version, entry.Sha256, sha256);
             throw new CatalogInstallException(
-                $"'{entry.Title}' didn't match what the catalog said it should be. The download may be corrupted — try again.");
+                $"'{entry.DisplayTitle()}' didn't match what the catalog said it should be. The download may be corrupted — try again.");
         }
 
         return (bytes, sha256);
@@ -273,13 +273,13 @@ public sealed class CatalogInstallService(
         IProgress<CatalogInstallProgress>? progress,
         CancellationToken cancellationToken)
     {
-        progress?.Report(new CatalogInstallProgress(CatalogInstallPhase.Downloading, entry.Title, 0));
+        progress?.Report(new CatalogInstallProgress(CatalogInstallPhase.Downloading, entry.DisplayTitle(), 0));
 
         // The catalog's declared size is the more reliable total: a proxied or chunked response may
         // not declare a Content-Length of its own.
         var total = entry.Size > 0 ? entry.Size : (long?)null;
         var downloadProgress = new Progress<(long Done, long? Total)>(p => progress?.Report(
-            new CatalogInstallProgress(CatalogInstallPhase.Downloading, entry.Title, Percent(p.Done, p.Total ?? total ?? 0))));
+            new CatalogInstallProgress(CatalogInstallPhase.Downloading, entry.DisplayTitle(), Percent(p.Done, p.Total ?? total ?? 0))));
 
         try
         {
@@ -287,7 +287,7 @@ public sealed class CatalogInstallService(
         }
         catch (ContentDownloadException ex)
         {
-            throw new CatalogInstallException($"Couldn't download '{entry.Title}': {ex.Message}", ex);
+            throw new CatalogInstallException($"Couldn't download '{entry.DisplayTitle()}': {ex.Message}", ex);
         }
     }
 

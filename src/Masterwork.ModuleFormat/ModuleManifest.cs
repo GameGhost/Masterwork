@@ -81,6 +81,9 @@ public sealed record ModuleManifest
     /// <summary>Human-readable description, resolved to the requested/default locale, shown in the Start New Game module detail panel. <c>description:</c> may be a plain string or a localized list, same as <see cref="Title"/>.</summary>
     public string? Description { get; init; }
 
+    /// <summary>Title, description and playtime in every locale the manifest gives, for resolving in the UI language at display time.</summary>
+    public PackageMetadata Metadata { get; init; } = PackageMetadata.None;
+
     /// <summary>Other modules (typically asset packs) this module depends on.</summary>
     public IReadOnlyList<ModuleDependency> Dependencies { get; init; } = [];
 

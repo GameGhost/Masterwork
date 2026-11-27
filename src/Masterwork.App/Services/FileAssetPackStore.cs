@@ -23,7 +23,22 @@ public sealed class FileAssetPackStore : IAssetPackStore
         new(value.Select(c => char.IsLetterOrDigit(c) || c is '-' or '_' or '.' ? c : '_').ToArray());
 
     /// <inheritdoc/>
-    public async Task<IReadOnlyList<InstalledAssetPack>> ListAsync() => await ReadIndexAsync();
+    public async Task<IReadOnlyList<InstalledAssetPack>> ListAsync()
+    {
+        // Same as FileModuleStore.ListAsync: metadata comes from each pack's own stored manifest.
+        var index = await ReadIndexAsync();
+        var result = new List<InstalledAssetPack>(index.Count);
+        foreach (var entry in index)
+        {
+            var manifestPath = Path.Combine(PackDir(entry.AssetPackId, entry.Version), "manifest.yaml");
+            var metadata = File.Exists(manifestPath)
+                ? new AssetPackManifestParser().Parse(await File.ReadAllTextAsync(manifestPath)).Metadata
+                : PackageMetadata.None;
+            result.Add(entry with { Metadata = metadata });
+        }
+
+        return result;
+    }
 
     /// <inheritdoc/>
     public async Task<AssetPackPackageContents?> LoadContentAsync(string assetPackId, string version)
@@ -90,7 +105,7 @@ public sealed class FileAssetPackStore : IAssetPackStore
             await File.WriteAllBytesAsync(destPath, entry.Bytes);
         }, progress);
 
-        var entryRecord = new InstalledAssetPack(manifest.Id, manifest.Version, manifest.Title, sha256, source);
+        var entryRecord = new InstalledAssetPack(manifest.Id, manifest.Version, sha256, source) { Metadata = manifest.Metadata };
         var index = await ReadIndexAsync();
         var updated = index
             .Where(p => !(p.AssetPackId == entryRecord.AssetPackId && p.Version == entryRecord.Version))

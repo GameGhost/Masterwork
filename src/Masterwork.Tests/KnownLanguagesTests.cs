@@ -6,7 +6,7 @@ namespace Masterwork.Tests;
 public class KnownLanguagesTests
 {
     private static InstalledModule Module(string[] text, string[] voice) =>
-        new("m", "1.0.0", "M", "", text, "sha", VoiceLanguages: voice);
+        new("m", "1.0.0", text, "sha", VoiceLanguages: voice);
 
     private static CatalogEntry Entry(string type, params string[] languages) =>
         new() { Type = type, Id = type, Title = type, Version = "1.0.0", Path = "p", Sha256 = "s", Languages = languages };

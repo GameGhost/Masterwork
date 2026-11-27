@@ -117,4 +117,18 @@ public static class AppUiCultures
     /// <summary>Culture code → display name, in the order shown in the Options dropdown.</summary>
     public static readonly IReadOnlyList<(string Code, string DisplayName)> Supported =
         [.. new[] { Default, "fr-CA" }.Select(code => (code, LanguageNames.Native(code)))];
+
+    /// <summary>
+    /// The UI language in effect (the culture <see cref="AppSettingsApplier.ApplyCulture"/> set), or
+    /// <see cref="Default"/> when that isn't a supported one. What module and catalog metadata
+    /// resolve in outside the passage view.
+    /// </summary>
+    public static string Current
+    {
+        get
+        {
+            var name = System.Globalization.CultureInfo.CurrentUICulture.Name;
+            return Supported.Any(c => c.Code == name) ? name : Default;
+        }
+    }
 }

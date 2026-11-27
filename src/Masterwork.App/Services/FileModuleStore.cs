@@ -28,7 +28,23 @@ public sealed class FileModuleStore(IModuleLoader loader, IAssetPackStore assetP
         new(id.Select(c => char.IsLetterOrDigit(c) || c is '-' or '_' or '.' ? c : '_').ToArray());
 
     /// <inheritdoc/>
-    public async Task<IReadOnlyList<InstalledModule>> ListAsync() => await ReadIndexAsync();
+    public async Task<IReadOnlyList<InstalledModule>> ListAsync()
+    {
+        // Metadata isn't in the index: it's read from each module's own manifest, so it resolves in
+        // whatever the UI language is, including for modules installed before it was localized.
+        var index = await ReadIndexAsync();
+        var result = new List<InstalledModule>(index.Count);
+        foreach (var entry in index)
+        {
+            var manifestPath = Path.Combine(ModuleDir(entry.ModuleId), "manifest.yaml");
+            var metadata = File.Exists(manifestPath)
+                ? new ManifestParser().Parse(await File.ReadAllTextAsync(manifestPath)).Metadata
+                : PackageMetadata.None;
+            result.Add(entry with { Metadata = metadata });
+        }
+
+        return result;
+    }
 
     /// <inheritdoc/>
     public async Task<LoadedModuleContent> LoadAsync(string moduleId, string? locale = null)
@@ -152,7 +168,10 @@ public sealed class FileModuleStore(IModuleLoader loader, IAssetPackStore assetP
         var thumbnailAssets = new FileModuleAssetSource(moduleDir);
         var thumbnailUrl = await ModuleThumbnailResolver.ResolveAsync(thumbnailAssets, manifest.Thumbnail?.Image);
 
-        var entryRecord = new InstalledModule(manifest.Id, manifest.Version, manifest.Title, manifest.Description ?? "", languages, sha256, thumbnailUrl, manifest.Dependencies, manifest.DefaultLocale, InstalledModule.VoiceLanguagesOf(manifest));
+        var entryRecord = new InstalledModule(manifest.Id, manifest.Version, languages, sha256, thumbnailUrl, manifest.Dependencies, manifest.DefaultLocale, InstalledModule.VoiceLanguagesOf(manifest))
+        {
+            Metadata = manifest.Metadata,
+        };
         var index = await ReadIndexAsync();
         var updated = index.Where(m => m.ModuleId != entryRecord.ModuleId).Append(entryRecord).ToList();
         await WriteIndexAsync(updated);

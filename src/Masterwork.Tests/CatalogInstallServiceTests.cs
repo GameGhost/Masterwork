@@ -50,7 +50,7 @@ public class CatalogInstallServiceTests
         public Task<InstalledModule> InstallAsync(byte[] mwmBytes, string sha256, IProgress<(int Done, int Total)>? progress = null)
         {
             var manifest = new ManifestParser().Parse(ModulePackage.ReadManifestOnly(mwmBytes)!);
-            var installed = new InstalledModule(manifest.Id, manifest.Version, manifest.Title, "", ["en-US"], sha256);
+            var installed = new InstalledModule(manifest.Id, manifest.Version, ["en-US"], sha256) { Metadata = manifest.Metadata };
             Installed.RemoveAll(m => m.ModuleId == installed.ModuleId);
             Installed.Add(installed);
             return Task.FromResult(installed);
@@ -71,7 +71,7 @@ public class CatalogInstallServiceTests
         public Task<InstalledAssetPack> InstallAsync(byte[] bytes, string sha256, AssetPackInstallSource source, IProgress<(int Done, int Total)>? progress = null)
         {
             InstallSources.Add(source);
-            var pack = new InstalledAssetPack("dep.pack", "0.1.0", "Dep", sha256, source);
+            var pack = new InstalledAssetPack("dep.pack", "0.1.0", sha256, source);
             Installed.Add(pack);
             return Task.FromResult(pack);
         }
@@ -248,7 +248,7 @@ public class CatalogInstallServiceTests
     public async Task InstallAsync_SkipsADependencyThatIsAlreadyInstalled()
     {
         var (service, downloader, _, packs) = Build();
-        packs.Installed.Add(new InstalledAssetPack("dep.pack", "0.1.0", "Dep", "x", AssetPackInstallSource.Manual));
+        packs.Installed.Add(new InstalledAssetPack("dep.pack", "0.1.0", "x", AssetPackInstallSource.Manual));
 
         var moduleBytes = Package("test.module");
         downloader.Files["https://example.com/dl/v1/test.mwm"] = moduleBytes;
@@ -352,7 +352,7 @@ public class CatalogInstallServiceTests
     public async Task InstallingAVoicePack_ForAModuleTooOld_IsRefusedBeforeDownloading()
     {
         var (service, downloader, modules, _) = Build(out var voices, out _);
-        modules.Installed.Add(new InstalledModule("test.module", "1.0.0", "Test Module", "", ["en-US"], "hash"));
+        modules.Installed.Add(new InstalledModule("test.module", "1.0.0", ["en-US"], "hash"));
         var english = VoicePackage("voices.en", "en-US", minVersion: "1.2.0");
         var entry = VoiceEntry("voices.en", english, "en-US", minVersion: "1.2.0");
 
@@ -382,7 +382,7 @@ public class CatalogInstallServiceTests
     public async Task InstallingAVoicePack_ThatAddsAnAlreadyInstalledTrack_IsRefused()
     {
         var (service, downloader, modules, _) = Build(out var voices, out _);
-        modules.Installed.Add(new InstalledModule("test.module", "1.0.0", "Test Module", "", ["en-US"], "hash"));
+        modules.Installed.Add(new InstalledModule("test.module", "1.0.0", ["en-US"], "hash"));
         await voices.InstallAsync(VoicePackage("voices.first", "en-US", track: "male"));
         var second = VoicePackage("voices.second", "en-US", track: "male");
         downloader.Files["https://example.com/dl/v1/voices.second.mwassets"] = second;
