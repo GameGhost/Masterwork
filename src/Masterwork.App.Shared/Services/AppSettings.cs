@@ -123,12 +123,5 @@ public static class AppUiCultures
     /// <see cref="Default"/> when that isn't a supported one. What module and catalog metadata
     /// resolve in outside the passage view.
     /// </summary>
-    public static string Current
-    {
-        get
-        {
-            var name = System.Globalization.CultureInfo.CurrentUICulture.Name;
-            return Supported.Any(c => c.Code == name) ? name : Default;
-        }
-    }
+    public static string Current => Resources.AppStrings.EffectiveCulture.Name;
 }

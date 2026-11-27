@@ -42,8 +42,7 @@ public sealed record InstalledModule(
 {
     /// <summary>
     /// The manifest's title, description and playtime in every locale it gives. Never persisted:
-    /// each store reads it from the stored manifest when listing, so a change of UI language
-    /// applies at once and an install made before this existed still gets it.
+    /// each store reads it from the stored manifest when listing.
     /// </summary>
     [JsonIgnore]
     public PackageMetadata Metadata { get; init; } = PackageMetadata.None;

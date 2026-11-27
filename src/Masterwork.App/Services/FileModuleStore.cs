@@ -30,17 +30,14 @@ public sealed class FileModuleStore(IModuleLoader loader, IAssetPackStore assetP
     /// <inheritdoc/>
     public async Task<IReadOnlyList<InstalledModule>> ListAsync()
     {
-        // Metadata isn't in the index: it's read from each module's own manifest, so it resolves in
-        // whatever the UI language is, including for modules installed before it was localized.
+        // Metadata isn't in the index; it's read from each module's stored manifest.
         var index = await ReadIndexAsync();
         var result = new List<InstalledModule>(index.Count);
         foreach (var entry in index)
         {
             var manifestPath = Path.Combine(ModuleDir(entry.ModuleId), "manifest.yaml");
-            var metadata = File.Exists(manifestPath)
-                ? new ManifestParser().Parse(await File.ReadAllTextAsync(manifestPath)).Metadata
-                : PackageMetadata.None;
-            result.Add(entry with { Metadata = metadata });
+            var yaml = File.Exists(manifestPath) ? await File.ReadAllTextAsync(manifestPath) : null;
+            result.Add(entry with { Metadata = StoredManifests.MetadataOf(yaml, y => new ManifestParser().Parse(y).Metadata) });
         }
 
         return result;

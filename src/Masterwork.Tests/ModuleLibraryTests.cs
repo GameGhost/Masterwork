@@ -1,3 +1,4 @@
+using System.Globalization;
 using Masterwork.App.Shared.Services;
 using Masterwork.ModuleFormat;
 
@@ -150,6 +151,34 @@ public class ModuleLibraryTests
         Assert.Equal("Temps de guerre", entry.TitleIn("fr-CA"));
         Assert.Equal("The war comes.", entry.DescriptionIn("fr-CA"));
         Assert.Equal("A Time of War", entry.TitleIn("en-US"));
+    }
+
+    [Fact]
+    public void Title_FollowsTheUiLanguage_AsSoonAsItChanges()
+    {
+        var entry = Entry(InstalledWithManifest(LocalizedManifestYaml), null);
+        var (culture, uiCulture) = (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture);
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("fr-CA");
+            Assert.Equal("Temps de guerre", entry.Title);
+
+            CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("en-US");
+            Assert.Equal("A Time of War", entry.Title);
+        }
+        finally
+        {
+            (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture) = (culture, uiCulture);
+        }
+    }
+
+    [Fact]
+    public void AStoredManifestThatCannotBeRead_GivesNoMetadata_RatherThanFailingTheListing()
+    {
+        var metadata = StoredManifests.MetadataOf("title: [unclosed", y => new ManifestParser().Parse(y).Metadata);
+
+        Assert.Same(PackageMetadata.None, metadata);
+        Assert.Same(PackageMetadata.None, StoredManifests.MetadataOf("- just a list", y => new ManifestParser().Parse(y).Metadata));
     }
 
     [Fact]

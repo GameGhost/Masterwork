@@ -25,16 +25,14 @@ public sealed class FileAssetPackStore : IAssetPackStore
     /// <inheritdoc/>
     public async Task<IReadOnlyList<InstalledAssetPack>> ListAsync()
     {
-        // Same as FileModuleStore.ListAsync: metadata comes from each pack's own stored manifest.
+        // Metadata isn't in the index; it's read from each pack's stored manifest.
         var index = await ReadIndexAsync();
         var result = new List<InstalledAssetPack>(index.Count);
         foreach (var entry in index)
         {
             var manifestPath = Path.Combine(PackDir(entry.AssetPackId, entry.Version), "manifest.yaml");
-            var metadata = File.Exists(manifestPath)
-                ? new AssetPackManifestParser().Parse(await File.ReadAllTextAsync(manifestPath)).Metadata
-                : PackageMetadata.None;
-            result.Add(entry with { Metadata = metadata });
+            var yaml = File.Exists(manifestPath) ? await File.ReadAllTextAsync(manifestPath) : null;
+            result.Add(entry with { Metadata = StoredManifests.MetadataOf(yaml, y => new AssetPackManifestParser().Parse(y).Metadata) });
         }
 
         return result;

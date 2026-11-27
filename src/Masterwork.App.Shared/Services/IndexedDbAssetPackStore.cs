@@ -106,11 +106,9 @@ public sealed class IndexedDbAssetPackStore(IJSRuntime js) : IAssetPackStore
     public async Task<IModuleAssetSource> GetAssetSourceAsync(string assetPackId, string version) =>
         new IndexedDbAssetPackAssetSource(await ModuleAsync(), assetPackId, version);
 
-    // Metadata comes from the stored manifest, so a record written while the title was stored
-    // resolved still lists in the UI language.
     private static InstalledAssetPack ToInstalledAssetPack(AssetPackMetaRecord r) =>
         new(r.Id, r.Version, r.Sha256, Enum.Parse<AssetPackInstallSource>(r.InstallSource))
         {
-            Metadata = r.ManifestYaml is null ? PackageMetadata.None : new AssetPackManifestParser().Parse(r.ManifestYaml).Metadata,
+            Metadata = StoredManifests.MetadataOf(r.ManifestYaml, y => new AssetPackManifestParser().Parse(y).Metadata),
         };
 }

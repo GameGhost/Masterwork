@@ -89,8 +89,9 @@ public sealed record CatalogEntry
     /// <summary>The playtime in <paramref name="locale"/>, else <see cref="Playtime"/>.</summary>
     public string? PlaytimeIn(string? locale) => LocalizedFor(locale)?.Playtime ?? Playtime;
 
+    // Localized can still be null when a catalog's JSON says "localized": null.
     private CatalogLocalizedText? LocalizedFor(string? locale) =>
-        locale is null ? null
+        locale is null || Localized is null ? null
         : Localized.FirstOrDefault(p => string.Equals(p.Key, locale, StringComparison.OrdinalIgnoreCase)).Value;
 
     /// <summary>

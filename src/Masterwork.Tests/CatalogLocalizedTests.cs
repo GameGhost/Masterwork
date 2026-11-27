@@ -65,6 +65,17 @@ public class CatalogLocalizedTests
     }
 
     [Fact]
+    public void LocalizedNull_FallsBackToTheTopLevelText()
+    {
+        var json = System.Text.RegularExpressions.Regex.Replace(LocalizedCatalogJson, @"""localized"": \{[^}]*\}\s*\}", "\"localized\": null");
+        Assert.Contains("\"localized\": null", json);
+
+        var entry = Assert.Single(CatalogParser.Parse(Encoding.UTF8.GetBytes(json)).Entries);
+
+        Assert.Equal("A Time of War", entry.TitleIn("fr-CA"));
+    }
+
+    [Fact]
     public void EntryWithoutLocalizedBlock_WritesNone()
     {
         var entry = ParseEntry() with { Localized = new Dictionary<string, CatalogLocalizedText>() };
