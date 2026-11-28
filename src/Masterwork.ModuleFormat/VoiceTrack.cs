@@ -25,20 +25,15 @@ public sealed record VoiceTrack
     public string AssetFolder => $"{NarrationRoot}{Language}/{Id}";
 
     /// <summary>
-    /// The name to show for <paramref name="uiLocale"/>: that locale's name (or, failing that, one
-    /// sharing its language, see <see cref="ModuleLocales.MatchLanguage"/>), else the name in the
-    /// track's own language, else the first name given, else <see cref="Id"/>.
+    /// The name to show for <paramref name="uiLocale"/>: that locale's name, else the name in the
+    /// track's own language, else the first name given, else <see cref="Id"/>. Each locale is matched
+    /// as <see cref="ModuleLocales.MatchLanguage"/> matches it.
     /// </summary>
     public string DisplayName(string? uiLocale)
     {
-        if (ModuleLocales.MatchLanguage(Names.Keys, uiLocale) is { } key)
+        if ((ModuleLocales.MatchLanguage(Names.Keys, uiLocale) ?? ModuleLocales.MatchLanguage(Names.Keys, Language)) is { } key)
         {
             return Names[key];
-        }
-
-        if (Names.TryGetValue(Language, out var own))
-        {
-            return own;
         }
 
         return Names.Count > 0 ? Names.Values.First() : Id;

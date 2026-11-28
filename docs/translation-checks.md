@@ -65,7 +65,7 @@ except that a run of two or more (`___`) is a fill-in blank. Both strings are co
 | `edge-whitespace` | Leading or trailing whitespace differs from the source. |
 | `space-after-closer` | More placeholders, closing markers or closing tags run straight into a letter than in the source (`{playtxt}financiers`, `**4 PV**et`). Only for scripts that separate words with spaces. |
 | `space-inside-italic` | More `_` markers than in the source have whitespace just inside them. |
-| `typography` | The translation isn't in the locale's typography. `--fix` corrects it. For fr, France's convention, which Québec usage accepts: a narrow non-breaking space (U+202F) before `?` `!` `;` (one before a run such as `?!`), a non-breaking space (U+00A0) before `:` and inside « ». A URL's `://` and a colon between digits or placeholders (`12:30`, `{0}:{1}`) are left alone. A space just inside « » stays a non-breaking space even before `?` or `!`. |
+| `typography` | The translation isn't in the locale's typography. `--fix` corrects it. For fr, France's convention, which Québec usage accepts: a narrow non-breaking space (U+202F) before `?` `!` `;` (one before a run such as `?!`), a non-breaking space (U+00A0) before `:` and inside « ». URLs, HTML entities (`&amp;`), `<!` and a colon between digits or placeholders (`12:30`, `{0}:{1}`) are left alone. A space just inside « » stays a non-breaking space even before `?` or `!`. |
 | `forbidden-term` | The translation matches a term base's `forbidden` pattern. |
 | `empty` | The translation is empty and the source isn't. |
 | `unknown-key` | The key isn't in the source file, so the string is never shown. |

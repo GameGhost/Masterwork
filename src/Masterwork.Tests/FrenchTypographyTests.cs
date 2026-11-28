@@ -32,7 +32,10 @@ public sealed class FrenchTypographyTests
     [InlineData("Vraiment\u202F?!")]
     [InlineData("Quoi\u202F?!?")]
     [InlineData("?début")]
-    public void HighPunctuationAlreadySpaced_IsLeftAlone(string input)
+    [InlineData("Voir https://x.org/?q=1&r=2;s!t")]
+    [InlineData("Tom &amp; Jerry, &#233; et &#x2019;")]
+    [InlineData("Note <!-- cachée -->")]
+    public void HighPunctuationAlreadySpaced_OrInCode_IsLeftAlone(string input)
     {
         var result = Restext(input);
 

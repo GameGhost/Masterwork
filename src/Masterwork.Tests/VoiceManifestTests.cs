@@ -34,6 +34,24 @@ public class VoiceManifestTests
     }
 
     [Fact]
+    public void TrackName_FallsBackToTheTracksOwnLanguage_MatchedByLanguage()
+    {
+        var manifest = new ManifestParser().Parse("""
+            id: 'test.module'
+            title: 'Test'
+            version: '1.0.0'
+            voices:
+              fr-CA:
+              - id: 'lecteur'
+                name:
+                - en-US: 'Reader'
+                - fr: 'Lecteur'
+            """);
+
+        Assert.Equal("Lecteur", manifest.Voices[0].DisplayName("de-DE"));
+    }
+
+    [Fact]
     public void ModuleManifest_NoVoicesBlock_HasNoTracks()
     {
         var manifest = new ManifestParser().Parse("""

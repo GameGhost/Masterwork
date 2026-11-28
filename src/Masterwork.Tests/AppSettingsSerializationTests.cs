@@ -97,9 +97,8 @@ public class AppSettingsSerializationTests
     }
 
     [Fact]
-    public void CanadianFrenchSavedByVersion1_LoadsAsGenericFrench()
+    public void CanadianFrenchSavedByAnOlderBuild_LoadsAsGenericFrench()
     {
-        // v1.0 offered fr-CA as a UI language; French is fr everywhere since.
         var restored = AppSettingsJson.Deserialize("""{"UiLocale":"fr-CA","PreferredModuleLanguage":"FR-ca","VoiceLanguage":"fr-CA"}""");
 
         Assert.Equal(("fr", "fr", "fr"), (restored.UiLocale, restored.PreferredModuleLanguage, restored.VoiceLanguage));
