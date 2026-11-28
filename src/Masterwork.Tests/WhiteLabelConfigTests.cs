@@ -1,4 +1,5 @@
 using Masterwork.App.Shared.Services;
+using Masterwork.ModuleFormat;
 
 namespace Masterwork.Tests;
 
@@ -7,7 +8,7 @@ public class WhiteLabelConfigTests
     private static readonly WhiteLabelConfig Config = TestWhiteLabel.Config with
     {
         GameName = "My Father's Work",
-        LocalizedGameNames = new Dictionary<string, string> { ["fr-CA"] = "Le Secret de mon père" },
+        LocalizedGameNames = new LocalizedText([new("fr-CA", "Le Secret de mon père")]),
     };
 
     [Theory]

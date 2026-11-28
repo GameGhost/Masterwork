@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.Json;
 using Masterwork.App.Shared.Services;
+using Masterwork.ModuleFormat;
 
 namespace Masterwork.Tests;
 
@@ -64,7 +65,7 @@ public class WebAppPagesTests
         var config = TestWhiteLabel.Config with
         {
             GameName = "Default Game",
-            LocalizedGameNames = new Dictionary<string, string> { ["fr-CA"] = "Jeu localisé" },
+            LocalizedGameNames = new LocalizedText([new("fr-CA", "Jeu localisé")]),
         };
 
         var previous = (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture);

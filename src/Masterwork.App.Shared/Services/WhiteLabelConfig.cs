@@ -1,3 +1,5 @@
+using Masterwork.ModuleFormat;
+
 namespace Masterwork.App.Shared.Services;
 
 /// <summary>
@@ -24,20 +26,19 @@ public sealed record WhiteLabelConfig
 
     /// <summary>
     /// The game this flavor accompanies, in the app's default language. Running text and the logo's
-    /// accessible name use <see cref="GameNameIn"/> instead, so a localized edition's title shows in
-    /// its language.
+    /// accessible name use <see cref="UiLanguageMetadata.DisplayGameName"/> instead, so a localized
+    /// edition's title shows in the UI language.
     /// </summary>
     public required string GameName { get; init; }
 
     /// <summary>
-    /// <see cref="GameName"/> in other languages, keyed by culture code (e.g. a French edition's own
-    /// title under <c>fr-CA</c>). A language with no entry uses <see cref="GameName"/>.
+    /// <see cref="GameName"/> in other languages (e.g. a French edition's own title under
+    /// <c>fr-CA</c>). A language with no entry uses <see cref="GameName"/>.
     /// </summary>
-    public IReadOnlyDictionary<string, string> LocalizedGameNames { get; init; } = new Dictionary<string, string>();
+    public LocalizedText LocalizedGameNames { get; init; } = LocalizedText.None;
 
-    /// <summary>The game's name in <paramref name="locale"/> (matched ignoring case), else <see cref="GameName"/>.</summary>
-    public string GameNameIn(string locale) =>
-        LocalizedGameNames.FirstOrDefault(n => string.Equals(n.Key, locale, StringComparison.OrdinalIgnoreCase)).Value ?? GameName;
+    /// <summary>The game's name in <paramref name="language"/> (matched ignoring case), else <see cref="GameName"/>.</summary>
+    public string GameNameIn(string language) => LocalizedGameNames.Declared(language) ?? GameName;
 
     /// <summary>
     /// Who publishes <see cref="GameName"/>, for the app's statement that it is unofficial and not

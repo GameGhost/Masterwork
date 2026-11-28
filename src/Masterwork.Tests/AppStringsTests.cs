@@ -4,7 +4,7 @@ namespace Masterwork.Tests;
 
 public class AppStringsTests
 {
-    private static readonly string ResourcesDirectory = Path.Combine(FindSrcDirectory(), "Masterwork.App.Shared", "Resources");
+    private static readonly string ResourcesDirectory = Path.Combine(TestPaths.SrcDirectory, "Masterwork.App.Shared", "Resources");
 
     [Fact]
     public void EveryKey_HasAFrenchEntry()
@@ -19,16 +19,4 @@ public class AppStringsTests
     private static IReadOnlySet<string> Keys(string fileName) =>
         XDocument.Load(Path.Combine(ResourcesDirectory, fileName)).Root!
             .Elements("data").Select(d => (string)d.Attribute("name")!).ToHashSet(StringComparer.Ordinal);
-
-    private static string FindSrcDirectory()
-    {
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "Masterwork.slnx")))
-            {
-                return directory.FullName;
-            }
-        }
-        throw new InvalidOperationException("Masterwork.slnx not found above the test output directory.");
-    }
 }

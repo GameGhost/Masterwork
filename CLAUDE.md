@@ -205,7 +205,8 @@ thumbprint) plus whatever the theme's `IThemeModule.ConfigureServices` adds (`IM
   per request the way `Masterwork.App.Web` does, so `Masterwork.App.Web.StaticPages` (built for the
   same flavor) fills `index.template.html` and writes `wwwroot/index.html` and `manifest.json`
   (gitignored) from `WebAppPages`. The ASP.NET host serves the same manifest and splash (`WebSplash`)
-  from the same code, so the two can't drift — but the template's other markup mirrors `App.razor` by
+  from the same code (`WebAppPages.RenderSplashAsync`, which pins the default language whatever the
+  server's culture), so the two can't drift — but the template's other markup mirrors `App.razor` by
   hand.
 - **The web server's content API upstream defaults to the flavor's own source**; a `Content` section in
   appsettings overrides only the values it sets. Startup fails if the result isn't an absolute

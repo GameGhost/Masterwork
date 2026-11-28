@@ -1,4 +1,5 @@
 using Masterwork.App.Shared.Services;
+using Masterwork.ModuleFormat;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Masterwork.App.Theme.MyFathersWork;
@@ -18,7 +19,7 @@ public sealed class MyFathersWorkTheme : IThemeModule
         ShortName = "My Father's Work",
         GameName = "My Father's Work",
         // The French edition's own title.
-        LocalizedGameNames = new Dictionary<string, string> { ["fr-CA"] = "Le Secret de mon père" },
+        LocalizedGameNames = new LocalizedText([new("fr-CA", "Le Secret de mon père")]),
         GamePublisher = "Renegade Game Studios",
         ThemeColor = "#0d1420",
         CatalogUrl = Content.CatalogUrl,
