@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Masterwork.App.Shared.Resources;
 using Masterwork.App.Shared.Services;
 
 namespace Masterwork.App.Services;
@@ -70,7 +71,7 @@ public sealed class FileSaveStore : ISaveStore
         {
             SuggestedFileName = Path.GetFileNameWithoutExtension(fileName),
         };
-        picker.FileTypeChoices.Add("Masterwork save", [".mwsave"]);
+        picker.FileTypeChoices.Add(AppStrings.SaveFile_TypeName, [".mwsave"]);
 
         var result = await picker.PickSaveFileAsync();
         if (result is null)
@@ -84,7 +85,7 @@ public sealed class FileSaveStore : ISaveStore
         await File.WriteAllTextAsync(exportPath, json);
         await Share.Default.RequestAsync(new ShareFileRequest
         {
-            Title = "Export Masterwork save",
+            Title = AppStrings.SaveFile_ExportTitle,
             File = new ShareFile(exportPath),
         });
 #endif

@@ -38,7 +38,7 @@ else
                (and autoplays) against the right track. *@
             @if (_voicesReady)
             {
-                <PassageView Result="State.Session.CurrentRender" Session="State.Session" IsRewound="@(State.Session.IsRewound || _paused)"
+                <PassageView Result="State.Session.CurrentRender" Session="State.Session" TextLanguage="@State.TextLanguage" IsRewound="@(State.Session.IsRewound || _paused)"
                              OnStateChanged="Refresh" OnInputChanged="RefreshUiOnly" />
             }
         </ChildContent>

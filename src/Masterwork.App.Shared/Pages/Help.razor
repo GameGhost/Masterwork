@@ -28,7 +28,7 @@
             {
                 case HelpTopic.HowToUse:
                     <h3 class="mws-help-content-title">@AppStrings.Help_HowToUse_Title</h3>
-                    <div class="mws-help-content-body"><p>@((MarkupString)string.Format(AppStrings.Help_HowToUse_Body, System.Net.WebUtility.HtmlEncode(WhiteLabel.GameName)))</p></div>
+                    <div class="mws-help-content-body"><p>@((MarkupString)string.Format(AppStrings.Help_HowToUse_Body, System.Net.WebUtility.HtmlEncode(WhiteLabel.DisplayGameName())))</p></div>
                     break;
                 case HelpTopic.TimelineAndRewind:
                     <h3 class="mws-help-content-title">@AppStrings.Help_TimelineRewind_Title</h3>
@@ -42,7 +42,7 @@
                     <h3 class="mws-help-content-title">@AppStrings.Help_About_Title</h3>
                     <div class="mws-help-content-body">
                         <p>@((MarkupString)string.Format(AppStrings.Help_About_Body,
-                            System.Net.WebUtility.HtmlEncode(WhiteLabel.GameName),
+                            System.Net.WebUtility.HtmlEncode(WhiteLabel.DisplayGameName()),
                             System.Net.WebUtility.HtmlEncode(WhiteLabel.GamePublisher)))</p>
                         <p>@((MarkupString)string.Format(AppStrings.Help_About_Site,
                             $"<a href=\"{SiteUrl}\" target=\"_blank\" rel=\"noopener\">{SiteHost}</a>"))</p>

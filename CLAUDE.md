@@ -186,8 +186,10 @@ thumbprint) plus whatever the theme's `IThemeModule.ConfigureServices` adds (`IM
   thing that does carry "Masterwork", to tell the app apart from other offerings for the same game —
   see `docs/store-listing.md`; don't fold it into `AppName`.
 - **Flavor-specific text lives in `WhiteLabelConfig`**, not in markup or resx. Resx strings that
-  mention the game take it as `{0}` (HTML-encode it first when the string is rendered as markup).
-  The web head's PWA manifest is served from config (`WebAppManifest.cs`), not a static file.
+  mention the game take it as `{0}` (HTML-encode it first when the string is rendered as markup),
+  filled from `DisplayGameName()`: the game's name in the UI language (`LocalizedGameNames`, e.g. a
+  French edition's own title), else `GameName`. `AppName` and the PWA manifest stay in the default
+  language. The web head's PWA manifest is served from config (`WebAppManifest.cs`), not a static file.
 - **`Package.appxmanifest`'s `Identity Name` stays `maui-package-name-placeholder`.** The build fills it
   from the flavor's `ApplicationId`, and an unpackaged Windows app's data folder
   (`%LOCALAPPDATA%\Masterwork\{ApplicationId}`) is derived from it — a literal id there made every
@@ -203,7 +205,8 @@ thumbprint) plus whatever the theme's `IThemeModule.ConfigureServices` adds (`IM
   per request the way `Masterwork.App.Web` does, so `Masterwork.App.Web.StaticPages` (built for the
   same flavor) fills `index.template.html` and writes `wwwroot/index.html` and `manifest.json`
   (gitignored) from `WebAppPages`. The ASP.NET host serves the same manifest and splash (`WebSplash`)
-  from the same code, so the two can't drift — but the template's other markup mirrors `App.razor` by
+  from the same code (`WebAppPages.RenderSplashAsync`, which pins the default language whatever the
+  server's culture), so the two can't drift — but the template's other markup mirrors `App.razor` by
   hand.
 - **The web server's content API upstream defaults to the flavor's own source**; a `Content` section in
   appsettings overrides only the values it sets. Startup fails if the result isn't an absolute

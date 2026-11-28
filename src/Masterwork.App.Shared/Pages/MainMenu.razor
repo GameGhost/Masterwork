@@ -31,8 +31,8 @@
     </ChromeButton>
 
     <div class="mws-main-menu-content">
-        <div class="mws-main-menu-logo" role="img" aria-label="@WhiteLabel.GameName"></div>
-        <p class="mws-main-menu-tagline">@((MarkupString)string.Format(AppStrings.MainMenu_Tagline, System.Net.WebUtility.HtmlEncode(WhiteLabel.GameName)))</p>
+        <div class="mws-main-menu-logo" role="img" aria-label="@WhiteLabel.DisplayGameName()"></div>
+        <p class="mws-main-menu-tagline">@((MarkupString)string.Format(AppStrings.MainMenu_Tagline, System.Net.WebUtility.HtmlEncode(WhiteLabel.DisplayGameName())))</p>
 
         <nav class="mws-main-menu-buttons">
             <ChromeButton OnClick='() => Nav.NavigateTo("/new-game")'>@AppStrings.MainMenu_StartNewGame</ChromeButton>

@@ -16,7 +16,7 @@ namespace Masterwork.Tests;
 [Trait("Category", "BuildEvaluation")]
 public class WhiteLabelBuildTests
 {
-    private static readonly string SrcDirectory = FindSrcDirectory();
+    private static readonly string SrcDirectory = TestPaths.SrcDirectory;
 
     // Generous for an evaluation (normally about a second), but bounded, so a hung MSBuild fails this
     // test instead of hanging the whole run.
@@ -168,17 +168,5 @@ public class WhiteLabelBuildTests
 
         Assert.True(process.ExitCode == 0, $"Evaluating {host} ({flavor ?? "no flavor"}) failed:\n{stdout.Result}\n{stderr.Result}");
         return JsonDocument.Parse(stdout.Result).RootElement.Clone();
-    }
-
-    private static string FindSrcDirectory()
-    {
-        for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory is not null; directory = directory.Parent)
-        {
-            if (File.Exists(Path.Combine(directory.FullName, "Masterwork.slnx")))
-            {
-                return directory.FullName;
-            }
-        }
-        throw new InvalidOperationException("Masterwork.slnx not found above the test output directory.");
     }
 }

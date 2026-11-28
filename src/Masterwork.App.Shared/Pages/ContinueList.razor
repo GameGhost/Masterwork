@@ -64,7 +64,7 @@
                         <span class="mws-save-timestamp">@save.LastPlayedUtc.ToLocalTime().ToString("g", AppStrings.EffectiveCulture)</span>
                         @if (save.Language is not null)
                         {
-                            <span class="mws-save-language">@save.Language</span>
+                            <span class="mws-save-language">@LanguageNames.Native(save.Language)</span>
                         }
                         @if (installed is null)
                         {

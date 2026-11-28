@@ -1,4 +1,5 @@
 using Masterwork.App.Shared.Services;
+using Masterwork.ModuleFormat;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Masterwork.App.Theme.Test;
@@ -12,6 +13,7 @@ public sealed class TestTheme : IThemeModule
         AppName = "Test Flavor",
         ShortName = "Test Flavor",
         GameName = "Test Game",
+        LocalizedGameNames = new LocalizedText([new("fr-CA", "Jeu de test")]),
         GamePublisher = "Test Publisher",
         ThemeColor = "#202020",
         // .invalid never resolves, so a test-flavor build can't reach real content by accident.
