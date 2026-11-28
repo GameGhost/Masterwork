@@ -34,7 +34,7 @@ public class VoicePackOffersTests
             DateTimeOffset.UtcNow);
 
     private static InstalledModule Module(string version = "1.0.0", string[]? builtInVoices = null) =>
-        new("test.module", version, "Test Module", "", ["en-US", "fr-CA"], "hash", VoiceLanguages: builtInVoices ?? []);
+        new("test.module", version, ["en-US", "fr-CA"], "hash", VoiceLanguages: builtInVoices ?? []);
 
     private static VoicePackManifest Installed(string id, string version, string language) => new()
     {

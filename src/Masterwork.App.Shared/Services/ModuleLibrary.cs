@@ -37,14 +37,26 @@ public sealed record LibraryEntry(
     ContentSource? Source,
     CatalogSnapshot? Snapshot)
 {
-    /// <summary>Title to display — the installed copy's, falling back to what the catalog advertises.</summary>
-    public string Title => Installed?.Title ?? Catalog?.Title ?? Id;
+    /// <summary>The title in <paramref name="locale"/> — the installed copy's, falling back to what the catalog advertises.</summary>
+    public string TitleIn(string? locale) =>
+        Installed?.Metadata.TitleIn(locale) ?? Catalog?.TitleIn(locale) ?? Id;
+
+    /// <summary>The description in <paramref name="locale"/>, from whichever side has one.</summary>
+    public string? DescriptionIn(string? locale) =>
+        Installed?.Metadata.DescriptionIn(locale) ?? Catalog?.DescriptionIn(locale);
+
+    /// <summary>The playtime estimate in <paramref name="locale"/>, from whichever side has one.</summary>
+    public string? PlaytimeIn(string? locale) =>
+        Installed?.Metadata.PlaytimeIn(locale) ?? Catalog?.PlaytimeIn(locale);
+
+    /// <summary>The title in the UI language.</summary>
+    public string Title => TitleIn(AppUiCultures.Current);
+
+    /// <summary>The description in the UI language.</summary>
+    public string? Description => DescriptionIn(AppUiCultures.Current);
 
     /// <summary>The version on offer: what's installed, or what could be.</summary>
     public string Version => Installed?.Version ?? Catalog?.Version ?? "";
-
-    /// <summary>Description to display, from whichever side has one.</summary>
-    public string? Description => Installed?.Description ?? Catalog?.Description;
 
     /// <summary>See <see cref="LibraryEntryState"/>.</summary>
     public LibraryEntryState State =>

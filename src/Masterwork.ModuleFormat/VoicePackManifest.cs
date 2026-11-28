@@ -23,11 +23,18 @@ public sealed record VoicePackManifest
     /// <summary>The pack's own id.</summary>
     public required string Id { get; init; }
 
-    /// <summary>Display title, plain text.</summary>
+    /// <summary>Display title in <see cref="ModuleLocales.Default"/>, else its first entry.</summary>
     public required string Title { get; init; }
 
-    /// <summary>Human-readable description, plain text.</summary>
+    /// <summary>Human-readable description, resolved the same way as <see cref="Title"/>.</summary>
     public string? Description { get; init; }
+
+    /// <summary>
+    /// Title and description in every locale the manifest gives, for resolving in the UI language
+    /// at display time. A voice pack declares no <c>default_locale</c>, so the fallback is
+    /// <see cref="ModuleLocales.Default"/>, then the first entry.
+    /// </summary>
+    public PackageMetadata Metadata { get; init; } = PackageMetadata.None;
 
     /// <summary>The pack's own version.</summary>
     public required string Version { get; init; }
@@ -82,11 +89,15 @@ public sealed class VoicePackManifestParser
         };
         forMap.WarnUnmatchedFields(ctx, "for", "id", "min_version");
 
+        var title = LocalizedText.ReadRequired(root, "title", ctx);
+        var description = LocalizedText.ReadOptional(root, "description", ctx);
+
         var manifest = new VoicePackManifest
         {
             Id = root.GetRequiredString("id", ctx),
-            Title = root.GetRequiredString("title", ctx),
-            Description = root.GetString("description", ctx),
+            Title = title.Resolve(null, ModuleLocales.Default)!,
+            Description = description.Resolve(null, ModuleLocales.Default),
+            Metadata = new PackageMetadata(title, description, LocalizedText.None, ModuleLocales.Default),
             Version = root.GetRequiredString("version", ctx),
             For = target,
             Voices = VoicesBlock.Parse(root, ctx),

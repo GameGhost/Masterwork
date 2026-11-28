@@ -28,7 +28,20 @@ public sealed class FileModuleStore(IModuleLoader loader, IAssetPackStore assetP
         new(id.Select(c => char.IsLetterOrDigit(c) || c is '-' or '_' or '.' ? c : '_').ToArray());
 
     /// <inheritdoc/>
-    public async Task<IReadOnlyList<InstalledModule>> ListAsync() => await ReadIndexAsync();
+    public async Task<IReadOnlyList<InstalledModule>> ListAsync()
+    {
+        // Metadata isn't in the index; it's read from each module's stored manifest.
+        var index = await ReadIndexAsync();
+        var result = new List<InstalledModule>(index.Count);
+        foreach (var entry in index)
+        {
+            var manifestPath = Path.Combine(ModuleDir(entry.ModuleId), "manifest.yaml");
+            var yaml = File.Exists(manifestPath) ? await File.ReadAllTextAsync(manifestPath) : null;
+            result.Add(entry with { Metadata = StoredManifests.MetadataOf(yaml, y => new ManifestParser().Parse(y).Metadata) });
+        }
+
+        return result;
+    }
 
     /// <inheritdoc/>
     public async Task<LoadedModuleContent> LoadAsync(string moduleId, string? locale = null)
@@ -152,7 +165,10 @@ public sealed class FileModuleStore(IModuleLoader loader, IAssetPackStore assetP
         var thumbnailAssets = new FileModuleAssetSource(moduleDir);
         var thumbnailUrl = await ModuleThumbnailResolver.ResolveAsync(thumbnailAssets, manifest.Thumbnail?.Image);
 
-        var entryRecord = new InstalledModule(manifest.Id, manifest.Version, manifest.Title, manifest.Description ?? "", languages, sha256, thumbnailUrl, manifest.Dependencies, manifest.DefaultLocale, InstalledModule.VoiceLanguagesOf(manifest));
+        var entryRecord = new InstalledModule(manifest.Id, manifest.Version, languages, sha256, thumbnailUrl, manifest.Dependencies, manifest.DefaultLocale, InstalledModule.VoiceLanguagesOf(manifest))
+        {
+            Metadata = manifest.Metadata,
+        };
         var index = await ReadIndexAsync();
         var updated = index.Where(m => m.ModuleId != entryRecord.ModuleId).Append(entryRecord).ToList();
         await WriteIndexAsync(updated);

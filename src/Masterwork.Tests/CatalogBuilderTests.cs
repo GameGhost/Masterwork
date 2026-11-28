@@ -77,6 +77,74 @@ public class CatalogBuilderTests
     }
 
     [Fact]
+    public void Build_LocalizedManifest_KeepsTheDefaultLocaleOnTop_AndEveryOtherLocaleInLocalized()
+    {
+        var bytes = Package("""
+            type: 'module'
+            id: 'test.module'
+            title:
+              - en-US: 'A Time of War'
+              - fr-CA: 'Temps de guerre'
+              - cs-CZ: 'Čas války'
+            version: '1.0.0'
+            description:
+              - en-US: 'The war comes.'
+              - fr-CA: 'La guerre arrive.'
+            info:
+              playtime:
+              - en-US: '180 minutes'
+              - fr-CA: '180 minutes de jeu'
+            """);
+
+        var entry = Assert.Single(CatalogBuilder.Build("S", [new CatalogBuilder.PackageInput("v1/m.mwm", bytes)]).Catalog.Entries);
+
+        Assert.Equal(("A Time of War", "The war comes.", "180 minutes"), (entry.Title, entry.Description, entry.Playtime));
+        Assert.Equal(["fr-CA", "cs-CZ"], entry.Localized.Keys);
+        Assert.Equal(new CatalogLocalizedText("Temps de guerre", "La guerre arrive.", "180 minutes de jeu"), entry.Localized["fr-CA"]);
+
+        // Only what cs-CZ itself gives; the rest falls back at read time.
+        Assert.Equal(new CatalogLocalizedText("Čas války"), entry.Localized["cs-CZ"]);
+    }
+
+    [Fact]
+    public void Build_LocalizedVoiceAndAssetPacks_CarryTheirOtherLocalesToo()
+    {
+        var assets = Package("""
+            type: 'assets'
+            id: 'test.assets'
+            title:
+              - en-US: 'Common Assets'
+              - fr-CA: 'Ressources communes'
+            version: '0.1.0'
+            """);
+        var voices = Package("""
+            type: 'voices'
+            id: 'test.voices'
+            title:
+              - en-US: 'English narration'
+              - fr-CA: 'Narration anglaise'
+            version: '1.0.0'
+            for:
+              id: 'test.module'
+              min_version: '1.0.0'
+            """);
+
+        var entries = CatalogBuilder.Build("S", [new("v1/a.mwassets", assets), new("v1/v.mwvoices", voices)]).Catalog.Entries;
+
+        Assert.Equal("Ressources communes", entries[0].TitleIn("fr-CA"));
+        Assert.Equal("Narration anglaise", entries[1].TitleIn("fr-CA"));
+        Assert.Equal("English narration", entries[1].Title);
+    }
+
+    [Fact]
+    public void Build_PlainStringManifest_HasNoLocalizedBlock()
+    {
+        var entry = Assert.Single(CatalogBuilder.Build("S", [new CatalogBuilder.PackageInput("v1.2.3/test.mwm", Package(ModuleManifestYaml))]).Catalog.Entries);
+
+        Assert.Empty(entry.Localized);
+    }
+
+    [Fact]
     public void Build_MeasuresHashAndSizeFromTheActualBytes()
     {
         var bytes = Package(ModuleManifestYaml);

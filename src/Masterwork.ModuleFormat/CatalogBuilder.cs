@@ -103,6 +103,7 @@ public static class CatalogBuilder
                 Size = package.Bytes.LongLength,
                 Description = pack.Description,
                 Languages = [.. pack.Voices.Select(v => v.Language).Distinct(StringComparer.OrdinalIgnoreCase)],
+                Localized = Localize(pack.Metadata),
                 For = pack.For,
             }, null);
         }
@@ -139,10 +140,23 @@ public static class CatalogBuilder
                 ? null
                 : new CatalogPlayers(manifest.Info.PlayersMin, manifest.Info.PlayersMax),
             Playtime = isAssetPack ? null : manifest.Info?.Playtime,
+            Localized = Localize(isAssetPack ? manifest.Metadata with { Playtime = LocalizedText.None } : manifest.Metadata),
             Thumbnail = thumbnail,
             Dependencies = isAssetPack ? [] : manifest.Dependencies,
         }, thumbnailOutput);
     }
+
+    // Every locale the manifest declares other than its default, whose text is the entry's top-level
+    // fields. Each carries only what that locale itself gives, so the rest falls back at read time.
+    private static Dictionary<string, CatalogLocalizedText> Localize(PackageMetadata metadata) =>
+        metadata.Locales
+            .Where(locale => !string.Equals(locale, metadata.DefaultLocale, StringComparison.OrdinalIgnoreCase))
+            .ToDictionary(
+                locale => locale,
+                locale => new CatalogLocalizedText(
+                    metadata.Title.Declared(locale),
+                    metadata.Description.Declared(locale),
+                    metadata.Playtime.Declared(locale)));
 
     // Pulls the one image the manifest names out of the package, without decompressing the rest of
     // it. Returns null when the manifest declares no thumbnail, or names one the package doesn't

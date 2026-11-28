@@ -15,7 +15,7 @@ public class VoicePackInstallRulesTests
             Voices = [.. tracks.Select(t => new VoiceTrack { Language = t.Language, Id = t.Track })],
         };
 
-    private static InstalledModule Module(string version) => new("test.module", version, "Test Module", "", ["en-US"], "hash");
+    private static InstalledModule Module(string version) => new("test.module", version, ["en-US"], "hash");
 
     [Fact]
     public void APackForTheInstalledModuleWithNewTracks_IsAccepted()

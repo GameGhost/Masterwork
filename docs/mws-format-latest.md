@@ -1541,6 +1541,33 @@ round N" would need `_ProgressRound + 1`, not the raw value.
 
 A module is a package of passage files alongside a manifest that defines the types, variables, and achievements used across the module.
 
+### Display metadata
+
+A module's `title`, `description` and `info.playtime` are each either a plain string or a
+**localized list**: one `- <locale>: '<text>'` item per locale. Asset pack and voice pack manifests
+take the same two forms for their `title` and `description`.
+
+```yaml
+title:
+  - en-US: 'A Time of War'      # official
+  - fr-CA: 'Temps de guerre'    # official
+description:
+  - en-US: 'The war comes to Bellhaven.'
+info:
+  players-min: 1
+  players-max: 4
+  playtime:
+  - en-US: '180 minutes'
+  - fr-CA: '180 minutes'
+```
+
+The app shows this metadata in the **UI language** everywhere outside the passage view: the library,
+Start New Game, the saves list, catalog browsing, the manage screens and Achievements. The text
+language applies only to passage content. Each field resolves on its own: the UI language's entry,
+else the manifest's `default_locale` (voice packs have none, so `en-US`), else the first entry. A
+plain string reads the same in every locale. It is resolved when shown, from the manifest the app
+stored at install, so changing the UI language applies at once with no reinstall.
+
 ### Custom Types
 
 ```yaml
@@ -1722,8 +1749,9 @@ older pack. Its `manifest.yaml`:
 | Field | Type | Description |
 |---|---|---|
 | `type` | string | `'voices'` |
-| `id`, `title`, `version` | string | Required. The pack's own identity, plain-text title and version |
-| `description` | string | Optional plain-text description |
+| `id`, `version` | string | Required. The pack's own identity and version |
+| `title` | string or localized list | Required. See *Display metadata* above |
+| `description` | string or localized list | Optional. See *Display metadata* above |
 | `for.id` | string | Required. The id of the module this pack voices |
 | `for.min_version` | string | Required. The oldest module version the pack works with. A pack needing a newer module is not offered. (A ceiling at the next major version is reserved, not checked) |
 | `voices` | mapping | The tracks it adds, in the same shape as a module's `voices:` above |
@@ -1759,6 +1787,31 @@ A voice pack is packaged like an asset pack (`manifest.yaml` plus `assets/`), wi
 (`{ "module_id": ..., "min_version": ... }`). The `catalog` command fills these from the manifest and,
 given several versions of one package, lists only the latest. An app skips catalog entries of a type it
 doesn't know, so a new type never makes a catalog unreadable to older apps.
+
+### Catalog metadata in other locales
+
+A catalog entry's `title`, `description` and `playtime` are the package's default-locale text. An
+entry may also carry an optional `localized` block with the other locales, inside the same
+`mwcatalog/1` format:
+
+```json
+{
+  "type": "module",
+  "id": "renegade.time_of_war",
+  "title": "A Time of War",
+  "description": "The war comes to Bellhaven.",
+  "playtime": "180 minutes",
+  "localized": {
+    "fr-CA": { "title": "Temps de guerre", "playtime": "180 minutes" }
+  }
+}
+```
+
+The `catalog` command writes one `localized` entry for every locale the manifest's display metadata
+declares other than its `default_locale`, with only the fields that locale gives. The app resolves
+each field like a manifest does: the UI language's entry, else the top-level field. An app that
+predates the block ignores it and shows the top-level text. Any catalog field shown to players
+follows this pattern.
 
 Installing:
 

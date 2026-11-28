@@ -6,7 +6,7 @@ namespace Masterwork.Tests;
 public class AssetPackDependencyGuardTests
 {
     private static InstalledModule MakeModule(string id, params ModuleDependency[] dependencies) =>
-        new(id, "1.0.0", id, "", [], "sha", Dependencies: dependencies);
+        new(id, "1.0.0", [], "sha", Dependencies: dependencies);
 
     [Fact]
     public void HasDependent_NoInstalledModules_ReturnsFalse()

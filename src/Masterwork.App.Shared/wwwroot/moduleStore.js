@@ -59,9 +59,7 @@ export async function listModuleMeta() {
 
     return rows.map(m => ({
         id: m.id,
-        title: m.title,
         version: m.version,
-        description: m.description,
         languages: m.languages,
         sha256: m.sha256,
         manifestYaml: m.manifestYaml,

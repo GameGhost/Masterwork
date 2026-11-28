@@ -100,7 +100,7 @@
             {
                 <div class="mws-module-row" @key="offer.Entry.Id">
                     <div class="mws-module-row-info">
-                        <strong>@offer.Entry.Title</strong>
+                        <strong>@offer.Entry.DisplayTitle()</strong>
                         <span class="mws-module-version">v@(offer.Entry.Version)</span>
                         <span class="mws-module-version">@VoicePackLabel(offer.Module.ModuleId, offer.Entry.Languages) · @VoicePackService.FormatSize(offer.Entry.Size)</span>
                     </div>
@@ -309,7 +309,7 @@
     // content, so they sit below the things a player actually plays rather than interleaving with them.
     private IEnumerable<InstalledRow> InstalledRows() =>
         _modules.Select(m => new InstalledRow(m.Title, m.Version, m, null))
-            .Concat(_voicePacks.Select(p => new InstalledRow(p.Manifest.Title, p.Manifest.Version, null, null, p)))
+            .Concat(_voicePacks.Select(p => new InstalledRow(p.Manifest.DisplayTitle(), p.Manifest.Version, null, null, p)))
             .Concat(_assetPacks.Select(p => new InstalledRow(p.Title, p.Version, null, p)))
             .OrderBy(r => r.Group)
             .ThenBy(r => r.Title, StringComparer.CurrentCultureIgnoreCase)
@@ -423,14 +423,14 @@
 
     private async Task InstallOffer(VoicePackOffer offer)
     {
-        await RunCatalogInstallAsync(offer.Entry.Title, offer.Module.ModuleId, AppStrings.ManageModules_VoicePackUploadError_Generic,
+        await RunCatalogInstallAsync(offer.Entry.DisplayTitle(), offer.Module.ModuleId, AppStrings.ManageModules_VoicePackUploadError_Generic,
             () => VoicePacks.InstallAsync(offer, CatalogProgress()));
     }
 
     private async Task UpdateModule(ModuleUpdate update)
     {
         _voicePackRefusal = null;
-        await RunCatalogInstallAsync(update.Entry.Title, update.Entry.Id, AppStrings.StartNewGame_UploadError_Generic,
+        await RunCatalogInstallAsync(update.Entry.DisplayTitle(), update.Entry.Id, AppStrings.StartNewGame_UploadError_Generic,
             () => VoicePacks.UpdateModuleAsync(update, CatalogProgress()));
     }
 
@@ -722,7 +722,7 @@
                     Title: isVoicePack ? AppStrings.ManageModules_UnsignedTitleVoicePack
                         : isAssetPack ? AppStrings.ManageModules_UnsignedTitleAssetPack
                         : AppStrings.ManageModules_UnsignedTitleModule,
-                    Body: string.Format(AppStrings.EffectiveCulture, AppStrings.ManageModules_UnsignedBody, manifest.Title));
+                    Body: string.Format(AppStrings.EffectiveCulture, AppStrings.ManageModules_UnsignedBody, manifest.DisplayTitle()));
                 return;
 
             default:
@@ -862,10 +862,10 @@
 
             _pendingUpload = identical
                 ? new PendingUpload(bytes, sha256, AppStrings.StartNewGame_AlreadyInstalledTitle,
-                    string.Format(AppStrings.EffectiveCulture, AppStrings.StartNewGame_AlreadyInstalledBody, manifest.Title, manifest.Version),
+                    string.Format(AppStrings.EffectiveCulture, AppStrings.StartNewGame_AlreadyInstalledBody, manifest.DisplayTitle(), manifest.Version),
                     AppStrings.StartNewGame_ReinstallAnyway)
                 : new PendingUpload(bytes, sha256, AppStrings.StartNewGame_SameVersionDiffContentTitle,
-                    string.Format(AppStrings.EffectiveCulture, AppStrings.StartNewGame_SameVersionDiffContentBody, manifest.Title, manifest.Version, saveNote),
+                    string.Format(AppStrings.EffectiveCulture, AppStrings.StartNewGame_SameVersionDiffContentBody, manifest.DisplayTitle(), manifest.Version, saveNote),
                     AppStrings.StartNewGame_ReplaceAnyway);
             return;
         }
@@ -873,13 +873,13 @@
         if (comparison > 0)
         {
             _pendingUpload = new PendingUpload(bytes, sha256, AppStrings.StartNewGame_UpgradeTitle,
-                string.Format(AppStrings.EffectiveCulture, AppStrings.StartNewGame_UpgradeBody, manifest.Title, existing.Version, manifest.Version, saveNote),
+                string.Format(AppStrings.EffectiveCulture, AppStrings.StartNewGame_UpgradeBody, manifest.DisplayTitle(), existing.Version, manifest.Version, saveNote),
                 AppStrings.StartNewGame_Upgrade);
             return;
         }
 
         _pendingUpload = new PendingUpload(bytes, sha256, AppStrings.StartNewGame_DowngradeTitle,
-            string.Format(AppStrings.EffectiveCulture, AppStrings.StartNewGame_DowngradeBody, manifest.Title, existing.Version, manifest.Version, saveNote),
+            string.Format(AppStrings.EffectiveCulture, AppStrings.StartNewGame_DowngradeBody, manifest.DisplayTitle(), existing.Version, manifest.Version, saveNote),
             AppStrings.StartNewGame_DowngradeAnyway);
     }
 
@@ -954,7 +954,7 @@
         if (await VoicePacks.CheckAsync(pack) is { } refusal)
         {
             Logger.LogInformation("Upload: voice pack {PackId} refused ({Kind})", pack.Id, refusal.Kind);
-            _voicePackRefusal = await RefusalDialogAsync(pack.Title, refusal, pack.For.ModuleId);
+            _voicePackRefusal = await RefusalDialogAsync(pack.DisplayTitle(), refusal, pack.For.ModuleId);
             return;
         }
 

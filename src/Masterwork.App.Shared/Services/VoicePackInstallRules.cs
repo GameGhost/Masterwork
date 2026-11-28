@@ -41,7 +41,7 @@ public static class VoicePackInstallRules
                 string.Equals(o.Language, t.Language, StringComparison.OrdinalIgnoreCase) && o.Id == t.Id));
             if (clash is not null)
             {
-                return new VoicePackRefusal(VoicePackRefusalKind.TrackAlreadyInstalled, Track: clash, InstalledBy: other.Title);
+                return new VoicePackRefusal(VoicePackRefusalKind.TrackAlreadyInstalled, Track: clash, InstalledBy: other.DisplayTitle());
             }
         }
 

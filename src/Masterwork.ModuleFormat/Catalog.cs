@@ -20,6 +20,9 @@ public sealed record CatalogPlayers(int? Min, int? Max);
 /// </param>
 public sealed record CatalogThumbnail(string Path, string Hash);
 
+/// <summary>One locale's entry in <see cref="CatalogEntry.Localized"/>. A field left null falls back to the entry's top-level one.</summary>
+public sealed record CatalogLocalizedText(string? Title = null, string? Description = null, string? Playtime = null);
+
 /// <summary>
 /// One downloadable item in a <see cref="CatalogDocument"/>. Browse metadata is duplicated from the
 /// package's own <c>manifest.yaml</c> so the app can render a full browse UI without downloading
@@ -34,7 +37,7 @@ public sealed record CatalogEntry
     /// <summary>The package's own <see cref="ModuleManifest.Id"/>.</summary>
     public required string Id { get; init; }
 
-    /// <summary>Display title. Already locale-resolved by whatever generated the catalog — a catalog carries one language's text, not a localized list.</summary>
+    /// <summary>Display title in the package's default locale. <see cref="TitleIn"/> resolves it in another.</summary>
     public required string Title { get; init; }
 
     /// <summary>Semver-ish version of the package this entry points at.</summary>
@@ -58,7 +61,7 @@ public sealed record CatalogEntry
     /// <summary>Package size in bytes — shown before downloading, and a cheap early mismatch check.</summary>
     public long Size { get; init; }
 
-    /// <summary>Human-readable description.</summary>
+    /// <summary>Human-readable description in the package's default locale.</summary>
     public string? Description { get; init; }
 
     /// <summary>Text languages a module or asset pack ships (<see cref="ModuleManifest.Languages"/>); for a voice pack, its voice languages.</summary>
@@ -67,8 +70,29 @@ public sealed record CatalogEntry
     /// <summary>Player-count range, if the package declares one. Always absent for an asset pack.</summary>
     public CatalogPlayers? Players { get; init; }
 
-    /// <summary>Human-readable playtime estimate, if declared.</summary>
+    /// <summary>Human-readable playtime estimate in the package's default locale, if declared.</summary>
     public string? Playtime { get; init; }
+
+    /// <summary>
+    /// The text in other locales, keyed by locale (<c>"fr-CA"</c>). Each field falls back to the
+    /// top-level default-locale one when a locale doesn't give it. Additive within
+    /// <c>mwcatalog/1</c>: an app that predates it ignores the block and shows the top-level text.
+    /// </summary>
+    public IReadOnlyDictionary<string, CatalogLocalizedText> Localized { get; init; } = new Dictionary<string, CatalogLocalizedText>();
+
+    /// <summary>The title in <paramref name="locale"/>, else <see cref="Title"/>.</summary>
+    public string TitleIn(string? locale) => LocalizedFor(locale)?.Title ?? Title;
+
+    /// <summary>The description in <paramref name="locale"/>, else <see cref="Description"/>.</summary>
+    public string? DescriptionIn(string? locale) => LocalizedFor(locale)?.Description ?? Description;
+
+    /// <summary>The playtime in <paramref name="locale"/>, else <see cref="Playtime"/>.</summary>
+    public string? PlaytimeIn(string? locale) => LocalizedFor(locale)?.Playtime ?? Playtime;
+
+    // Localized can still be null when a catalog's JSON says "localized": null.
+    private CatalogLocalizedText? LocalizedFor(string? locale) =>
+        locale is null || Localized is null ? null
+        : Localized.FirstOrDefault(p => string.Equals(p.Key, locale, StringComparison.OrdinalIgnoreCase)).Value;
 
     /// <summary>
     /// Browse thumbnail, if this entry has one. Distinct from <see cref="ModuleThumbnail.Image"/>,

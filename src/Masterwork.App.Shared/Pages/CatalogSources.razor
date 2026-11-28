@@ -81,7 +81,7 @@
                     <hr class="mws-source-divider" />
                     <div class="mws-source-listing @(isHidden ? "hidden-listing" : "")" @key="entry.Id">
                         <div class="mws-module-row-info">
-                            <strong>@entry.Title</strong>
+                            <strong>@entry.DisplayTitle()</strong>
                             <span class="mws-module-version">v@(entry.Version)</span>
                             @if (ResolvedFrom(entry.Id) is { } winner && winner != source.Key)
                             {
