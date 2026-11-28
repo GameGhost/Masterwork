@@ -23,10 +23,21 @@ public sealed record WhiteLabelConfig
     public required string ShortName { get; init; }
 
     /// <summary>
-    /// The game this flavor accompanies, as it appears in running text (the main menu tagline, help)
-    /// and as the accessible name of the theme's logo.
+    /// The game this flavor accompanies, in the app's default language. Running text and the logo's
+    /// accessible name use <see cref="GameNameIn"/> instead, so a localized edition's title shows in
+    /// its language.
     /// </summary>
     public required string GameName { get; init; }
+
+    /// <summary>
+    /// <see cref="GameName"/> in other languages, keyed by culture code (e.g. a French edition's own
+    /// title under <c>fr-CA</c>). A language with no entry uses <see cref="GameName"/>.
+    /// </summary>
+    public IReadOnlyDictionary<string, string> LocalizedGameNames { get; init; } = new Dictionary<string, string>();
+
+    /// <summary>The game's name in <paramref name="locale"/> (matched ignoring case), else <see cref="GameName"/>.</summary>
+    public string GameNameIn(string locale) =>
+        LocalizedGameNames.FirstOrDefault(n => string.Equals(n.Key, locale, StringComparison.OrdinalIgnoreCase)).Value ?? GameName;
 
     /// <summary>
     /// Who publishes <see cref="GameName"/>, for the app's statement that it is unofficial and not

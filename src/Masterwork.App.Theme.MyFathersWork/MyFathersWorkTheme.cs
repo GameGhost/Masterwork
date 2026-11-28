@@ -17,6 +17,8 @@ public sealed class MyFathersWorkTheme : IThemeModule
         AppName = "My Father's Work",
         ShortName = "My Father's Work",
         GameName = "My Father's Work",
+        // The French edition's own title.
+        LocalizedGameNames = new Dictionary<string, string> { ["fr-CA"] = "Le Secret de mon père" },
         GamePublisher = "Renegade Game Studios",
         ThemeColor = "#0d1420",
         CatalogUrl = Content.CatalogUrl,

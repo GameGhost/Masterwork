@@ -6,8 +6,8 @@ namespace Masterwork.App.Shared.Services;
 /// <summary>
 /// Pushes an <see cref="AppSettings"/> value onto the running app — <see cref="IAudioPlayer"/> for
 /// volume/mute, the <c>--mws-text-scale</c> CSS variable (via <c>wwwroot/appSettings.js</c>) for
-/// text size, and thread culture for the UI language (see <see cref="ApplyCulture"/>). Shared by
-/// <see cref="Masterwork.App.Shared.Layout.MainLayout"/> (applies the last-saved settings once at
+/// text size, and thread culture plus the document's <c>lang</c> for the UI language (see
+/// <see cref="ApplyCulture"/>). Shared by <see cref="Masterwork.App.Shared.Layout.MainLayout"/> (applies the last-saved settings once at
 /// startup) and <see cref="Masterwork.App.Shared.Chrome.OptionsDialog"/> (applies a freshly-edited
 /// draft on Apply) so there's exactly one place this logic lives.
 /// </summary>
@@ -90,5 +90,7 @@ public static class AppSettingsApplier
 
         var module = await js.InvokeAsync<IJSObjectReference>("import", "./_content/Masterwork.App.Shared/appSettings.js");
         await module.InvokeVoidAsync("applyTextScale", settings.TextSizeStep);
+        // The host pages declare the default language; this makes <html lang> follow the UI language.
+        await module.InvokeVoidAsync("applyLanguage", AppUiCultures.Current);
     }
 }

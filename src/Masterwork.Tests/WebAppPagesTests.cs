@@ -59,6 +59,34 @@ public class WebAppPagesTests
     }
 
     [Fact]
+    public async Task HostPageAndDescription_UseTheDefaultGameName_WhenTheMachineIsFrench()
+    {
+        var config = TestWhiteLabel.Config with
+        {
+            GameName = "Default Game",
+            LocalizedGameNames = new Dictionary<string, string> { ["fr-CA"] = "Jeu localisé" },
+        };
+
+        var previous = (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture);
+        CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo("fr-CA");
+        try
+        {
+            var page = System.Net.WebUtility.HtmlDecode(await WebAppPages.RenderHostPageAsync(Template, config));
+            var description = WebAppPages.Description(config);
+
+            Assert.Contains("Default Game", page);
+            Assert.DoesNotContain("Jeu localisé", page);
+            Assert.Contains("Loading…", page);
+            Assert.Contains("Default Game", description);
+            Assert.DoesNotContain("Jeu localisé", description);
+        }
+        finally
+        {
+            (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture) = previous;
+        }
+    }
+
+    [Fact]
     public void Manifest_CarriesTheFlavorIdentityAndThemeIcons()
     {
         var config = TestWhiteLabel.Config;

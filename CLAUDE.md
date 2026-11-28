@@ -186,8 +186,10 @@ thumbprint) plus whatever the theme's `IThemeModule.ConfigureServices` adds (`IM
   thing that does carry "Masterwork", to tell the app apart from other offerings for the same game —
   see `docs/store-listing.md`; don't fold it into `AppName`.
 - **Flavor-specific text lives in `WhiteLabelConfig`**, not in markup or resx. Resx strings that
-  mention the game take it as `{0}` (HTML-encode it first when the string is rendered as markup).
-  The web head's PWA manifest is served from config (`WebAppManifest.cs`), not a static file.
+  mention the game take it as `{0}` (HTML-encode it first when the string is rendered as markup),
+  filled from `DisplayGameName()`: the game's name in the UI language (`LocalizedGameNames`, e.g. a
+  French edition's own title), else `GameName`. `AppName` and the PWA manifest stay in the default
+  language. The web head's PWA manifest is served from config (`WebAppManifest.cs`), not a static file.
 - **`Package.appxmanifest`'s `Identity Name` stays `maui-package-name-placeholder`.** The build fills it
   from the flavor's `ApplicationId`, and an unpackaged Windows app's data folder
   (`%LOCALAPPDATA%\Masterwork\{ApplicationId}`) is derived from it — a literal id there made every

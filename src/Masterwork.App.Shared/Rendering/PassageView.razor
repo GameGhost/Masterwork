@@ -4,7 +4,7 @@
 
 @if (Result.LocationName is not null)
 {
-    <header class="mws-location-header">
+    <header class="mws-location-header" lang="@Language">
         @if (Result.LocationIcon is not null)
         {
             <span class="mws-location-icon">@Result.LocationIcon</span>
@@ -13,7 +13,7 @@
     </header>
 }
 
-<div class="mws-passage layout-@Result.Layout">
+<div class="mws-passage layout-@Result.Layout" lang="@Language">
     @* Layout chrome (Result.Chrome) is purely structural — module-authored regions matched by
        Result.Layout's name, rendered wherever their list is non-empty. The app never inspects what
        a chrome region contains or what the layout name means (see docs/mws-format-latest.md). *@
@@ -64,6 +64,13 @@
     /// <summary>The active session — interactive nodes call its methods directly.</summary>
     [Parameter, EditorRequired]
     public GameSession Session { get; set; } = null!;
+
+    /// <summary>
+    /// The text language, set as the passage's <c>lang</c> so module and pack CSS can select on
+    /// <c>:lang()</c>. Omitted when <see langword="null"/>.
+    /// </summary>
+    [Parameter]
+    public string? Language { get; set; }
 
     /// <summary>Whether the timeline is currently rewound — disables interactive controls.</summary>
     [Parameter]

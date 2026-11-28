@@ -32,6 +32,12 @@ public sealed class GameSessionState
     public string? Language { get; private set; }
 
     /// <summary>
+    /// The language the passage text is in: <see cref="Language"/>, else the module's own default
+    /// locale. <see langword="null"/> when no session has started.
+    /// </summary>
+    public string? TextLanguage => Language ?? Module?.DefaultLocale;
+
+    /// <summary>
     /// The active module's asset source, for <see cref="IAssetResolver"/>'s bundle-local tier —
     /// fetches an asset's bytes lazily, on first reference, from wherever the module actually lives
     /// at rest. <see cref="EmptyModuleAssetSource.Instance"/> if no session has started yet.

@@ -74,6 +74,13 @@
   <data name="Common_ComingSoon" xml:space="preserve"><value>Bientôt disponible…</value></data>
   <data name="Common_Yes" xml:space="preserve"><value>Oui</value></data>
   <data name="Common_No" xml:space="preserve"><value>Non</value></data>
+  <data name="Common_Dismiss" xml:space="preserve"><value>Fermer</value></data>
+  <data name="ErrorBanner_Message" xml:space="preserve"><value>Une erreur inattendue est survenue.</value></data>
+  <data name="ErrorBanner_Reload" xml:space="preserve"><value>Recharger</value></data>
+  <data name="NotFound_Title" xml:space="preserve"><value>Page introuvable</value></data>
+  <data name="NotFound_Body" xml:space="preserve"><value>Désolé, le contenu que vous cherchez n'existe pas.</value></data>
+  <data name="SaveFile_TypeName" xml:space="preserve"><value>Sauvegarde Masterwork</value></data>
+  <data name="SaveFile_ExportTitle" xml:space="preserve"><value>Exporter la sauvegarde Masterwork</value></data>
 
   <data name="App_Description" xml:space="preserve"><value>Une application communautaire compagnon pour {0}, propulsée par Masterwork.</value></data>
   <data name="MainMenu_Tagline" xml:space="preserve"><value>Une application communautaire compagnon pour &lt;em&gt;{0}&lt;/em&gt;.</value></data>

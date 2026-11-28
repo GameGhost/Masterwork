@@ -8,9 +8,9 @@
    into the static head's index.html (WebAppPages). *@
 <div id="mws-splash" class="mws-splash">
     <h1 class="mws-visually-hidden">@WhiteLabel.AppName</h1>
-    <div class="mws-splash-logo" role="img" aria-label="@WhiteLabel.GameName"></div>
-    <p class="mws-splash-tagline">@((MarkupString)string.Format(AppStrings.MainMenu_Tagline, System.Net.WebUtility.HtmlEncode(WhiteLabel.GameName)))</p>
-    <p class="mws-visually-hidden">Loading…</p>
+    <div class="mws-splash-logo" role="img" aria-label="@WhiteLabel.DisplayGameName()"></div>
+    <p class="mws-splash-tagline">@((MarkupString)string.Format(AppStrings.MainMenu_Tagline, System.Net.WebUtility.HtmlEncode(WhiteLabel.DisplayGameName())))</p>
+    <p class="mws-visually-hidden">@AppStrings.Common_Loading</p>
     <div class="mws-spinner" aria-hidden="true"></div>
     <AppCredit />
 </div>

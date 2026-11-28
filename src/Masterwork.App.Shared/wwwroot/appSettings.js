@@ -5,3 +5,7 @@ export function applyTextScale(step) {
     const scale = SCALES[Math.max(0, Math.min(SCALES.length - 1, step))];
     document.documentElement.style.setProperty("--mws-text-scale", scale);
 }
+
+export function applyLanguage(code) {
+    document.documentElement.lang = code;
+}
