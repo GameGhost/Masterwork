@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace Masterwork.App.Shared.Services;
 
 /// <summary>
@@ -82,6 +84,24 @@ public sealed record AppSettings
 
     /// <summary>The default settings, used until the player changes and saves anything.</summary>
     public static readonly AppSettings Default = new();
+
+    private const string CanadianFrench = "fr-CA";
+    private const string French = "fr";
+
+    /// <summary>
+    /// These settings with values an older build saved brought up to date: <c>fr-CA</c> becomes
+    /// <c>fr</c> in <see cref="UiLocale"/>, <see cref="PreferredModuleLanguage"/> and <see cref="VoiceLanguage"/>.
+    /// </summary>
+    public AppSettings Upgraded() => this with
+    {
+        UiLocale = UpgradeLanguage(UiLocale),
+        PreferredModuleLanguage = UpgradeLanguage(PreferredModuleLanguage),
+        VoiceLanguage = UpgradeLanguage(VoiceLanguage),
+    };
+
+    [return: NotNullIfNotNull(nameof(code))]
+    private static string? UpgradeLanguage(string? code) =>
+        string.Equals(code, CanadianFrench, StringComparison.OrdinalIgnoreCase) ? French : code;
 }
 
 /// <summary>One source's listing of one module, hidden by the player. See <see cref="AppSettings.HiddenCatalogListings"/>.</summary>
@@ -116,7 +136,7 @@ public static class AppUiCultures
 
     /// <summary>Culture code → display name, in the order shown in the Options dropdown.</summary>
     public static readonly IReadOnlyList<(string Code, string DisplayName)> Supported =
-        [.. new[] { Default, "fr-CA" }.Select(code => (code, LanguageNames.Native(code)))];
+        [.. new[] { Default, "fr" }.Select(code => (code, LanguageNames.Native(code)))];
 
     /// <summary>
     /// The UI language in effect (the culture <see cref="AppSettingsApplier.ApplyCulture"/> set), or

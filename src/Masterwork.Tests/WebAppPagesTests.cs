@@ -65,7 +65,7 @@ public class WebAppPagesTests
         var config = TestWhiteLabel.Config with
         {
             GameName = "Default Game",
-            LocalizedGameNames = new LocalizedText([new("fr-CA", "Jeu localisé")]),
+            LocalizedGameNames = new LocalizedText([new("fr", "Jeu localisé")]),
         };
 
         var previous = (CultureInfo.CurrentCulture, CultureInfo.CurrentUICulture);

@@ -46,7 +46,7 @@
     </EmbeddedResource>
   </ItemGroup>
 
-  <!-- With GenerateResource=false, there's no satellite resources.dll to copy for fr-CA etc., but
+  <!-- With GenerateResource=false, there's no satellite resources.dll to copy for fr etc., but
        the SDK's default targets still expect one (MSB3030) — documented workaround from the
        Aigamo.ResXGenerator README. -->
   <Target Name="PreventMSB3030" DependsOnTargets="ComputeIntermediateSatelliteAssemblies" BeforeTargets="GenerateSatelliteAssemblies">

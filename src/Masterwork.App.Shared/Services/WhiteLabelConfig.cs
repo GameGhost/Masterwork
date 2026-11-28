@@ -33,12 +33,12 @@ public sealed record WhiteLabelConfig
 
     /// <summary>
     /// <see cref="GameName"/> in other languages (e.g. a French edition's own title under
-    /// <c>fr-CA</c>). A language with no entry uses <see cref="GameName"/>.
+    /// <c>fr</c>). A language with no entry, and none sharing its language, uses <see cref="GameName"/>.
     /// </summary>
     public LocalizedText LocalizedGameNames { get; init; } = LocalizedText.None;
 
-    /// <summary>The game's name in <paramref name="language"/> (matched ignoring case), else <see cref="GameName"/>.</summary>
-    public string GameNameIn(string language) => LocalizedGameNames.Declared(language) ?? GameName;
+    /// <summary>The game's name in <paramref name="language"/> (as <see cref="LocalizedText.In"/> matches it), else <see cref="GameName"/>.</summary>
+    public string GameNameIn(string language) => LocalizedGameNames.In(language) ?? GameName;
 
     /// <summary>
     /// Who publishes <see cref="GameName"/>, for the app's statement that it is unofficial and not

@@ -6,7 +6,7 @@ public sealed class TranslationComparisonTests
 {
     private const TranslationFileKind Restext = TranslationFileKind.Restext;
 
-    private static readonly TranslationLocale FrCa = TranslationLocale.For("fr-CA");
+    private static readonly TranslationLocale French = TranslationLocale.For("fr");
 
     [Fact]
     public void Prose_DropsPlaceholdersAndResxTags()
@@ -22,7 +22,7 @@ public sealed class TranslationComparisonTests
         const string source = "{icon:angrymob_icon} Move the marker left.";
         const string target = "{icon:angrymob_icon} Déplacez-le.";
 
-        var ratio = TranslationComparison.LengthRatioOutOfRange(source, target, Restext, FrCa);
+        var ratio = TranslationComparison.LengthRatioOutOfRange(source, target, Restext, French);
 
         Assert.NotNull(ratio);
         Assert.Equal(13.0 / 22.0, ratio!.Value, 3);
@@ -31,7 +31,7 @@ public sealed class TranslationComparisonTests
     [Fact]
     public void LengthRatio_SkipsSourceProseOfTwentyCharactersOrLess()
     {
-        Assert.Null(TranslationComparison.LengthRatioOutOfRange("{n}Twenty chars exactly", "{n}Court.", Restext, FrCa));
+        Assert.Null(TranslationComparison.LengthRatioOutOfRange("{n}Twenty chars exactly", "{n}Court.", Restext, French));
     }
 
     [Theory]

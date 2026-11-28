@@ -254,6 +254,12 @@ A key missing from both still resolves to the raw URI (and logs a load-time warn
 single-locale module today. This fallback only ever applies when the preferred locale isn't already
 the default — a module's default-locale file is expected to be complete.
 
+**Matching a locale:** wherever the app picks one of the locales content offers (the text language,
+the voice language, and display metadata in the UI language), an exact match, ignoring case, wins.
+Failing that, the bare language serves it (`fr` for `fr-CA`), then the first locale with the same
+language (`fr-CA` for `fr` or `fr-BE`). So `fr-CA` content still serves a `fr` player, and the
+reverse. French is the generic `fr`: one `fr.restext` serves every French-speaking player.
+
 **String origin:** in a translated locale file, a comment directly above each key records where
 its string came from:
 
@@ -1550,7 +1556,7 @@ take the same two forms for their `title` and `description`.
 ```yaml
 title:
   - en-US: 'A Time of War'      # official
-  - fr-CA: 'Temps de guerre'    # official
+  - fr: 'Temps de guerre'       # official
 description:
   - en-US: 'The war comes to Bellhaven.'
 info:
@@ -1558,13 +1564,14 @@ info:
   players-max: 4
   playtime:
   - en-US: '180 minutes'
-  - fr-CA: '180 minutes'
+  - fr: '180 minutes'
 ```
 
 The app shows this metadata in the **UI language** everywhere outside the passage view: the library,
 Start New Game, the saves list, catalog browsing, the manage screens and Achievements. The text
 language applies only to passage content. Each field resolves on its own: the UI language's entry,
-else the manifest's `default_locale` (voice packs have none, so `en-US`), else the first entry. A
+else the manifest's `default_locale` (voice packs have none, so `en-US`), else the first entry, each
+locale matched as under *Matching a locale* (§ Locale Resource File). A
 plain string reads the same in every locale. It is resolved when shown, from the manifest the app
 stored at install, so changing the UI language applies at once with no reinstall.
 
@@ -1718,7 +1725,7 @@ voices:
   - id: 'male'
     name:
     - en-US: 'Male narrator'
-    - fr-CA: 'Narrateur'
+    - fr: 'Narrateur'
   - id: 'female'
     name: 'Female narrator'
 ```
@@ -1734,8 +1741,9 @@ preselected by the app-wide **voice language** in Options, one of:
 - **None**: no narration.
 - **A specific language**: that language if it has a track; else no narration.
 
-Only best match tries more than one language. The in-game Options list only None and the module's
-languages, and show None while nothing is narrated. The track picked in game is also remembered per
+Only best match tries more than one language. Each choice matches the tracks' languages as under
+*Matching a locale*, so a `fr-CA` choice plays a `fr` track. The in-game Options list only None and
+the module's languages, and show None while nothing is narrated. The track picked in game is also remembered per
 module, to preselect next time. A save made before voice languages were stored resumes with
 the one the app-wide setting picks from what's installed.
 
@@ -1802,14 +1810,14 @@ entry may also carry an optional `localized` block with the other locales, insid
   "description": "The war comes to Bellhaven.",
   "playtime": "180 minutes",
   "localized": {
-    "fr-CA": { "title": "Temps de guerre", "playtime": "180 minutes" }
+    "fr": { "title": "Temps de guerre", "playtime": "180 minutes" }
   }
 }
 ```
 
 The `catalog` command writes one `localized` entry for every locale the manifest's display metadata
 declares other than its `default_locale`, with only the fields that locale gives. The app resolves
-each field like a manifest does: the UI language's entry, else the top-level field. An app that
+each field like a manifest does: the UI language's entry (matched the same way), else the top-level field. An app that
 predates the block ignores it and shows the top-level text. Any catalog field shown to players
 follows this pattern.
 

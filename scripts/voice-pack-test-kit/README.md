@@ -7,10 +7,10 @@ for testing only: nothing here ships, and the certificate it makes is throwaway.
 
 | Package | What it's for |
 |---|---|
-| Module `masterwork.voicekit` v1.0.0, v1.1.0 | Three passages in a loop, en-US and fr-CA text, one narration `audio_track` each. Its own en-US track `builtin` narrates all three |
+| Module `masterwork.voicekit` v1.0.0, v1.1.0 | Three passages in a loop, en-US and fr text, one narration `audio_track` each. Its own en-US track `builtin` narrates all three |
 | Pack `…voices.en-US` v1.0.0 | Track `builtin` (replaces the module's own) and a second track `female` |
-| Pack `…voices.fr-CA` v1.0.0 | Track `lecteur`, missing the last passage (a gap) |
-| Pack `…voices.fr-CA` v1.1.0 | The same track, complete. Listed only at stage 2 |
+| Pack `…voices.fr` v1.0.0 | Track `lecteur`, missing the last passage (a gap) |
+| Pack `…voices.fr` v1.1.0 | The same track, complete. Listed only at stage 2 |
 | Pack `…voices.cs-CZ` v1.0.0 | Needs module v1.1.0 |
 | Pack `…voices.conflict` v1.0.0 | Adds en-US `female` again, which the en-US pack already adds |
 
@@ -18,7 +18,7 @@ Every narration file says aloud which pack, track, version and passage it is (Wi
 tone per file where that isn't available), so you can tell by ear what the app chose.
 
 The catalog has two stages. Stage 1 lists module v1.0.0 and the first packs. Stage 2 adds module
-v1.1.0 and fr-CA v1.1.0. Packages are built once and reused across stages; pass `-Rebuild` to
+v1.1.0 and fr v1.1.0. Packages are built once and reused across stages; pass `-Rebuild` to
 regenerate them.
 
 ## Setup
@@ -45,7 +45,7 @@ Tick these off in order; each step's expected result is in italics.
 
 **Installing with a module**
 - [ ] In main-menu Options, set Voice Language to Français. Install the kit module from New Game.
-  *Manage Modules lists the fr-CA voice pack as installed too.*
+  *Manage Modules lists the fr voice pack as installed too.*
 - [ ] Delete both, set Voice Language to Best match (with English as the app language), and install
   the module again. *No pack is installed: the module's own en-US track already narrates English.*
 
@@ -53,10 +53,10 @@ Tick these off in order; each step's expected result is in italics.
 - [ ] Select the kit module. *The voice picker lists None, English and Français (no Čeština: that
   pack needs v1.1.0). It is preselected from the Options setting.*
 - [ ] Play in English. *"Built-in English reader" plays, with no prompt.*
-- [ ] With the fr-CA pack not installed, pick Français and press Play. *Download narration?, with the
+- [ ] With the fr pack not installed, pick Français and press Play. *Download narration?, with the
   pack's size. Back returns to New Game. Play without narration starts silent. Download installs it,
-  then starts with "French reader, pack fr-CA version 1.0.0".*
-- [ ] Play on to the third passage in French. *No narration player there: fr-CA v1.0.0 has a gap.*
+  then starts with "French reader, pack fr version 1.0.0".*
+- [ ] Play on to the third passage in French. *No narration player there: fr v1.0.0 has a gap.*
 
 **In-game Options**
 - [ ] *Voice Language lists None and the module's languages only, with no Best match or Same as
@@ -75,14 +75,14 @@ Tick these off in order; each step's expected result is in italics.
   stage 1 no update to install.*
 
 **Stage 2: updates** (run `build.ps1 -Stage 2`, then restart the app)
-- [ ] Manage Modules. *The module offers v1.1.0, fr-CA offers "Update to v1.1.0", and Čeština's
+- [ ] Manage Modules. *The module offers v1.1.0, fr offers "Update to v1.1.0", and Čeština's
   refusal now offers the module update.*
-- [ ] Play in French with fr-CA v1.0.0 installed. *Update narration? Not now plays v1.0.0. Update
+- [ ] Play in French with fr v1.0.0 installed. *Update narration? Not now plays v1.0.0. Update
   plays "version 1.1.0", which narrates the third passage too.*
 - [ ] Update the module to v1.1.0, then install Čeština. *Installs and plays.*
 
 **Saves**
-- [ ] Play in French, Save and Quit, delete the fr-CA pack, then Continue. *Download / Play without
+- [ ] Play in French, Save and Quit, delete the fr pack, then Continue. *Download / Play without
   narration / Back. After Play without narration, the next resume asks again.*
 - [ ] Export that save and import it. *The import keeps its voice language.*
 

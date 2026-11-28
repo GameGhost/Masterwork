@@ -45,36 +45,25 @@ public sealed class LocalizedText
     /// <summary>The locales given an entry, in declaration order. Empty for plain text.</summary>
     public IEnumerable<string> Locales => _entries.Where(e => e.Key != Unlocalized).Select(e => e.Key);
 
-    /// <summary>The text declared for exactly <paramref name="locale"/>, with no fallback. Null for plain text.</summary>
+    /// <summary>The text declared for exactly <paramref name="locale"/> (ignoring case), with no fallback. Null for plain text.</summary>
     public string? Declared(string locale) =>
-        locale.Length == 0 ? null : Find(locale);
+        locale.Length == 0 ? null : _entries.FirstOrDefault(e => string.Equals(e.Key, locale, StringComparison.OrdinalIgnoreCase)).Value;
 
     /// <summary>
-    /// The text for <paramref name="locale"/>, else for <paramref name="defaultLocale"/>, else the
-    /// first entry. Null only when there's no text at all.
+    /// The text for <paramref name="locale"/>, or for a locale sharing its language when it has no
+    /// entry of its own (see <see cref="ModuleLocales.MatchLanguage"/>), with no other fallback. Null
+    /// for plain text.
     /// </summary>
-    public string? Resolve(string? locale, string defaultLocale)
-    {
-        if (locale is not null && Find(locale) is { } preferred)
-        {
-            return preferred;
-        }
+    public string? In(string locale) =>
+        ModuleLocales.MatchLanguage(Locales, locale) is { } key ? Declared(key) : null;
 
-        return Find(defaultLocale) ?? (_entries.Length > 0 ? _entries[0].Value : null);
-    }
-
-    private string? Find(string locale)
-    {
-        foreach (var (key, value) in _entries)
-        {
-            if (string.Equals(key, locale, StringComparison.OrdinalIgnoreCase))
-            {
-                return value;
-            }
-        }
-
-        return null;
-    }
+    /// <summary>
+    /// The text for <paramref name="locale"/> as <see cref="In"/> finds it, else for
+    /// <paramref name="defaultLocale"/> the same way, else the first entry. Null only when there's no
+    /// text at all.
+    /// </summary>
+    public string? Resolve(string? locale, string defaultLocale) =>
+        (locale is null ? null : In(locale)) ?? In(defaultLocale) ?? (_entries.Length > 0 ? _entries[0].Value : null);
 
     /// <summary>
     /// Reads a plain scalar or a localized list. Returns null for any other shape, or for a list

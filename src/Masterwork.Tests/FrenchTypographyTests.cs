@@ -9,17 +9,35 @@ public sealed class FrenchTypographyTests
     private static TypographyResult Restext(string value) => FrenchTypography.Normalize(value, TranslationFileKind.Restext);
 
     [Theory]
-    [InlineData("Prêt ?", "Prêt?")]
-    [InlineData("Allez !", "Allez!")]
-    [InlineData("un ; deux", "un; deux")]
-    [InlineData("Vraiment\u00A0?", "Vraiment?")]
-    [InlineData("Vraiment\u202F?!", "Vraiment?!")]
-    public void SpaceBeforeHighPunctuation_IsRemoved(string input, string expected)
+    [InlineData("Prêt ?", "Prêt\u202F?")]
+    [InlineData("Prêt?", "Prêt\u202F?")]
+    [InlineData("Allez !", "Allez\u202F!")]
+    [InlineData("un ; deux", "un\u202F; deux")]
+    [InlineData("un; deux", "un\u202F; deux")]
+    [InlineData("Vraiment\u00A0?", "Vraiment\u202F?")]
+    [InlineData("Vraiment  ?!", "Vraiment\u202F?!")]
+    [InlineData("Vraiment?!", "Vraiment\u202F?!")]
+    [InlineData("Combien {n}?", "Combien {n}\u202F?")]
+    [InlineData("**Prêt**?", "**Prêt**\u202F?")]
+    public void HighPunctuation_GetsOneNarrowNonBreakingSpaceBeforeIt(string input, string expected)
     {
         var result = Restext(input);
 
         Assert.Equal(expected, result.Value);
-        Assert.Equal([FrenchTypography.NoSpaceBeforeHighPunctuation], result.Rules);
+        Assert.Equal([FrenchTypography.NarrowNonBreakingSpaceBeforeHighPunctuation], result.Rules);
+    }
+
+    [Theory]
+    [InlineData("Vraiment\u202F?")]
+    [InlineData("Vraiment\u202F?!")]
+    [InlineData("Quoi\u202F?!?")]
+    [InlineData("?début")]
+    public void HighPunctuationAlreadySpaced_IsLeftAlone(string input)
+    {
+        var result = Restext(input);
+
+        Assert.Equal(input, result.Value);
+        Assert.False(result.Changed);
     }
 
     [Theory]
@@ -71,6 +89,8 @@ public sealed class FrenchTypographyTests
     [InlineData("«?»")]
     [InlineData("«  » !")]
     [InlineData("Dit : « Prêt ? » ; puis «non» !")]
+    [InlineData("Quoi?!")]
+    [InlineData("« ! » ?")]
     public void NormalizedOutput_IsAlreadyNormal(string input)
     {
         var once = Restext(input).Value;
@@ -85,9 +105,9 @@ public sealed class FrenchTypographyTests
     {
         var result = Restext("Prêt ? Choix: «oui»");
 
-        Assert.Equal($"Prêt? Choix{Nbsp}: «{Nbsp}oui{Nbsp}»", result.Value);
+        Assert.Equal($"Prêt\u202F? Choix{Nbsp}: «{Nbsp}oui{Nbsp}»", result.Value);
         Assert.Equal(
-            [FrenchTypography.NoSpaceBeforeHighPunctuation, FrenchTypography.NonBreakingSpaceBeforeColon, FrenchTypography.NonBreakingSpaceInsideGuillemets],
+            [FrenchTypography.NarrowNonBreakingSpaceBeforeHighPunctuation, FrenchTypography.NonBreakingSpaceBeforeColon, FrenchTypography.NonBreakingSpaceInsideGuillemets],
             result.Rules);
     }
 

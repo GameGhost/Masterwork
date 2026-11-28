@@ -11,12 +11,14 @@ namespace Masterwork.App.Shared.Resources;
 /// exists for the handful of explicit date/number-formatting call sites elsewhere in the app chrome
 /// and guards against <see cref="CultureInfo.CurrentCulture"/> ever being something outside
 /// <see cref="AppUiCultures.Supported"/> (e.g. an unrecognized system culture on first launch, before
-/// any UI Language has ever been saved) by falling back to <see cref="AppUiCultures.Default"/>.
+/// any UI Language has ever been saved) by falling back to <see cref="AppUiCultures.Default"/>. A
+/// culture whose parent is supported (<c>fr-CA</c> under <c>fr</c>) counts as supported, as the
+/// generated tables serve it from its parent's strings.
 /// </summary>
 partial class AppStrings
 {
     public static CultureInfo EffectiveCulture =>
-        AppUiCultures.Supported.Any(c => c.Code == CultureInfo.CurrentCulture.Name)
+        AppUiCultures.Supported.Any(c => c.Code == CultureInfo.CurrentCulture.Name || c.Code == CultureInfo.CurrentCulture.Parent.Name)
             ? CultureInfo.CurrentCulture
             : CultureInfo.GetCultureInfo(AppUiCultures.Default);
 }

@@ -51,6 +51,34 @@ public class ModuleLocalesTests
         Assert.Equal([ModuleLocales.Default], ModuleLocales.SortedLocales(new Dictionary<string, string>()));
     }
 
+    [Theory]
+    [InlineData("fr-CA", "fr")]
+    [InlineData("FR", "fr-CA")]
+    public void SelectLocale_WithNoExactLocale_MatchesTheLanguage(string preferred, string present)
+    {
+        var byLocale = new Dictionary<string, string> { ["en-US"] = "en", [present] = "fr" };
+
+        Assert.Equal(present, ModuleLocales.SelectLocale(byLocale, preferred));
+    }
+
+    [Fact]
+    public void SelectLocale_AnExactMatchWins_ThenTheBareLanguage_ThenASiblingRegion()
+    {
+        var byLocale = new Dictionary<string, string> { ["fr-CA"] = "ca", ["fr"] = "fr", ["fr-FR"] = "france" };
+
+        Assert.Equal("fr-CA", ModuleLocales.SelectLocale(byLocale, "fr-ca"));
+        Assert.Equal("fr", ModuleLocales.SelectLocale(byLocale, "fr-BE"));
+        Assert.Equal("fr-CA", ModuleLocales.SelectLocale(new Dictionary<string, string> { ["fr-CA"] = "ca", ["fr-FR"] = "france" }, "fr-BE"));
+    }
+
+    [Fact]
+    public void SelectLocale_DefaultLocale_AlsoMatchesTheLanguage()
+    {
+        var byLocale = new Dictionary<string, string> { ["es"] = "es", ["fr"] = "fr" };
+
+        Assert.Equal("fr", ModuleLocales.SelectLocale(byLocale, "de-DE", defaultLocale: "fr-CA"));
+    }
+
     [Fact]
     public void SortedLocales_SortsAlphabetically()
     {

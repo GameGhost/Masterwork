@@ -16,8 +16,8 @@ public static class TranslationCheckCommand
 
     public const string Usage =
         "  Masterwork.ModulePacker checktranslation <source-file> <target-file> [--locale <code>] [--termbase <file>]... [--json <output.json>|-] [--fix]\n" +
-        "      Both files are .restext or both are .resx. The locale comes from the target file's name (fr-CA.restext,\n" +
-        "      AppStrings.fr-CA.resx) unless --locale gives it. --fix rewrites the target file's Unicode normalization\n" +
+        "      Both files are .restext or both are .resx. The locale comes from the target file's name (fr.restext,\n" +
+        "      AppStrings.fr.resx) unless --locale gives it. --fix rewrites the target file's Unicode normalization\n" +
         "      and typography (never its wording) before checking. --json - writes JSON to stdout and the summary to stderr.\n" +
         "      Exit 0 passed (flags allowed), 1 a hard failure, 2 bad arguments or unreadable input.";
 

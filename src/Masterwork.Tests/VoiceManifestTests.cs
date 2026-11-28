@@ -28,6 +28,7 @@ public class VoiceManifestTests
             [("en-US", "male"), ("en-US", "female"), ("cs-CZ", "reader")],
             manifest.Voices.Select(v => (v.Language, v.Id)));
         Assert.Equal("Narrateur", manifest.Voices[0].DisplayName("fr-CA"));
+        Assert.Equal("Narrateur", manifest.Voices[0].DisplayName("fr"));
         Assert.Equal("Male narrator", manifest.Voices[0].DisplayName("de-DE"));
         Assert.Equal("Female narrator", manifest.Voices[1].DisplayName("fr-CA"));
     }

@@ -74,13 +74,16 @@ public sealed record CatalogEntry
     public string? Playtime { get; init; }
 
     /// <summary>
-    /// The text in other locales, keyed by locale (<c>"fr-CA"</c>). Each field falls back to the
+    /// The text in other locales, keyed by locale (<c>"fr"</c>). Each field falls back to the
     /// top-level default-locale one when a locale doesn't give it. Additive within
     /// <c>mwcatalog/1</c>: an app that predates it ignores the block and shows the top-level text.
     /// </summary>
     public IReadOnlyDictionary<string, CatalogLocalizedText> Localized { get; init; } = new Dictionary<string, CatalogLocalizedText>();
 
-    /// <summary>The title in <paramref name="locale"/>, else <see cref="Title"/>.</summary>
+    /// <summary>
+    /// The title in <paramref name="locale"/>, else in a locale sharing its language (see
+    /// <see cref="ModuleLocales.MatchLanguage"/>), else <see cref="Title"/>.
+    /// </summary>
     public string TitleIn(string? locale) => LocalizedFor(locale)?.Title ?? Title;
 
     /// <summary>The description in <paramref name="locale"/>, else <see cref="Description"/>.</summary>
@@ -91,8 +94,7 @@ public sealed record CatalogEntry
 
     // Localized can still be null when a catalog's JSON says "localized": null.
     private CatalogLocalizedText? LocalizedFor(string? locale) =>
-        locale is null || Localized is null ? null
-        : Localized.FirstOrDefault(p => string.Equals(p.Key, locale, StringComparison.OrdinalIgnoreCase)).Value;
+        Localized is not null && ModuleLocales.MatchLanguage(Localized.Keys, locale) is { } key ? Localized[key] : null;
 
     /// <summary>
     /// Browse thumbnail, if this entry has one. Distinct from <see cref="ModuleThumbnail.Image"/>,

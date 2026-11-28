@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Masterwork.ModuleFormat;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
@@ -83,11 +82,7 @@ public static class BrowserHost
                 return;
             }
 
-            using var doc = JsonDocument.Parse(json);
-            if (doc.RootElement.TryGetProperty(nameof(AppSettings.UiLocale), out var uiLocale) && uiLocale.GetString() is { } locale)
-            {
-                AppSettingsApplier.ApplyCulture(locale);
-            }
+            AppSettingsApplier.ApplyCulture(AppSettingsJson.Deserialize(json).UiLocale);
         }
         catch
         {

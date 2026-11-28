@@ -44,6 +44,32 @@ public class CatalogLocalizedTests
     }
 
     [Fact]
+    public void LocalizedEntry_WithNoExactLocale_MatchesTheLanguage()
+    {
+        var entry = ParseEntry();
+
+        Assert.Equal("Temps de guerre", entry.TitleIn("fr"));
+        Assert.Equal("180 minutes de jeu", entry.PlaytimeIn("fr-FR"));
+        Assert.Equal("The war comes to Bellhaven.", entry.DescriptionIn("fr"));
+    }
+
+    [Fact]
+    public void LocalizedEntry_AnExactLocaleWins_OverOneSharingItsLanguage()
+    {
+        var entry = ParseEntry() with
+        {
+            Localized = new Dictionary<string, CatalogLocalizedText>
+            {
+                ["fr-CA"] = new("Temps de guerre (Canada)"),
+                ["fr"] = new("Temps de guerre"),
+            },
+        };
+
+        Assert.Equal("Temps de guerre", entry.TitleIn("fr"));
+        Assert.Equal("Temps de guerre (Canada)", entry.TitleIn("fr-CA"));
+    }
+
+    [Fact]
     public void LocalizedEntry_FallsBackPerField_ToTheTopLevelDefaultLocaleText()
     {
         var entry = ParseEntry();

@@ -6,7 +6,7 @@ the translation was made: imported from an official script, written by an agent,
 person. The translate-verify runner, CI and a person running it by hand all get the same verdicts.
 The checks don't judge meaning. The runner's back-translation and judge stages do that.
 
-A scenario's first input is usually the `fr-CA.restext` written by `Masterwork.Extractor reconcile`
+A scenario's first input is usually the `fr.restext` written by `Masterwork.Extractor reconcile`
 (`docs/extractor.md`). Its `draft` strings are expected to fail until the agent pass revises them,
 and `--fix` leaves their `# origin:` lines alone. The checks live in `Masterwork.Translation`, and
 reconcile decides its drafts with the same comparisons (`TranslationComparison`), so a string's
@@ -14,14 +14,14 @@ placeholders, prose, length ratio and missing spaces are judged the same way in 
 
 ```powershell
 dotnet run --project src\Masterwork.ModulePacker -- checktranslation `
-  <module>\en-US.restext <module>\fr-CA.restext `
-  --termbase terms.fr-CA.yaml --termbase <module>\terms.fr-CA.yaml `
+  <module>\en-US.restext <module>\fr.restext `
+  --termbase terms.fr.yaml --termbase <module>\terms.fr.yaml `
   --fix --json report.json
 ```
 
 | Option | Effect |
 |---|---|
-| `--locale <code>` | The target locale. Without it, the locale comes from the target file's name: `fr-CA.restext`, `fr-CA.overrides.restext`, `AppStrings.fr-CA.resx`. |
+| `--locale <code>` | The target locale. Without it, the locale comes from the target file's name: `fr.restext`, `fr.overrides.restext`, `AppStrings.fr.resx`, or a code with a region such as `en-US.restext`. |
 | `--termbase <file>` | A term-base file (below). Repeat it for the shared game terms plus a scenario's own list. With none, the term checks don't run. |
 | `--fix` | Rewrites the target file in place before checking: Unicode NFC, then the locale's typography. Wording never changes. Comments, `# origin:` lines included, and line endings are left alone, so a fixed string keeps its origin. |
 | `--json <file>` | Writes the machine-readable report. `--json -` writes it to stdout and moves the summary to stderr. |
@@ -35,16 +35,16 @@ a locale that can't be determined.
 Most checks compare structure with the source and apply to every language. Three depend on the
 target locale:
 
-| Rule | fr-CA | Other locales |
+| Rule | fr | Other locales |
 |---|---|---|
-| Typography (`typography`, and what `--fix` rewrites) | fr-CA spacing, below | None |
+| Typography (`typography`, and what `--fix` rewrites) | French spacing, below | None |
 | `space-after-closer` | On | Off for scripts without spaces between words: `ja`, `zh`, `th`, `lo`, `km`, `my` |
 | `length-ratio` range | 0.7–2.0 | 0.5–2.5, or 0.15–1.2 for scripts without word spaces |
 | `latin-script` flag | Off | On for languages written in a non-Latin script (`ru`, `ja`, `ar`, `el`, …) |
 
-Rules are keyed by the full locale code, so fr-FR doesn't get fr-CA's typography. A locale with no
-entry of its own gets the neutral defaults from its language subtag and can be checked with no code
-change. Giving a language its own typography or ratio means adding an entry in `TranslationLocale`.
+Rules are keyed by locale code, falling back to the language subtag, so `fr-CA` and `fr-FR` get
+`fr`'s rules. A locale with no entry, for itself or its language, gets the neutral defaults from its
+language subtag and can be checked with no code change. Giving a language its own typography or ratio means adding an entry in `TranslationLocale`.
 
 ## Checks
 
@@ -65,7 +65,7 @@ except that a run of two or more (`___`) is a fill-in blank. Both strings are co
 | `edge-whitespace` | Leading or trailing whitespace differs from the source. |
 | `space-after-closer` | More placeholders, closing markers or closing tags run straight into a letter than in the source (`{playtxt}financiers`, `**4 PV**et`). Only for scripts that separate words with spaces. |
 | `space-inside-italic` | More `_` markers than in the source have whitespace just inside them. |
-| `typography` | The translation isn't in the locale's typography. `--fix` corrects it. For fr-CA: no space before `?` `!` `;`, a non-breaking space before `:` and inside « ». A URL's `://` and a colon between digits or placeholders (`12:30`, `{0}:{1}`) are left alone. A space just inside « » stays even before `?` or `!`. |
+| `typography` | The translation isn't in the locale's typography. `--fix` corrects it. For fr, France's convention, which Québec usage accepts: a narrow non-breaking space (U+202F) before `?` `!` `;` (one before a run such as `?!`), a non-breaking space (U+00A0) before `:` and inside « ». A URL's `://` and a colon between digits or placeholders (`12:30`, `{0}:{1}`) are left alone. A space just inside « » stays a non-breaking space even before `?` or `!`. |
 | `forbidden-term` | The translation matches a term base's `forbidden` pattern. |
 | `empty` | The translation is empty and the source isn't. |
 | `unknown-key` | The key isn't in the source file, so the string is never shown. |
@@ -106,9 +106,9 @@ forbidden:
 ```json
 {
   "kind": "restext",
-  "locale": "fr-CA",
+  "locale": "fr",
   "sourceFile": "…/en-US.restext",
-  "targetFile": "…/fr-CA.restext",
+  "targetFile": "…/fr.restext",
   "passed": false,
   "counts": { "strings": 1855, "failed": 3, "flagged": 40, "fixed": 167 },
   "fileProblems": [ { "line": 812, "message": "…" } ],

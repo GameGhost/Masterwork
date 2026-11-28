@@ -5,7 +5,7 @@
 
 .PARAMETER Stage
     1 (the default) lists module v1.0.0 and the first voice packs. 2 adds module v1.1.0 and a newer
-    fr-CA pack, so the app sees updates on its next catalog refresh.
+    fr pack, so the app sees updates on its next catalog refresh.
 
 .PARAMETER Rebuild
     Regenerates every package. Without it, packages already built are reused, so a pack installed at
@@ -121,7 +121,7 @@ function Write-Text([string]$Path, [string]$Content) {
 
 $slugs = 'intro', 'middle', 'ending'
 
-# Three passages in a loop, each with one narration audio_track, in en-US and fr-CA text. Its own
+# Three passages in a loop, each with one narration audio_track, in en-US and fr text. Its own
 # en-US 'builtin' track narrates all three.
 function New-Module([string]$Version) {
     $dir = Join-Path $src "module-$Version"
@@ -132,13 +132,13 @@ id: '$moduleId'
 version: '$Version'
 languages:
   - 'en-US'
-  - 'fr-CA'
+  - 'fr'
 title:
   - en-US: 'Voice Pack Test Kit'
-  - fr-CA: 'Trousse d''essai des packs de voix'
+  - fr: 'Trousse d''essai des packs de voix'
 description:
   - en-US: 'Synthetic module for checking voice pack workflows (v$Version). Not a scenario.'
-  - fr-CA: 'Module synthétique pour vérifier les packs de voix (v$Version). Pas un scénario.'
+  - fr: 'Module synthétique pour vérifier les packs de voix (v$Version). Pas un scénario.'
 entry: 'KitStart'
 voices:
   en-US:
@@ -179,7 +179,7 @@ KitEnding_Text=Last passage.
 KitEnding_Next=Back to the start
 Narration_Title=Narration
 "@
-    Write-Text "$dir\fr-CA.restext" @"
+    Write-Text "$dir\fr.restext" @"
 KitStart_Title=Trousse d'essai des packs de voix
 KitStart_Text=Module v$Version. La narration ci-dessous dit quel pack et quelle piste la jouent.
 KitStart_Next=Suivant
@@ -235,10 +235,10 @@ function Build-Packages {
             @{ Language = 'en-US'; Id = 'builtin'; Title = 'Pack reader (replaces built-in)'; Say = 'English pack reader, replacing the built-in one'; Slugs = $slugs },
             @{ Language = 'en-US'; Id = 'female'; Title = 'Second reader'; Say = 'Second English reader'; Slugs = $slugs })
         # 1.0.0 leaves 'ending' out (a gap); 1.1.0, listed at stage 2, fills it.
-        'fr-CA-1.0.0'    = New-VoicePack 'fr-CA' '1.0.0' '1.0.0' @(
-            @{ Language = 'fr-CA'; Id = 'lecteur'; Title = 'Lecteur'; Say = 'French reader'; Slugs = @('intro', 'middle') })
-        'fr-CA-1.1.0'    = New-VoicePack 'fr-CA' '1.1.0' '1.0.0' @(
-            @{ Language = 'fr-CA'; Id = 'lecteur'; Title = 'Lecteur'; Say = 'French reader'; Slugs = $slugs })
+        'fr-1.0.0'    = New-VoicePack 'fr' '1.0.0' '1.0.0' @(
+            @{ Language = 'fr'; Id = 'lecteur'; Title = 'Lecteur'; Say = 'French reader'; Slugs = @('intro', 'middle') })
+        'fr-1.1.0'    = New-VoicePack 'fr' '1.1.0' '1.0.0' @(
+            @{ Language = 'fr'; Id = 'lecteur'; Title = 'Lecteur'; Say = 'French reader'; Slugs = $slugs })
         # Needs module 1.1.0, so it's refused while 1.0.0 is installed.
         'cs-CZ-1.0.0'    = New-VoicePack 'cs-CZ' '1.0.0' '1.1.0' @(
             @{ Language = 'cs-CZ'; Id = 'reader'; Title = 'Reader'; Say = 'Czech reader'; Slugs = $slugs })
@@ -270,7 +270,7 @@ function Build-Packages {
 
 $files = [ordered]@{}
 foreach ($version in '1.0.0', '1.1.0') { $files["module-$version"] = Join-Path $packages "voicekit-$version.mwm" }
-foreach ($key in 'en-US-1.0.0', 'fr-CA-1.0.0', 'fr-CA-1.1.0', 'cs-CZ-1.0.0', 'conflict-1.0.0') {
+foreach ($key in 'en-US-1.0.0', 'fr-1.0.0', 'fr-1.1.0', 'cs-CZ-1.0.0', 'conflict-1.0.0') {
     $files[$key] = Join-Path $packages "voicekit-voices-$key.mwvoices"
 }
 
@@ -281,10 +281,10 @@ if ($Rebuild -or ($files.Values | Where-Object { -not (Test-Path $_) })) {
 }
 
 $listed = if ($Stage -eq 1) {
-    'module-1.0.0', 'en-US-1.0.0', 'fr-CA-1.0.0', 'cs-CZ-1.0.0', 'conflict-1.0.0'
+    'module-1.0.0', 'en-US-1.0.0', 'fr-1.0.0', 'cs-CZ-1.0.0', 'conflict-1.0.0'
 } else {
     # Both versions are passed; the catalog command lists only the latest of each.
-    'module-1.0.0', 'module-1.1.0', 'en-US-1.0.0', 'fr-CA-1.0.0', 'fr-CA-1.1.0', 'cs-CZ-1.0.0', 'conflict-1.0.0'
+    'module-1.0.0', 'module-1.1.0', 'en-US-1.0.0', 'fr-1.0.0', 'fr-1.1.0', 'cs-CZ-1.0.0', 'conflict-1.0.0'
 }
 
 $catalog = Join-Path $site 'catalog.json'

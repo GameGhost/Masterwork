@@ -125,10 +125,10 @@ public sealed class ReconcilerTests : IDisposable
             "Hall_001=Bienvenue dans la salle.\nHall_002=Asseyez-vous, je vous prie.\n");
         Write(Module, "en-US.overrides.restext", "# passages-override — hand-authored\nSetup_Title=Setup\n");
 
-        var restext = ReconcileOutput.Restext(Run(), "fr-CA");
+        var restext = ReconcileOutput.Restext(Run(), "fr");
 
         Assert.Equal("""
-            # Masterwork locale file — fr-CA
+            # Masterwork locale file — fr
             # Format: Key=Value  (one string per line)
             # Reconciled from the official French script. Each key's "# origin:" is one of
             # official | official, revised | unity, revised | agent, or draft (official French awaiting the agent pass).
@@ -283,7 +283,7 @@ public sealed class ReconcilerTests : IDisposable
         var result = Run();
 
         Assert.Equal(KeyBucket.EnglishInFrench, Key(result, "Hall_001").Bucket);
-        Assert.DoesNotContain("Hall_001", ReconcileOutput.Restext(result, "fr-CA"));
+        Assert.DoesNotContain("Hall_001", ReconcileOutput.Restext(result, "fr"));
     }
 
     [Fact]
@@ -400,7 +400,7 @@ public sealed class ReconcilerTests : IDisposable
 
         var text = Assert.Single(result.FrenchOnly);
         Assert.Equal(new FrenchOnlyText("Hall", "Go upstairs.", "Le grenier est poussiéreux.", null), text);
-        Assert.Contains("Le grenier est poussiéreux.", ReconcileOutput.Report(result, "fr-CA", "Test"));
+        Assert.Contains("Le grenier est poussiéreux.", ReconcileOutput.Report(result, "fr", "Test"));
     }
 
     [Fact]
@@ -412,7 +412,7 @@ public sealed class ReconcilerTests : IDisposable
             "Hall_001=Welcome.\nHall_002=Welcome home.\n",
             "Hall_001=Bienvenue.\nHall_002=Welcome home.\n");
 
-        var report = ReconcileOutput.Report(Run(), "fr-CA", "Test");
+        var report = ReconcileOutput.Report(Run(), "fr", "Test");
 
         Assert.Contains("| Official | 1 | 50.0% |", report);
         Assert.Contains("| No French: English left in the French script | 1 | 50.0% |", report);
@@ -429,6 +429,6 @@ public sealed class ReconcilerTests : IDisposable
         var result = Run();
 
         Assert.Equal(KeyBucket.NoSource, Key(result, "Setup_Title").Bucket);
-        Assert.DoesNotContain("Setup_Title", ReconcileOutput.Restext(result, "fr-CA"));
+        Assert.DoesNotContain("Setup_Title", ReconcileOutput.Restext(result, "fr"));
     }
 }

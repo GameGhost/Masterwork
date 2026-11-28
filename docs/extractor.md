@@ -404,7 +404,7 @@ Isolated passages are flagged but not excluded. Human review is needed to determ
 
 `reconcile` is the one-time import that gives an official scenario its starting French restext. It
 pairs the official French Cradle script's strings with the module's live English keys and writes
-`fr-CA.restext` plus a Markdown report. Afterwards each scenario's `fr-CA.restext` is maintained
+`fr.restext` plus a Markdown report. Afterwards each scenario's `fr.restext` is maintained
 directly. Re-running is a deliberate diff, not a sync.
 
 ```
@@ -418,7 +418,7 @@ dotnet run --project src/Masterwork.Extractor -- reconcile <english-extract-dir>
 | `<module-dir>` | The live module. Its `en-US.restext` and `en-US.overrides.restext` are the target keys. Only the outputs below are written into it. |
 | `--out <file>` | Restext output. Default: `<module-dir>/<locale>.restext`. |
 | `--report <file>` | Report output. Default: `<module-dir>/.source/_reconcile-report.<locale>.md`. `.source/` is never packaged. |
-| `--locale <culture>` | Default `fr-CA`. |
+| `--locale <culture>` | Default `fr`. |
 | `--title <title>` | Report heading. Default: the module folder name. |
 | `--rename <fr>=<en>` | A further renamed passage. The five known Cradle French renames are always applied: `IntroMartial-Séparatistes`, `MartialPre2`, `FP10PV`, `FP10PVsignin`, `TCOD-NameEntryTownConfirm`. |
 
