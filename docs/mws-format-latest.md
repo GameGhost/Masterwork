@@ -258,7 +258,9 @@ the default — a module's default-locale file is expected to be complete.
 the voice language, and display metadata in the UI language), an exact match, ignoring case, wins.
 Failing that, the bare language serves it (`fr` for `fr-CA`), then the first locale with the same
 language (`fr-CA` for `fr` or `fr-BE`). So `fr-CA` content still serves a `fr` player, and the
-reverse. French is the generic `fr`: one `fr.restext` serves every French-speaking player.
+reverse. A culture-specific locale is an additional option beside the generic one, never a
+replacement: a module may ship both `fr` and `fr-CA`, and a player who chooses `fr-CA` gets it.
+French is the generic `fr`: one `fr.restext` serves every French-speaking player.
 
 **String origin:** in a translated locale file, a comment directly above each key records where
 its string came from:
