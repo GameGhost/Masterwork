@@ -43,6 +43,23 @@ public class AppStringsTests
         Assert.Equal([("en-US", "English (United States)"), ("fr", "Français")], AppUiCultures.Supported);
     }
 
+    [Fact]
+    public void EveryPageTitle_NamesTheFlavorsAppNotMasterwork()
+    {
+        var pageTitles = Directory.GetFiles(ResourcesDirectory, "AppStrings*.resx")
+            .SelectMany(path => XDocument.Load(path).Root!.Elements("data")
+                .Where(d => ((string)d.Attribute("name")!).EndsWith("_PageTitle", StringComparison.Ordinal))
+                .Select(d => (File: Path.GetFileName(path), Key: (string)d.Attribute("name")!, Value: (string)d.Element("value")!)))
+            .ToList();
+
+        Assert.NotEmpty(pageTitles);
+        Assert.All(pageTitles, t =>
+        {
+            Assert.True(t.Value.Contains("{0}", StringComparison.Ordinal), $"{t.File} {t.Key} lacks the {{0}} app-name placeholder: {t.Value}");
+            Assert.False(t.Value.Contains("Masterwork", StringComparison.OrdinalIgnoreCase), $"{t.File} {t.Key} names Masterwork: {t.Value}");
+        });
+    }
+
     private static IReadOnlySet<string> Keys(string fileName) =>
         XDocument.Load(Path.Combine(ResourcesDirectory, fileName)).Root!
             .Elements("data").Select(d => (string)d.Attribute("name")!).ToHashSet(StringComparer.Ordinal);

@@ -91,7 +91,7 @@
   <data name="MainMenu_Continue" xml:space="preserve"><value>Continuer</value></data>
   <data name="MainMenu_StartNewGame" xml:space="preserve"><value>Nouvelle partie</value></data>
 
-  <data name="Help_PageTitle" xml:space="preserve"><value>Masterwork — Aide</value></data>
+  <data name="Help_PageTitle" xml:space="preserve"><value>{0} — Aide</value></data>
   <data name="Help_Heading" xml:space="preserve"><value>Aide</value></data>
   <data name="Help_Topic_HowToUse" xml:space="preserve"><value>Comment utiliser</value></data>
   <data name="Help_Topic_TimelineAndRewind" xml:space="preserve"><value>Chronologie et retour en arrière</value></data>
@@ -107,14 +107,14 @@
   <data name="Help_About_Body" xml:space="preserve"><value>Cette application est un compagnon communautaire gratuit et non officiel pour &lt;em&gt;{0}&lt;/em&gt;, propulsé par Masterwork. Elle n'est pas affiliée à {1}, qui ne l'a pas non plus approuvée.</value></data>
   <data name="Help_About_Site" xml:space="preserve"><value>Aide, commentaires et politique de confidentialité : {0}.</value></data>
 
-  <data name="Achievements_PageTitle" xml:space="preserve"><value>Masterwork — Réussites</value></data>
+  <data name="Achievements_PageTitle" xml:space="preserve"><value>{0} — Réussites</value></data>
   <data name="Achievements_Tab_Achievements" xml:space="preserve"><value>Réussites</value></data>
   <data name="Achievements_Tab_Memories" xml:space="preserve"><value>Souvenirs</value></data>
   <data name="Achievements_NoModules" xml:space="preserve"><value>Aucun module installé pour le moment.</value></data>
   <data name="Achievements_NoneForModule" xml:space="preserve"><value>Aucune réussite enregistrée pour ce module pour le moment.</value></data>
   <data name="Achievements_NoMemories" xml:space="preserve"><value>Aucune partie terminée pour le moment. Atteindre une fin enregistre un Souvenir ici.</value></data>
 
-  <data name="ManageModules_PageTitle" xml:space="preserve"><value>Masterwork — Gérer les modules</value></data>
+  <data name="ManageModules_PageTitle" xml:space="preserve"><value>{0} — Gérer les modules</value></data>
   <data name="ManageModules_Heading" xml:space="preserve"><value>Installés</value></data>
   <data name="ManageModules_AssetPackLabel" xml:space="preserve"><value>Pack de ressources</value></data>
   <data name="ManageModules_AssetPackSource_Auto" xml:space="preserve"><value>Automatique</value></data>
@@ -130,7 +130,7 @@
   <data name="StartNewGame_MissingAssetPackTitle" xml:space="preserve"><value>Pack de ressources requis</value></data>
   <data name="StartNewGame_UploadError_MissingAssetPack" xml:space="preserve"><value>Le pack de ressources « {0} » v{1} doit être téléversé d'abord.</value></data>
 
-  <data name="CatalogSources_PageTitle" xml:space="preserve"><value>Masterwork — Sources de modules</value></data>
+  <data name="CatalogSources_PageTitle" xml:space="preserve"><value>{0} — Sources de modules</value></data>
   <data name="CatalogSources_Heading" xml:space="preserve"><value>Sources</value></data>
   <data name="CatalogSources_Manage" xml:space="preserve"><value>Sources</value></data>
   <data name="CatalogSources_Add" xml:space="preserve"><value>Ajouter une source</value></data>
@@ -184,7 +184,7 @@
   <data name="ManageModules_UnsignedTitleVoicePack" xml:space="preserve"><value>Pack de voix non signé</value></data>
   <data name="ManageModules_UnrecognizedSignerBodyVoicePack" xml:space="preserve"><value>Ce pack de voix a été créé par « {0} ». Installez-le si vous faites confiance à l'éditeur.</value></data>
 
-  <data name="ContinueList_PageTitle" xml:space="preserve"><value>Masterwork — Continuer</value></data>
+  <data name="ContinueList_PageTitle" xml:space="preserve"><value>{0} — Continuer</value></data>
   <data name="ContinueList_Heading" xml:space="preserve"><value>Continuer</value></data>
   <data name="ContinueList_Empty" xml:space="preserve"><value>Aucune partie sauvegardée pour le moment.</value></data>
   <data name="ContinueList_UnnamedSave" xml:space="preserve"><value>Sauvegarde sans nom</value></data>
@@ -207,7 +207,7 @@
   <data name="ContinueList_ImportError_Invalid" xml:space="preserve"><value>Ce fichier n'est pas une exportation de sauvegarde Masterwork valide.</value></data>
   <data name="ContinueList_ImportError_Generic" xml:space="preserve"><value>Impossible d'importer cette sauvegarde : {0}</value></data>
 
-  <data name="StartNewGame_PageTitle" xml:space="preserve"><value>Masterwork — Nouvelle partie</value></data>
+  <data name="StartNewGame_PageTitle" xml:space="preserve"><value>{0} — Nouvelle partie</value></data>
   <data name="StartNewGame_UploadModule" xml:space="preserve"><value>Ajouter</value></data>
   <data name="StartNewGame_SelectPrompt" xml:space="preserve"><value>Sélectionnez un module pour commencer.</value></data>
   <data name="StartNewGame_Play" xml:space="preserve"><value>Jouer</value></data>

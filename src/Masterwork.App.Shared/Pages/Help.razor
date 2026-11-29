@@ -6,7 +6,7 @@
 @inject WhiteLabelConfig WhiteLabel
 
 @{ AppSettingsApplier.ReassertCulture(); }
-<PageTitle>@AppStrings.Help_PageTitle</PageTitle>
+<PageTitle>@string.Format(AppStrings.Help_PageTitle, WhiteLabel.AppName)</PageTitle>
 
 <div class="mws-scenario-screen">
     <div class="mws-scenario-border" aria-hidden="true"></div>

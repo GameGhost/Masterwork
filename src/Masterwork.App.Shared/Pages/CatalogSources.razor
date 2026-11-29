@@ -8,10 +8,11 @@
 @inject CatalogSubscriptions Subscriptions
 @inject ContentSource Source
 @inject NavigationManager Nav
+@inject WhiteLabelConfig WhiteLabel
 @inject ILogger<CatalogSources> Logger
 
 @{ AppSettingsApplier.ReassertCulture(); }
-<PageTitle>@AppStrings.CatalogSources_PageTitle</PageTitle>
+<PageTitle>@string.Format(AppStrings.CatalogSources_PageTitle, WhiteLabel.AppName)</PageTitle>
 
 @* One view per source, because what a source publishes is only meaningful alongside which of its
    listings are hidden — and hiding is per source, not per module. Installing happens on New Game;

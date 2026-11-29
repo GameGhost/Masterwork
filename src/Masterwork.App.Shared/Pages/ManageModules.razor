@@ -19,7 +19,7 @@
 @inject ILogger<ManageModules> Logger
 
 @{ AppSettingsApplier.ReassertCulture(); }
-<PageTitle>@AppStrings.ManageModules_PageTitle</PageTitle>
+<PageTitle>@string.Format(AppStrings.ManageModules_PageTitle, WhiteLabel.AppName)</PageTitle>
 
 <div class="mws-scenario-screen">
     <div class="mws-scenario-border" aria-hidden="true"></div>

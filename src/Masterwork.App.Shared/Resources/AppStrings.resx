@@ -91,7 +91,7 @@
   <data name="MainMenu_Continue" xml:space="preserve"><value>Continue</value></data>
   <data name="MainMenu_StartNewGame" xml:space="preserve"><value>New Game</value></data>
 
-  <data name="Help_PageTitle" xml:space="preserve"><value>Masterwork — Help</value></data>
+  <data name="Help_PageTitle" xml:space="preserve"><value>{0} — Help</value></data>
   <data name="Help_Heading" xml:space="preserve"><value>Help</value></data>
   <data name="Help_Topic_HowToUse" xml:space="preserve"><value>How to use</value></data>
   <data name="Help_Topic_TimelineAndRewind" xml:space="preserve"><value>Timeline and rewind</value></data>
@@ -107,18 +107,18 @@
   <data name="Help_About_Body" xml:space="preserve"><value>This is a free, unofficial community companion app for &lt;em&gt;{0}&lt;/em&gt;, powered by Masterwork. It isn't affiliated with or endorsed by {1}.</value></data>
   <data name="Help_About_Site" xml:space="preserve"><value>Help, feedback and the privacy policy are at {0}.</value></data>
 
-  <data name="Achievements_PageTitle" xml:space="preserve"><value>Masterwork — Achievements</value></data>
+  <data name="Achievements_PageTitle" xml:space="preserve"><value>{0} — Achievements</value></data>
   <data name="Achievements_Tab_Achievements" xml:space="preserve"><value>Achievements</value></data>
   <data name="Achievements_Tab_Memories" xml:space="preserve"><value>Memories</value></data>
   <data name="Achievements_NoModules" xml:space="preserve"><value>No modules installed yet.</value></data>
   <data name="Achievements_NoneForModule" xml:space="preserve"><value>No achievements recorded for this module yet.</value></data>
   <data name="Achievements_NoMemories" xml:space="preserve"><value>No completed sessions yet. Reaching an ending records a Memory here.</value></data>
 
-  <data name="ManageModules_PageTitle" xml:space="preserve"><value>Masterwork — Manage Modules</value></data>
+  <data name="ManageModules_PageTitle" xml:space="preserve"><value>{0} — Manage Modules</value></data>
   <data name="ManageModules_Heading" xml:space="preserve"><value>Installed</value></data>
   <data name="ManageModules_AssetPackLabel" xml:space="preserve"><value>Asset pack</value></data>
 
-  <data name="CatalogSources_PageTitle" xml:space="preserve"><value>Masterwork — Module Sources</value></data>
+  <data name="CatalogSources_PageTitle" xml:space="preserve"><value>{0} — Module Sources</value></data>
   <data name="CatalogSources_Heading" xml:space="preserve"><value>Sources</value></data>
   <data name="CatalogSources_Manage" xml:space="preserve"><value>Sources</value></data>
   <data name="CatalogSources_Add" xml:space="preserve"><value>Add source</value></data>
@@ -183,7 +183,7 @@
   <data name="ManageModules_UnsignedTitleVoicePack" xml:space="preserve"><value>Unsigned voice pack</value></data>
   <data name="ManageModules_UnrecognizedSignerBodyVoicePack" xml:space="preserve"><value>This voice pack was created by '{0}'. Install if you trust the publisher.</value></data>
 
-  <data name="ContinueList_PageTitle" xml:space="preserve"><value>Masterwork — Continue</value></data>
+  <data name="ContinueList_PageTitle" xml:space="preserve"><value>{0} — Continue</value></data>
   <data name="ContinueList_Heading" xml:space="preserve"><value>Continue</value></data>
   <data name="ContinueList_Empty" xml:space="preserve"><value>No saved sessions yet.</value></data>
   <data name="ContinueList_UnnamedSave" xml:space="preserve"><value>Unnamed save</value></data>
@@ -206,7 +206,7 @@
   <data name="ContinueList_ImportError_Invalid" xml:space="preserve"><value>This file isn't a valid Masterwork save export.</value></data>
   <data name="ContinueList_ImportError_Generic" xml:space="preserve"><value>Couldn't import that save: {0}</value></data>
 
-  <data name="StartNewGame_PageTitle" xml:space="preserve"><value>Masterwork — Start New Game</value></data>
+  <data name="StartNewGame_PageTitle" xml:space="preserve"><value>{0} — Start New Game</value></data>
   <data name="StartNewGame_UploadModule" xml:space="preserve"><value>Add</value></data>
   <data name="StartNewGame_SelectPrompt" xml:space="preserve"><value>Select a module to get started.</value></data>
   <data name="StartNewGame_Play" xml:space="preserve"><value>Play</value></data>

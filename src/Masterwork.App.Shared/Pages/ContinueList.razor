@@ -11,13 +11,14 @@
 @inject IAudioPlayer AudioPlayer
 @inject IModuleStyleInjector StyleInjector
 @inject NavigationManager Nav
+@inject WhiteLabelConfig WhiteLabel
 @inject ILogger<GameSession> GameSessionLogger
 @inject ILogger<ContinueList> Logger
 @inject INativeFilePicker FilePicker
 @inject IJSRuntime JS
 
 @{ AppSettingsApplier.ReassertCulture(); }
-<PageTitle>@AppStrings.ContinueList_PageTitle</PageTitle>
+<PageTitle>@string.Format(AppStrings.ContinueList_PageTitle, WhiteLabel.AppName)</PageTitle>
 
 <div class="mws-scenario-screen">
     <div class="mws-scenario-border" aria-hidden="true"></div>

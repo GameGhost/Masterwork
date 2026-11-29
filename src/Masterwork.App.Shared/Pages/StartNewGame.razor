@@ -13,6 +13,7 @@
 @inject IAudioPlayer AudioPlayer
 @inject IModuleStyleInjector StyleInjector
 @inject NavigationManager Nav
+@inject WhiteLabelConfig WhiteLabel
 @inject ILogger<GameSession> GameSessionLogger
 @inject ILogger<StartNewGame> Logger
 @inject IJSRuntime JS
@@ -23,7 +24,7 @@
 @inject VoicePackService VoicePacks
 
 @{ AppSettingsApplier.ReassertCulture(); }
-<PageTitle>@AppStrings.StartNewGame_PageTitle</PageTitle>
+<PageTitle>@string.Format(AppStrings.StartNewGame_PageTitle, WhiteLabel.AppName)</PageTitle>
 
 @* Back button lives outside ErrorBoundary (always rendered, even if the content below crashes) --
    same reason it was already structured this way before this screen grew its own chrome. Wrapping
