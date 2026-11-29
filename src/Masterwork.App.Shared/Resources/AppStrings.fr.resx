@@ -93,19 +93,19 @@
 
   <data name="Help_PageTitle" xml:space="preserve"><value>Masterwork — Aide</value></data>
   <data name="Help_Heading" xml:space="preserve"><value>Aide</value></data>
-  <data name="Help_Topic_HowToUse" xml:space="preserve"><value>Comment jouer</value></data>
+  <data name="Help_Topic_HowToUse" xml:space="preserve"><value>Comment utiliser</value></data>
   <data name="Help_Topic_TimelineAndRewind" xml:space="preserve"><value>Chronologie et retour en arrière</value></data>
   <data name="Help_Topic_Saves" xml:space="preserve"><value>Sauvegardes</value></data>
   <data name="Help_HowToUse_Title" xml:space="preserve"><value>Comment utiliser Masterwork</value></data>
-  <data name="Help_HowToUse_Body" xml:space="preserve"><value>Masterwork permet de jouer des scénarios créés par la communauté pour &lt;em&gt;{0}&lt;/em&gt;. Lancez un module depuis « Nouvelle partie », suivez les passages au fur et à mesure qu'ils apparaissent, et utilisez le curseur de chronologie pour revoir — sans annuler — ce que vous avez déjà décidé.</value></data>
+  <data name="Help_HowToUse_Body" xml:space="preserve"><value>Masterwork permet de jouer des scénarios créés par la communauté pour &lt;em&gt;{0}&lt;/em&gt;. Lancez un module depuis « Nouvelle partie », suivez les passages au fur et à mesure qu'ils apparaissent, et utilisez le curseur de chronologie pour revoir — sans annuler — ce que vous avez déjà décidé.</value></data>
   <data name="Help_TimelineRewind_Title" xml:space="preserve"><value>Chronologie et retour en arrière</value></data>
-  <data name="Help_TimelineRewind_Body" xml:space="preserve"><value>Reculer dans le temps vous permet de revoir ce qui s'est passé sans rien changer — les liens et les champs de saisie sont désactivés pendant que vous consultez le passé. « Reprendre à partir d'ici » supprime tout ce qui suit le point que vous consultez; « Retour au présent » vous ramène simplement sans rien supprimer.</value></data>
+  <data name="Help_TimelineRewind_Body" xml:space="preserve"><value>Reculer dans le temps vous permet de revoir ce qui s'est passé sans rien changer — les liens et les champs de saisie sont désactivés pendant que vous consultez le passé. « Reprendre à partir d'ici » supprime tout ce qui suit le point que vous consultez ; « Retour au présent » vous ramène simplement sans rien supprimer.</value></data>
   <data name="Help_Saves_Title" xml:space="preserve"><value>Sauvegardes</value></data>
   <data name="Help_Saves_Body" xml:space="preserve"><value>Chaque module conserve une sauvegarde automatique qui se met à jour au fil du jeu. Quitter depuis le menu Options en cours de partie propose d'enregistrer votre progression sous un nom de votre choix avant de revenir à la liste Continuer.</value></data>
   <data name="Help_Topic_About" xml:space="preserve"><value>À propos</value></data>
   <data name="Help_About_Title" xml:space="preserve"><value>À propos</value></data>
-  <data name="Help_About_Body" xml:space="preserve"><value>Cette application est un compagnon communautaire gratuit et non officiel pour &lt;em&gt;{0}&lt;/em&gt;, propulsé par Masterwork. Elle n'est ni affiliée à {1}, ni approuvée par {1}.</value></data>
-  <data name="Help_About_Site" xml:space="preserve"><value>Aide, commentaires et politique de confidentialité : {0}.</value></data>
+  <data name="Help_About_Body" xml:space="preserve"><value>Cette application est un compagnon communautaire gratuit et non officiel pour &lt;em&gt;{0}&lt;/em&gt;, propulsé par Masterwork. Elle n'est pas affiliée à {1}, qui ne l'a pas non plus approuvée.</value></data>
+  <data name="Help_About_Site" xml:space="preserve"><value>Aide, commentaires et politique de confidentialité : {0}.</value></data>
 
   <data name="Achievements_PageTitle" xml:space="preserve"><value>Masterwork — Réussites</value></data>
   <data name="Achievements_Tab_Achievements" xml:space="preserve"><value>Réussites</value></data>
@@ -119,16 +119,16 @@
   <data name="ManageModules_AssetPackLabel" xml:space="preserve"><value>Pack de ressources</value></data>
   <data name="ManageModules_AssetPackSource_Auto" xml:space="preserve"><value>Automatique</value></data>
   <data name="ManageModules_AssetPackSource_Manual" xml:space="preserve"><value>Manuel</value></data>
-  <data name="ManageModules_AssetPackDeleteConfirmTitle" xml:space="preserve"><value>Supprimer ce pack de ressources?</value></data>
+  <data name="ManageModules_AssetPackDeleteConfirmTitle" xml:space="preserve"><value>Supprimer ce pack de ressources ?</value></data>
   <data name="ManageModules_AssetPackDeleteConfirmBody" xml:space="preserve"><value>Aucun module installé ne dépend de ce pack de ressources.</value></data>
-  <data name="ManageModules_AssetPackHashMismatchTitle" xml:space="preserve"><value>Remplacer le pack de ressources installé?</value></data>
+  <data name="ManageModules_AssetPackHashMismatchTitle" xml:space="preserve"><value>Remplacer le pack de ressources installé ?</value></data>
   <data name="ManageModules_AssetPackHashMismatchBody" xml:space="preserve"><value>Un fichier différent est déjà installé sous ce même identifiant et cette même version. Le remplacer peut affecter les modules qui en dépendent.</value></data>
   <data name="ManageModules_AssetPackUploadError_NoManifest" xml:space="preserve"><value>Ce fichier n'a pas de manifest.yaml et ne peut pas être installé.</value></data>
-  <data name="ManageModules_AssetPackUploadError_Generic" xml:space="preserve"><value>Impossible d'installer ce pack de ressources : {0}</value></data>
+  <data name="ManageModules_AssetPackUploadError_Generic" xml:space="preserve"><value>Impossible d'installer ce pack de ressources : {0}</value></data>
   <data name="ManageModules_InstallAnyway" xml:space="preserve"><value>Installer quand même</value></data>
   <data name="ManageModules_UploadAssetPack" xml:space="preserve"><value>Ajouter</value></data>
   <data name="StartNewGame_MissingAssetPackTitle" xml:space="preserve"><value>Pack de ressources requis</value></data>
-  <data name="StartNewGame_UploadError_MissingAssetPack" xml:space="preserve"><value>Le pack de ressources « {0} » v{1} doit être téléversé d'abord.</value></data>
+  <data name="StartNewGame_UploadError_MissingAssetPack" xml:space="preserve"><value>Le pack de ressources « {0} » v{1} doit être téléversé d'abord.</value></data>
 
   <data name="CatalogSources_PageTitle" xml:space="preserve"><value>Masterwork — Sources de modules</value></data>
   <data name="CatalogSources_Heading" xml:space="preserve"><value>Sources</value></data>
@@ -136,7 +136,7 @@
   <data name="CatalogSources_Add" xml:space="preserve"><value>Ajouter une source</value></data>
   <data name="CatalogSources_Remove" xml:space="preserve"><value>Retirer la source</value></data>
   <data name="CatalogSources_AddFailedTitle" xml:space="preserve"><value>Impossible d'ajouter la source</value></data>
-  <data name="CatalogSources_UrlPlaceholder" xml:space="preserve"><value>https://exemple.com/catalog.json</value></data>
+  <data name="CatalogSources_UrlPlaceholder" xml:space="preserve"><value>https://example.com/catalog.json</value></data>
   <data name="CatalogSources_BuiltIn" xml:space="preserve"><value>Intégrée</value></data>
   <data name="CatalogSources_Hide" xml:space="preserve"><value>Masquer</value></data>
   <data name="CatalogSources_Show" xml:space="preserve"><value>Afficher</value></data>
@@ -147,42 +147,42 @@
   <data name="CatalogSources_ErrorNotAUrl" xml:space="preserve"><value>Ce n'est pas une adresse https valide.</value></data>
   <data name="CatalogSources_ErrorAlreadyAdded" xml:space="preserve"><value>Cette source est déjà dans la liste.</value></data>
   <data name="CatalogSources_ErrorUnreachable" xml:space="preserve"><value>Rien n'a répondu à cette adresse.</value></data>
-  <data name="CatalogSources_ErrorBlockedByBrowser" xml:space="preserve"><value>Votre navigateur n'a pas pu charger cette source. Son hôte doit autoriser l'accès depuis un navigateur; la même adresse peut fonctionner dans l'application de bureau ou mobile.</value></data>
+  <data name="CatalogSources_ErrorBlockedByBrowser" xml:space="preserve"><value>Votre navigateur n'a pas pu charger cette source. Son hôte doit autoriser l'accès depuis un navigateur ; la même adresse peut fonctionner dans l'application de bureau ou mobile.</value></data>
   <data name="CatalogSources_ErrorNotACatalog" xml:space="preserve"><value>Cette adresse n'a pas renvoyé une liste de modules comprise par l'application.</value></data>
-  <data name="CatalogSources_ErrorNotTrusted" xml:space="preserve"><value>Cette source n'est pas signée par un éditeur approuvé; rien ne pourrait en être installé.</value></data>
+  <data name="CatalogSources_ErrorNotTrusted" xml:space="preserve"><value>Cette source n'est pas signée par un éditeur approuvé ; rien ne pourrait en être installé.</value></data>
 
   <data name="CatalogSources_Empty" xml:space="preserve"><value>Cette source ne publie encore aucun module.</value></data>
-  <data name="CatalogInstall_Downloading" xml:space="preserve"><value>Téléchargement de « {0} »… {1} %</value></data>
-  <data name="CatalogInstall_Verifying" xml:space="preserve"><value>Vérification de « {0} »… {1} %</value></data>
-  <data name="CatalogInstall_Installing" xml:space="preserve"><value>Installation de « {0} »… {1} %</value></data>
-  <data name="ManageModules_ConfirmTitle" xml:space="preserve"><value>Supprimer ce module?</value></data>
-  <data name="ManageModules_ConfirmBody" xml:space="preserve"><value>Supprimer aussi les sauvegardes de ce module?</value></data>
+  <data name="CatalogInstall_Downloading" xml:space="preserve"><value>Téléchargement de « {0} »… {1} %</value></data>
+  <data name="CatalogInstall_Verifying" xml:space="preserve"><value>Vérification de « {0} »… {1} %</value></data>
+  <data name="CatalogInstall_Installing" xml:space="preserve"><value>Installation de « {0} »… {1} %</value></data>
+  <data name="ManageModules_ConfirmTitle" xml:space="preserve"><value>Supprimer ce module ?</value></data>
+  <data name="ManageModules_ConfirmBody" xml:space="preserve"><value>Supprimer aussi les sauvegardes de ce module ?</value></data>
   <data name="ManageModules_DeleteWithSaves" xml:space="preserve"><value>Supprimer le module et les sauvegardes</value></data>
   <data name="ManageModules_DeleteModuleOnly" xml:space="preserve"><value>Supprimer le module seulement</value></data>
   <data name="ManageModules_UnsignedTitleModule" xml:space="preserve"><value>Module non signé</value></data>
   <data name="ManageModules_UnsignedTitleAssetPack" xml:space="preserve"><value>Pack de ressources non signé</value></data>
-  <data name="ManageModules_UnsignedBody" xml:space="preserve"><value>« {0} » n'est pas signé. Impossible de vérifier l'intégrité du contenu ni l'identité de l'éditeur. Installez-le à vos risques.</value></data>
+  <data name="ManageModules_UnsignedBody" xml:space="preserve"><value>« {0} » n'est pas signé. Impossible de vérifier l'intégrité du contenu ni l'identité de l'éditeur. Installez-le à vos risques.</value></data>
   <data name="ManageModules_UnrecognizedSignerTitle" xml:space="preserve"><value>Éditeur non reconnu</value></data>
-  <data name="ManageModules_UnrecognizedSignerBodyModule" xml:space="preserve"><value>Ce module a été créé par « {0} ». Installez-le si vous faites confiance à l'éditeur.</value></data>
-  <data name="ManageModules_UnrecognizedSignerBodyAssetPack" xml:space="preserve"><value>Ce pack de ressources a été créé par « {0} ». Installez-le si vous faites confiance à l'éditeur.</value></data>
+  <data name="ManageModules_UnrecognizedSignerBodyModule" xml:space="preserve"><value>Ce module a été créé par « {0} ». Installez-le si vous faites confiance à l'éditeur.</value></data>
+  <data name="ManageModules_UnrecognizedSignerBodyAssetPack" xml:space="preserve"><value>Ce pack de ressources a été créé par « {0} ». Installez-le si vous faites confiance à l'éditeur.</value></data>
   <data name="ManageModules_ThumbprintLabel" xml:space="preserve"><value>Empreinte</value></data>
   <data name="ManageModules_InstallOnce" xml:space="preserve"><value>Installer une fois</value></data>
-  <data name="ManageModules_TrustAndInstall" xml:space="preserve"><value>Faire confiance et installer</value></data>
+  <data name="ManageModules_TrustAndInstall" xml:space="preserve"><value>Faire confiance à l'éditeur et installer</value></data>
   <data name="ManageModules_SignatureBlockedTitle" xml:space="preserve"><value>Échec de la vérification de signature</value></data>
-  <data name="ManageModules_SignatureBlockedBody" xml:space="preserve"><value>La signature de ce paquet ne correspond pas à son contenu : il a peut-être été modifié ou endommagé après sa signature. Impossible de l'installer. Téléchargez-le de nouveau depuis sa source d'origine.</value></data>
+  <data name="ManageModules_SignatureBlockedBody" xml:space="preserve"><value>La signature de ce paquet ne correspond pas à son contenu : il a peut-être été modifié ou endommagé après sa signature. Impossible de l'installer. Téléchargez-le de nouveau depuis sa source d'origine.</value></data>
   <data name="ManageModules_VoicePackLabel" xml:space="preserve"><value>Pack de voix pour {0} · {1}</value></data>
   <data name="ManageModules_AvailableVoicePacksHeading" xml:space="preserve"><value>Packs de voix à télécharger</value></data>
   <data name="ManageModules_VoicePackNeedsModule" xml:space="preserve"><value>Nécessite {0} v{1} ou plus récent</value></data>
-  <data name="ManageModules_VoicePackDeleteConfirmTitle" xml:space="preserve"><value>Supprimer ce pack de voix?</value></data>
+  <data name="ManageModules_VoicePackDeleteConfirmTitle" xml:space="preserve"><value>Supprimer ce pack de voix ?</value></data>
   <data name="ManageModules_VoicePackDeleteConfirmBody" xml:space="preserve"><value>Sa narration ne jouera plus tant que vous ne l'aurez pas téléchargé de nouveau.</value></data>
   <data name="ManageModules_DeleteVoicePacksToo" xml:space="preserve"><value>Supprimer aussi ses packs de voix</value></data>
   <data name="ManageModules_VoicePackRefusedTitle" xml:space="preserve"><value>Pack de voix non installé</value></data>
-  <data name="ManageModules_VoicePackNeedsModuleBody" xml:space="preserve"><value>« {0} » nécessite {1} v{2} ou plus récent, et la v{3} est installée.</value></data>
-  <data name="ManageModules_VoicePackNeedsModuleBodyNoUpdate" xml:space="preserve"><value>« {0} » nécessite {1} v{2} ou plus récent, et la v{3} est installée. Aucune de vos sources n'offre encore cette version.</value></data>
-  <data name="ManageModules_VoicePackTrackConflictBody" xml:space="preserve"><value>« {0} » ajoute une piste de voix déjà installée par « {1} ». Supprimez d'abord « {1} » pour utiliser celui-ci.</value></data>
-  <data name="ManageModules_VoicePackUploadError_Generic" xml:space="preserve"><value>Impossible d'installer ce pack de voix : {0}</value></data>
+  <data name="ManageModules_VoicePackNeedsModuleBody" xml:space="preserve"><value>« {0} » nécessite {1} v{2} ou plus récent, et la v{3} est installée.</value></data>
+  <data name="ManageModules_VoicePackNeedsModuleBodyNoUpdate" xml:space="preserve"><value>« {0} » nécessite {1} v{2} ou plus récent, et la v{3} est installée. Aucune de vos sources n'offre encore cette version.</value></data>
+  <data name="ManageModules_VoicePackTrackConflictBody" xml:space="preserve"><value>« {0} » ajoute une piste de voix déjà installée par « {1} ». Supprimez d'abord « {1} » pour utiliser celui-ci.</value></data>
+  <data name="ManageModules_VoicePackUploadError_Generic" xml:space="preserve"><value>Impossible d'installer ce pack de voix : {0}</value></data>
   <data name="ManageModules_UnsignedTitleVoicePack" xml:space="preserve"><value>Pack de voix non signé</value></data>
-  <data name="ManageModules_UnrecognizedSignerBodyVoicePack" xml:space="preserve"><value>Ce pack de voix a été créé par « {0} ». Installez-le si vous faites confiance à l'éditeur.</value></data>
+  <data name="ManageModules_UnrecognizedSignerBodyVoicePack" xml:space="preserve"><value>Ce pack de voix a été créé par « {0} ». Installez-le si vous faites confiance à l'éditeur.</value></data>
 
   <data name="ContinueList_PageTitle" xml:space="preserve"><value>Masterwork — Continuer</value></data>
   <data name="ContinueList_Heading" xml:space="preserve"><value>Continuer</value></data>
@@ -190,22 +190,22 @@
   <data name="ContinueList_UnnamedSave" xml:space="preserve"><value>Sauvegarde sans nom</value></data>
   <data name="ContinueList_ModuleMissing" xml:space="preserve"><value>Le module de cette sauvegarde n'est plus installé.</value></data>
   <data name="ContinueList_ModuleMissingTitle" xml:space="preserve"><value>Le module de cette sauvegarde n'est plus installé</value></data>
-  <data name="ContinueList_ResumeConfirmTitle" xml:space="preserve"><value>Reprendre cette sauvegarde?</value></data>
+  <data name="ContinueList_ResumeConfirmTitle" xml:space="preserve"><value>Reprendre cette sauvegarde ?</value></data>
   <data name="ContinueList_ResumeConfirmBody" xml:space="preserve"><value>Reprendre écrasera la sauvegarde automatique de {0} avec la progression de cette sauvegarde.</value></data>
   <data name="ContinueList_ResumeAnyway" xml:space="preserve"><value>Reprendre quand même</value></data>
   <data name="ContinueList_ResumeErrorTitle" xml:space="preserve"><value>Impossible de reprendre</value></data>
-  <data name="ContinueList_DeleteConfirmTitle" xml:space="preserve"><value>Supprimer cette sauvegarde?</value></data>
+  <data name="ContinueList_DeleteConfirmTitle" xml:space="preserve"><value>Supprimer cette sauvegarde ?</value></data>
   <data name="ContinueList_DeleteConfirmBody" xml:space="preserve"><value>Cette action est irréversible.</value></data>
   <data name="ContinueList_VersionWarning_Newer" xml:space="preserve"><value>Sauvegardée avec le module v{0}, la version installée est v{1} — cette sauvegarde est plus récente que le module installé et pourrait ne pas se charger correctement.</value></data>
   <data name="ContinueList_VersionWarning_Moved" xml:space="preserve"><value>Sauvegardée avec le module v{0}, la version installée est v{1} — le module a évolué depuis cette sauvegarde et pourrait ne pas être compatible.</value></data>
   <data name="ContinueList_ResumeError_ModuleMissing" xml:space="preserve"><value>Le module de cette sauvegarde n'est plus installé. Désinstaller un module ne supprime pas automatiquement ses sauvegardes — supprimez celle-ci manuellement si elle n'est plus nécessaire.</value></data>
-  <data name="ContinueList_ResumeError_Exception" xml:space="preserve"><value>Impossible de reprendre cette sauvegarde : {0}</value></data>
+  <data name="ContinueList_ResumeError_Exception" xml:space="preserve"><value>Impossible de reprendre cette sauvegarde : {0}</value></data>
   <data name="ContinueList_ImportSave" xml:space="preserve"><value>Importer une sauvegarde</value></data>
-  <data name="ContinueList_ImportConfirmTitle" xml:space="preserve"><value>Importer cette sauvegarde?</value></data>
-  <data name="ContinueList_ImportModuleMissingBody" xml:space="preserve"><value>Le module de cette sauvegarde n'est pas installé. Importer quand même?</value></data>
-  <data name="ContinueList_ImportVersionMismatchBody" xml:space="preserve"><value>La version de {0} installée est v{1}. Cette sauvegarde a été créée avec la v{2}. La sauvegarde pourrait ne pas être compatible avec le module actuellement installé. Importer quand même?</value></data>
+  <data name="ContinueList_ImportConfirmTitle" xml:space="preserve"><value>Importer cette sauvegarde ?</value></data>
+  <data name="ContinueList_ImportModuleMissingBody" xml:space="preserve"><value>Le module de cette sauvegarde n'est pas installé. Importer quand même ?</value></data>
+  <data name="ContinueList_ImportVersionMismatchBody" xml:space="preserve"><value>La version de {0} installée est v{1}. Cette sauvegarde a été créée avec la v{2}. La sauvegarde pourrait ne pas être compatible avec le module actuellement installé. Importer quand même ?</value></data>
   <data name="ContinueList_ImportError_Invalid" xml:space="preserve"><value>Ce fichier n'est pas une exportation de sauvegarde Masterwork valide.</value></data>
-  <data name="ContinueList_ImportError_Generic" xml:space="preserve"><value>Impossible d'importer cette sauvegarde : {0}</value></data>
+  <data name="ContinueList_ImportError_Generic" xml:space="preserve"><value>Impossible d'importer cette sauvegarde : {0}</value></data>
 
   <data name="StartNewGame_PageTitle" xml:space="preserve"><value>Masterwork — Nouvelle partie</value></data>
   <data name="StartNewGame_UploadModule" xml:space="preserve"><value>Ajouter</value></data>
@@ -215,27 +215,27 @@
   <data name="StartNewGame_UpdateBadge" xml:space="preserve"><value>Mise à jour</value></data>
   <data name="StartNewGame_Download" xml:space="preserve"><value>Télécharger</value></data>
   <data name="StartNewGame_UpdateTo" xml:space="preserve"><value>Mettre à jour vers v{0}</value></data>
-  <data name="StartNewGame_SourceNotTrusted" xml:space="preserve"><value>La source de ce module n'est pas approuvée; il ne peut pas être installé.</value></data>
-  <data name="StartNewGame_ConflictTitle" xml:space="preserve"><value>Reprendre la session en cours?</value></data>
+  <data name="StartNewGame_SourceNotTrusted" xml:space="preserve"><value>La source de ce module n'est pas approuvée ; il ne peut pas être installé.</value></data>
+  <data name="StartNewGame_ConflictTitle" xml:space="preserve"><value>Reprendre la session en cours ?</value></data>
   <data name="StartNewGame_ConflictBody" xml:space="preserve"><value>{0} a déjà une session en cours.</value></data>
   <data name="StartNewGame_DiscardPrevious" xml:space="preserve"><value>Recommencer</value></data>
   <data name="StartNewGame_AlreadyInstalledTitle" xml:space="preserve"><value>Déjà installé</value></data>
-  <data name="StartNewGame_AlreadyInstalledBody" xml:space="preserve"><value>« {0} » v{1} est déjà installé et ce fichier est identique.</value></data>
+  <data name="StartNewGame_AlreadyInstalledBody" xml:space="preserve"><value>« {0} » v{1} est déjà installé et ce fichier est identique.</value></data>
   <data name="StartNewGame_ReinstallAnyway" xml:space="preserve"><value>Réinstaller</value></data>
   <data name="StartNewGame_SameVersionDiffContentTitle" xml:space="preserve"><value>Même version, contenu différent</value></data>
-  <data name="StartNewGame_SameVersionDiffContentBody" xml:space="preserve"><value>« {0} » v{1} est déjà installé, mais le contenu de ce fichier diffère de celui installé.{2}</value></data>
+  <data name="StartNewGame_SameVersionDiffContentBody" xml:space="preserve"><value>« {0} » v{1} est déjà installé, mais le contenu de ce fichier diffère de celui installé.{2}</value></data>
   <data name="StartNewGame_ReplaceAnyway" xml:space="preserve"><value>Remplacer quand même</value></data>
   <data name="StartNewGame_UpgradeTitle" xml:space="preserve"><value>Mise à jour disponible</value></data>
-  <data name="StartNewGame_UpgradeBody" xml:space="preserve"><value>Ceci mettra à jour « {0} » de v{1} à v{2}. Des changements majeurs dans cette mise à jour pourraient invalider les sauvegardes existantes.{3}</value></data>
+  <data name="StartNewGame_UpgradeBody" xml:space="preserve"><value>Ceci mettra à jour « {0} » de v{1} à v{2}. Des changements majeurs dans cette mise à jour pourraient invalider les sauvegardes existantes.{3}</value></data>
   <data name="StartNewGame_Upgrade" xml:space="preserve"><value>Mettre à jour</value></data>
   <data name="StartNewGame_DowngradeTitle" xml:space="preserve"><value>Avertissement de rétrogradation</value></data>
-  <data name="StartNewGame_DowngradeBody" xml:space="preserve"><value>Ceci rétrogradera « {0} » de v{1} à v{2}. Les sauvegardes faites avec la version plus récente pourraient ne pas fonctionner correctement après la rétrogradation.{3}</value></data>
+  <data name="StartNewGame_DowngradeBody" xml:space="preserve"><value>Ceci rétrogradera « {0} » de v{1} à v{2}. Les sauvegardes faites avec la version plus récente pourraient ne pas fonctionner correctement après la rétrogradation.{3}</value></data>
   <data name="StartNewGame_DowngradeAnyway" xml:space="preserve"><value>Rétrograder quand même</value></data>
   <data name="StartNewGame_SaveNote_One" xml:space="preserve"><value> Il y a 1 sauvegarde existante pour ce module.</value></data>
   <data name="StartNewGame_SaveNote_Many" xml:space="preserve"><value> Il y a {0} sauvegardes existantes pour ce module.</value></data>
   <data name="StartNewGame_ErrorFallback" xml:space="preserve"><value>Une erreur s'est produite lors du chargement de cet écran. Veuillez réessayer.</value></data>
   <data name="StartNewGame_UploadError_NoManifest" xml:space="preserve"><value>Ce fichier n'a pas de manifest.yaml et ne peut pas être installé.</value></data>
-  <data name="StartNewGame_UploadError_Generic" xml:space="preserve"><value>Impossible d'installer ce module : {0}</value></data>
+  <data name="StartNewGame_UploadError_Generic" xml:space="preserve"><value>Impossible d'installer ce module : {0}</value></data>
   <data name="StartNewGame_Installing" xml:space="preserve"><value>Installation…</value></data>
   <data name="StartNewGame_InstallingPercent" xml:space="preserve"><value>Installation… {0} %</value></data>
   <data name="StartNewGame_Verifying" xml:space="preserve"><value>Vérification…</value></data>
@@ -255,14 +255,14 @@
   <data name="OptionsDialog_VoiceBestMatch" xml:space="preserve"><value>Meilleure correspondance</value></data>
   <data name="OptionsDialog_VoiceSameAsModule" xml:space="preserve"><value>Comme le module</value></data>
   <data name="OptionsDialog_VoiceNone" xml:space="preserve"><value>Aucune</value></data>
-  <data name="OptionsDialog_VoiceLanguageHint" xml:space="preserve"><value>Présélectionne la narration d’une nouvelle partie; chaque partie garde la sienne. Narration parlée seulement, jamais la musique ni les effets sonores. Meilleure correspondance : la langue du module, sinon celle de l'application, sinon la langue par défaut du module, selon celle qui a une narration. Comme le module : la langue du module seulement. Aucune : pas de narration. Une langue précise : la narration dans cette langue seulement.</value></data>
+  <data name="OptionsDialog_VoiceLanguageHint" xml:space="preserve"><value>Présélectionne la narration d'une nouvelle partie ; chaque partie garde la sienne. Narration parlée seulement, jamais la musique ni les effets sonores. Meilleure correspondance : la langue du module, sinon celle de l'application, sinon la langue par défaut du module, selon celle qui a une narration. Comme le module : la langue du module seulement. Aucune : pas de narration. Une langue précise : la narration dans cette langue seulement.</value></data>
   <data name="OptionsDialog_VoiceTrack" xml:space="preserve"><value>Voix</value></data>
-  <data name="VoicePackPrompt_MissingTitle" xml:space="preserve"><value>Télécharger la narration?</value></data>
+  <data name="VoicePackPrompt_MissingTitle" xml:space="preserve"><value>Télécharger la narration ?</value></data>
   <data name="VoicePackPrompt_MissingBody" xml:space="preserve"><value>La narration en {0} de {1} se trouve dans un pack de voix ({2}).</value></data>
   <data name="VoicePackPrompt_UnavailableTitle" xml:space="preserve"><value>Narration non installée</value></data>
   <data name="VoicePackPrompt_UnavailableBody" xml:space="preserve"><value>La narration en {0} de {1} n'est pas installée, et aucune de vos sources ne l'offre.</value></data>
   <data name="VoicePackPrompt_NeedsModuleBody" xml:space="preserve"><value>La narration en {0} nécessite {1} v{2} ou plus récent. Mettez-le à jour depuis Gérer les modules.</value></data>
-  <data name="VoicePackPrompt_UpdateTitle" xml:space="preserve"><value>Mettre à jour la narration?</value></data>
+  <data name="VoicePackPrompt_UpdateTitle" xml:space="preserve"><value>Mettre à jour la narration ?</value></data>
   <data name="VoicePackPrompt_UpdateBody" xml:space="preserve"><value>Une mise à jour du pack de voix {0} de {1} est disponible ({2}).</value></data>
   <data name="VoicePackPrompt_Download" xml:space="preserve"><value>Télécharger</value></data>
   <data name="VoicePackPrompt_Update" xml:space="preserve"><value>Mettre à jour</value></data>
@@ -272,8 +272,8 @@
   <data name="Common_SizeMegabytes" xml:space="preserve"><value>{0:0.#} Mo</value></data>
   <data name="OptionsDialog_ManageModules" xml:space="preserve"><value>Gérer</value></data>
   <data name="OptionsDialog_Quit" xml:space="preserve"><value>Quitter</value></data>
-  <data name="OptionsDialog_QuitConfirmTitle" xml:space="preserve"><value>Quitter?</value></data>
-  <data name="OptionsDialog_QuitConfirmBody" xml:space="preserve"><value>Voulez-vous terminer votre partie maintenant?</value></data>
+  <data name="OptionsDialog_QuitConfirmTitle" xml:space="preserve"><value>Quitter ?</value></data>
+  <data name="OptionsDialog_QuitConfirmBody" xml:space="preserve"><value>Voulez-vous terminer votre partie maintenant ?</value></data>
   <data name="OptionsDialog_SaveAndQuit" xml:space="preserve"><value>Enregistrer et quitter</value></data>
   <data name="OptionsDialog_AbandonGame" xml:space="preserve"><value>Quitter</value></data>
   <data name="OptionsDialog_NameSaveTitle" xml:space="preserve"><value>Nommer cette sauvegarde</value></data>
@@ -293,8 +293,8 @@
   <data name="TimelineScrubber_Forward" xml:space="preserve"><value>Avancer</value></data>
   <data name="TimelineScrubber_ReturnToPresent" xml:space="preserve"><value>Retour au présent</value></data>
   <data name="TimelineScrubber_CurrentLabel" xml:space="preserve"><value>Actuel</value></data>
-  <data name="TimelineScrubber_ResumeConfirmTitle" xml:space="preserve"><value>Reprendre à partir de « {0} »?</value></data>
+  <data name="TimelineScrubber_ResumeConfirmTitle" xml:space="preserve"><value>Reprendre à partir de « {0} » ?</value></data>
   <data name="TimelineScrubber_ResumeConfirmBody" xml:space="preserve"><value>Reprendre à partir d'ici annulera tous les instantanés et l'état, et réinitialisera la partie à cet instantané. Cette action est irréversible.</value></data>
-  <data name="TimelineScrubber_ResumeConfirmQuestion" xml:space="preserve"><value>Voulez-vous vraiment reprendre à partir d'ici?</value></data>
+  <data name="TimelineScrubber_ResumeConfirmQuestion" xml:space="preserve"><value>Voulez-vous vraiment reprendre à partir d'ici ?</value></data>
   <data name="TimelineScrubber_ResumeFromHere" xml:space="preserve"><value>Reprendre à partir d'ici</value></data>
 </root>
