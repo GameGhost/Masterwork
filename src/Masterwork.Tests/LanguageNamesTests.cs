@@ -6,6 +6,7 @@ public class LanguageNamesTests
 {
     [Theory]
     [InlineData("en-US", "English (United States)")]
+    [InlineData("fr", "Français")]
     [InlineData("fr-CA", "Français (Canada)")]
     [InlineData("cs-CZ", "Čeština (Česko)")]
     [InlineData("de", "Deutsch")]

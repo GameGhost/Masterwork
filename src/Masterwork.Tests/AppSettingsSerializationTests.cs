@@ -23,8 +23,8 @@ public class AppSettingsSerializationTests
         SfxVolume = 0.75,
         SfxMuted = true,
         TextSizeStep = 4,
-        UiLocale = "fr-CA",
-        PreferredModuleLanguage = "fr-CA",
+        UiLocale = "fr",
+        PreferredModuleLanguage = "fr",
         VoiceLanguage = VoiceSelection.None,
         VoiceTrackPreferences = [new VoiceTrackPreference("shared.module", "en-US", "female")],
         TrustedPublisherThumbprints = ["AAAA1111", "BBBB2222"],
@@ -94,6 +94,27 @@ public class AppSettingsSerializationTests
         Assert.Empty(restored.TrustedPublisherThumbprints);
         Assert.Empty(restored.CustomCatalogSources);
         Assert.Empty(restored.HiddenCatalogListings);
+    }
+
+    [Fact]
+    public void CanadianFrenchSavedByAnOlderBuild_LoadsAsGenericFrench()
+    {
+        var restored = AppSettingsJson.Deserialize("""{"UiLocale":"fr-CA","PreferredModuleLanguage":"FR-ca","VoiceLanguage":"fr-CA"}""");
+
+        Assert.Equal(("fr", "fr", "fr"), (restored.UiLocale, restored.PreferredModuleLanguage, restored.VoiceLanguage));
+    }
+
+    [Theory]
+    [InlineData("en-US", "cs-CZ", VoiceSelection.SameAsText)]
+    [InlineData("en-US", null, VoiceSelection.None)]
+    [InlineData("fr", "fr-FR", null)]
+    public void OtherLanguages_LoadUnchanged(string uiLocale, string? moduleLanguage, string? voiceLanguage)
+    {
+        var saved = AppSettings.Default with { UiLocale = uiLocale, PreferredModuleLanguage = moduleLanguage, VoiceLanguage = voiceLanguage };
+
+        var restored = AppSettingsJson.Deserialize(AppSettingsJson.Serialize(saved));
+
+        Assert.Equal((uiLocale, moduleLanguage, voiceLanguage), (restored.UiLocale, restored.PreferredModuleLanguage, restored.VoiceLanguage));
     }
 
     [Theory]

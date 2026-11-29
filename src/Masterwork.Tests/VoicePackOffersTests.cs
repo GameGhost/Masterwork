@@ -178,6 +178,24 @@ public class VoicePackOffersTests
     }
 
     [Fact]
+    public void ALanguageAnInstalledPackNarratesUnderItsGenericCode_NeedsNothing()
+    {
+        // A playthrough saved by v1.0 narrated in fr-CA, with today's fr pack installed.
+        var need = Need(Module(), "fr-CA", [Installed("voices.fr", "1.0.0", "fr")], VoiceEntry("voices.fr", "fr"));
+
+        Assert.Equal(VoicePackNeedKind.Ready, need.Kind);
+    }
+
+    [Fact]
+    public void ALanguageOnlyARegionalCatalogPackHas_NeedsThatPackDownloaded()
+    {
+        var need = Need(Module(), "fr", [], VoiceEntry("voices.en", "en-US"), VoiceEntry("voices.fr", "fr-CA"));
+
+        Assert.Equal(VoicePackNeedKind.Missing, need.Kind);
+        Assert.Equal("voices.fr", need.Offer?.Entry.Id);
+    }
+
+    [Fact]
     public void ALanguageNoInstallablePackHas_IsUnavailable()
     {
         Assert.Equal(VoicePackNeedKind.Unavailable, Need(Module(), "cs-CZ", [], VoiceEntry("voices.en", "en-US")).Kind);

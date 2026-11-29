@@ -19,19 +19,35 @@ public static class ModuleLocales
     /// look up both <c>RestextByLocale</c> and <c>RestextOverridesByLocale</c> (see
     /// <see cref="ModulePackage"/>) so overrides are applied for the same locale that got picked.
     /// </summary>
-    public static string? SelectLocale(IReadOnlyDictionary<string, string> restextByLocale, string? preferredLocale, string defaultLocale = Default)
+    public static string? SelectLocale(IReadOnlyDictionary<string, string> restextByLocale, string? preferredLocale, string defaultLocale = Default) =>
+        MatchLanguage(restextByLocale.Keys, preferredLocale)
+        ?? MatchLanguage(restextByLocale.Keys, defaultLocale)
+        ?? restextByLocale.Keys.FirstOrDefault();
+
+    /// <summary>
+    /// The entry of <paramref name="available"/> that serves <paramref name="wanted"/>, spelled as
+    /// <paramref name="available"/> spells it: one equal to it ignoring case, else its bare language
+    /// (<c>fr</c> for <c>fr-CA</c>), else the first with the same language (<c>fr-CA</c> for <c>fr</c>
+    /// or <c>fr-BE</c>). <see langword="null"/> when none shares its language.
+    /// </summary>
+    public static string? MatchLanguage(IEnumerable<string> available, string? wanted)
     {
-        if (preferredLocale is not null && restextByLocale.ContainsKey(preferredLocale))
+        if (string.IsNullOrEmpty(wanted))
         {
-            return preferredLocale;
+            return null;
         }
 
-        if (restextByLocale.ContainsKey(defaultLocale))
-        {
-            return defaultLocale;
-        }
+        var list = available as IReadOnlyCollection<string> ?? [.. available];
+        var language = LanguageOf(wanted);
+        return list.FirstOrDefault(a => string.Equals(a, wanted, StringComparison.OrdinalIgnoreCase))
+            ?? list.FirstOrDefault(a => string.Equals(a, language, StringComparison.OrdinalIgnoreCase))
+            ?? list.FirstOrDefault(a => string.Equals(LanguageOf(a), language, StringComparison.OrdinalIgnoreCase));
+    }
 
-        return restextByLocale.Keys.FirstOrDefault();
+    private static string LanguageOf(string locale)
+    {
+        var dash = locale.IndexOf('-');
+        return dash < 0 ? locale : locale[..dash];
     }
 
     /// <summary>Picks which locale's restext text to resolve a module's passages against.</summary>

@@ -1,8 +1,9 @@
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Masterwork.Translation;
 
-/// <summary>The result of normalizing one string's fr-CA typography.</summary>
+/// <summary>The result of normalizing one string's French typography.</summary>
 /// <param name="Value">The normalized string; equal to the input when nothing needed fixing.</param>
 /// <param name="Rules">A description of each rule that changed something, in a stable order.</param>
 public sealed record TypographyResult(string Value, IReadOnlyList<string> Rules)
@@ -11,23 +12,27 @@ public sealed record TypographyResult(string Value, IReadOnlyList<string> Rules)
 }
 
 /// <summary>
-/// Normalizes fr-CA punctuation spacing: no space before <c>?</c> <c>!</c> <c>;</c>, a non-breaking
-/// space before <c>:</c> and inside « ». Only spacing changes, so a fixed string keeps its origin.
-/// Placeholders and (in resx) HTML tags are left alone, and so are a URL's <c>://</c> and a colon
-/// between digits or placeholders, such as a time. A space just inside « » is kept even before
-/// <c>?</c> or <c>!</c>, so a normalized string normalizes to itself.
+/// Normalizes French punctuation spacing: a narrow non-breaking space before <c>?</c> <c>!</c>
+/// <c>;</c>, a non-breaking space before <c>:</c> and inside « ». Only spacing changes, so a fixed
+/// string keeps its origin. A run such as <c>?!</c> takes one space, before its first mark.
+/// Placeholders and (in resx) HTML tags are left alone, and so are URLs, HTML entities
+/// (<c>&amp;amp;</c>), <c>&lt;!</c> and a colon between digits or placeholders, such as a time. A
+/// space just inside « » stays a non-breaking space even before <c>?</c> or <c>!</c>, so a normalized
+/// string normalizes to itself.
 /// </summary>
-public static class FrenchTypography
+public static partial class FrenchTypography
 {
-    public const string NoSpaceBeforeHighPunctuation = "no space before ? ! ;";
+    public const string NarrowNonBreakingSpaceBeforeHighPunctuation = "narrow non-breaking space before ? ! ;";
     public const string NonBreakingSpaceBeforeColon = "non-breaking space before :";
     public const string NonBreakingSpaceInsideGuillemets = "non-breaking space inside « »";
 
     private const char Nbsp = '\u00A0';
+    private const char NarrowNbsp = '\u202F';
 
     public static TypographyResult Normalize(string value, TranslationFileKind kind)
     {
         var text = new TranslationText(value, kind);
+        var code = CodeSpans(value);
         var rules = new HashSet<string>();
         var sb = new StringBuilder(value.Length + 4);
 
@@ -55,9 +60,9 @@ public static class FrenchTypography
                 {
                     AppendNbsp(sb, run, rules, NonBreakingSpaceInsideGuillemets);
                 }
-                else if (next is '?' or '!' or ';')
+                else if (IsHighPunctuation(next))
                 {
-                    rules.Add(NoSpaceBeforeHighPunctuation);
+                    AppendSpace(sb, run, rules, NarrowNonBreakingSpaceBeforeHighPunctuation, NarrowNbsp);
                 }
                 else if (next == ':' && IsSpacedColon(text, end))
                 {
@@ -79,6 +84,11 @@ public static class FrenchTypography
                 rules.Add(NonBreakingSpaceBeforeColon);
                 sb.Append(Nbsp);
             }
+            else if (IsHighPunctuation(c) && glued && !code[i] && !IsHighPunctuation(value[i - 1]) && value[i - 1] != '«')
+            {
+                rules.Add(NarrowNonBreakingSpaceBeforeHighPunctuation);
+                sb.Append(NarrowNbsp);
+            }
             else if (c == '»' && glued && value[i - 1] != '«')
             {
                 rules.Add(NonBreakingSpaceInsideGuillemets);
@@ -93,11 +103,28 @@ public static class FrenchTypography
             }
         }
 
-        string[] order = [NoSpaceBeforeHighPunctuation, NonBreakingSpaceBeforeColon, NonBreakingSpaceInsideGuillemets];
+        string[] order = [NarrowNonBreakingSpaceBeforeHighPunctuation, NonBreakingSpaceBeforeColon, NonBreakingSpaceInsideGuillemets];
         return new TypographyResult(sb.ToString(), order.Where(rules.Contains).ToList());
     }
 
-    private static bool IsSpace(char c) => c is ' ' or Nbsp or '\u202F' or '\t';
+    private static bool IsSpace(char c) => c is ' ' or Nbsp or NarrowNbsp or '\t';
+
+    private static bool IsHighPunctuation(char c) => c is '?' or '!' or ';';
+
+    // A URL, an HTML entity or "<!", whose punctuation is syntax rather than prose.
+    [GeneratedRegex(@"\S*://\S*|&(?:#[0-9]+|#[xX][0-9A-Fa-f]+|[A-Za-z][A-Za-z0-9]*);|<!")]
+    private static partial Regex CodePattern();
+
+    private static bool[] CodeSpans(string value)
+    {
+        var code = new bool[value.Length];
+        foreach (Match m in CodePattern().Matches(value))
+        {
+            Array.Fill(code, true, m.Index, m.Length);
+        }
+
+        return code;
+    }
 
     // A colon that French spaces: not a URL's "://", not one after another colon, and not a time
     // or ratio, where a digit or placeholder sits on both sides ("12:30", "{0}:{1}").
@@ -115,13 +142,17 @@ public static class FrenchTypography
         return !(numberBefore && numberAfter);
     }
 
-    private static void AppendNbsp(StringBuilder sb, string run, HashSet<string> rules, string rule)
+    private static void AppendNbsp(StringBuilder sb, string run, HashSet<string> rules, string rule) =>
+        AppendSpace(sb, run, rules, rule, Nbsp);
+
+    // Replaces a run of spaces with one space character, reporting the rule unless the run already was it.
+    private static void AppendSpace(StringBuilder sb, string run, HashSet<string> rules, string rule, char space)
     {
-        if (run != Nbsp.ToString())
+        if (run != space.ToString())
         {
             rules.Add(rule);
         }
 
-        sb.Append(Nbsp);
+        sb.Append(space);
     }
 }

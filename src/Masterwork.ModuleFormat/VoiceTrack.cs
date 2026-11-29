@@ -26,18 +26,14 @@ public sealed record VoiceTrack
 
     /// <summary>
     /// The name to show for <paramref name="uiLocale"/>: that locale's name, else the name in the
-    /// track's own language, else the first name given, else <see cref="Id"/>.
+    /// track's own language, else the first name given, else <see cref="Id"/>. Each locale is matched
+    /// as <see cref="ModuleLocales.MatchLanguage"/> matches it.
     /// </summary>
     public string DisplayName(string? uiLocale)
     {
-        if (uiLocale is not null && Names.TryGetValue(uiLocale, out var name))
+        if ((ModuleLocales.MatchLanguage(Names.Keys, uiLocale) ?? ModuleLocales.MatchLanguage(Names.Keys, Language)) is { } key)
         {
-            return name;
-        }
-
-        if (Names.TryGetValue(Language, out var own))
-        {
-            return own;
+            return Names[key];
         }
 
         return Names.Count > 0 ? Names.Values.First() : Id;

@@ -36,6 +36,28 @@ public class VoiceSelectionTests
         Assert.Equal("fr-CA", VoiceSelection.SelectTextLanguage(["en-US", "fr-CA"], preferred: null, uiLocale: "de-DE", moduleDefault: "fr-CA"));
     }
 
+    [Theory]
+    [InlineData("fr", null, "fr-CA")]
+    [InlineData(null, "fr", "fr-CA")]
+    [InlineData("fr-CA", "en-US", "fr-CA")]
+    public void TextLanguage_WithNoExactMatch_MatchesTheLanguage(string? preferred, string? ui, string expected)
+    {
+        Assert.Equal(expected, VoiceSelection.SelectTextLanguage(["en-US", expected], preferred, ui, moduleDefault: "en-US"));
+    }
+
+    [Fact]
+    public void TextLanguage_ExactMatch_WinsOverOneSharingItsLanguage()
+    {
+        Assert.Equal("fr", VoiceSelection.SelectTextLanguage(["fr-CA", "fr"], preferred: "fr", uiLocale: null, moduleDefault: "en-US"));
+        Assert.Equal("fr-CA", VoiceSelection.SelectTextLanguage(["fr", "fr-CA"], preferred: "fr-CA", uiLocale: null, moduleDefault: "en-US"));
+    }
+
+    [Fact]
+    public void TextLanguage_PreferenceMatchingOnlyByLanguage_StillWinsOverTheModuleDefault()
+    {
+        Assert.Equal("fr", VoiceSelection.SelectTextLanguage(["en-US", "fr"], preferred: "fr-CA", uiLocale: null, moduleDefault: "en-US"));
+    }
+
     [Fact]
     public void TextLanguage_NothingMatches_FallsBackToFirstAvailable()
     {
@@ -100,6 +122,36 @@ public class VoiceSelectionTests
     public void VoiceLanguage_MatchesIgnoringCase_SpelledAsTheTracksSpellIt()
     {
         Assert.Equal("cs-CZ", Voice(preference: null, text: "CS-cz"));
+    }
+
+    [Theory]
+    [InlineData("fr", "fr-CA")]
+    [InlineData("fr-CA", "fr")]
+    public void VoiceLanguage_WithNoExactMatch_MatchesTheLanguage(string wanted, string trackLanguage)
+    {
+        IReadOnlyList<VoiceTrack> tracks = [Track("en-US", "male"), Track(trackLanguage, "lecteur")];
+
+        Assert.Equal(trackLanguage, VoiceSelection.SelectVoiceLanguage(wanted, null, null, null, tracks));
+        Assert.Equal(trackLanguage, VoiceSelection.SelectVoiceLanguage(null, wanted, "en-US", "en-US", tracks));
+    }
+
+    [Fact]
+    public void VoiceLanguage_ExactMatch_WinsOverOneSharingItsLanguage()
+    {
+        IReadOnlyList<VoiceTrack> tracks = [Track("fr-CA", "canada"), Track("fr", "france")];
+
+        Assert.Equal("fr", VoiceSelection.SelectVoiceLanguage("fr", null, null, null, tracks));
+        Assert.Equal("fr-CA", VoiceSelection.SelectVoiceLanguage("fr-CA", null, null, null, tracks));
+    }
+
+    [Fact]
+    public void PlaythroughVoice_SavedInARegionalLanguage_PlaysTheGenericOne()
+    {
+        IReadOnlyList<VoiceTrack> tracks = [Track("en-US", "male"), Track("fr", "lecteur")];
+
+        var track = VoiceSelection.Select(new SessionVoice("fr-CA", "lecteur"), new AppSettings(), "this.module", tracks);
+
+        Assert.Equal(("fr", "lecteur"), (track?.Language, track?.Id));
     }
 
     [Fact]

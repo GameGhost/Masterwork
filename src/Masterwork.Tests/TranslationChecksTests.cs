@@ -4,13 +4,13 @@ namespace Masterwork.Tests;
 
 public sealed class TranslationChecksTests
 {
-    private static readonly TranslationLocale FrCa = TranslationLocale.For("fr-CA");
+    private static readonly TranslationLocale French = TranslationLocale.For("fr");
 
     private static StringVerdict Restext(string en, string fr, TermBase? terms = null) =>
-        TranslationChecks.Check(en, fr, TranslationFileKind.Restext, FrCa, terms);
+        TranslationChecks.Check(en, fr, TranslationFileKind.Restext, French, terms);
 
     private static StringVerdict Resx(string en, string fr) =>
-        TranslationChecks.Check(en, fr, TranslationFileKind.Resx, FrCa);
+        TranslationChecks.Check(en, fr, TranslationFileKind.Resx, French);
 
     private static IEnumerable<string> FailureIds(StringVerdict v) => v.Failures.Select(f => f.Check);
 
@@ -171,7 +171,7 @@ public sealed class TranslationChecksTests
         var failure = Assert.Single(Restext("Ready?", "Prêt ?").Failures);
 
         Assert.Equal(TranslationChecks.Typography, failure.Check);
-        Assert.Contains(FrenchTypography.NoSpaceBeforeHighPunctuation, failure.Detail);
+        Assert.Contains(FrenchTypography.NarrowNonBreakingSpaceBeforeHighPunctuation, failure.Detail);
     }
 
     [Fact]

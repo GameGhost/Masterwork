@@ -109,6 +109,8 @@ public static class VoicePackOffers
     /// What playing <paramref name="module"/> narrated in <paramref name="language"/> needs first:
     /// nothing, the download of an offered pack, or nothing possible. When an installed pack already
     /// narrates it, the update that pack has on offer, if any. <see langword="null"/> is no narration.
+    /// A language nothing narrates or offers under its own code is served by one sharing its language
+    /// (<see cref="ModuleLocales.MatchLanguage"/>), as playback serves it.
     /// </summary>
     public static VoicePackNeed NeedFor(
         InstalledModule module, string? language, IReadOnlyList<VoicePackOffer> offers, IReadOnlyList<VoicePackManifest> installed)
@@ -117,6 +119,10 @@ public static class VoicePackOffers
         {
             return new VoicePackNeed(VoicePackNeedKind.Ready);
         }
+
+        var known = NarratedLanguages(module, installed)
+            .Concat(offers.Where(o => o.Module.ModuleId == module.ModuleId).SelectMany(o => o.Entry.Languages));
+        language = ModuleLocales.MatchLanguage(known, language) ?? language;
 
         var narratingPacks = Usable(module, installed).Where(p => p.Voices.Any(v => Same(v.Language, language))).ToList();
         if (narratingPacks.Count > 0 || module.VoiceLanguages.Any(l => Same(l, language)))

@@ -22,20 +22,14 @@ public static class VoiceSelection
     /// The text language for a new playthrough. An explicit <paramref name="preferred"/> language is
     /// used if <paramref name="available"/> has it, else <paramref name="moduleDefault"/>. With no
     /// preference ("same as app"), <paramref name="uiLocale"/> is used if available, else
-    /// <paramref name="moduleDefault"/>. If neither is available, the first available language.
+    /// <paramref name="moduleDefault"/>. If neither is available, the first available language. A
+    /// language is available when <see cref="ModuleLocales.MatchLanguage"/> finds it, so <c>fr</c>
+    /// plays <c>fr-CA</c> text and the reverse; the result is spelled as <paramref name="available"/> spells it.
     /// </summary>
-    public static string SelectTextLanguage(IReadOnlyList<string> available, string? preferred, string? uiLocale, string moduleDefault)
-    {
-        foreach (var candidate in new[] { preferred ?? uiLocale, moduleDefault })
-        {
-            if (candidate is not null && available.Contains(candidate, StringComparer.OrdinalIgnoreCase))
-            {
-                return available.First(a => string.Equals(a, candidate, StringComparison.OrdinalIgnoreCase));
-            }
-        }
-
-        return available.Count > 0 ? available[0] : moduleDefault;
-    }
+    public static string SelectTextLanguage(IReadOnlyList<string> available, string? preferred, string? uiLocale, string moduleDefault) =>
+        ModuleLocales.MatchLanguage(available, preferred ?? uiLocale)
+        ?? ModuleLocales.MatchLanguage(available, moduleDefault)
+        ?? (available.Count > 0 ? available[0] : moduleDefault);
 
     /// <summary>
     /// The effective voice language, or <see langword="null"/> for None. Each choice only counts a
@@ -46,7 +40,9 @@ public static class VoiceSelection
     /// <item><see cref="None"/>: None.</item>
     /// <item>A language code: that language, else None.</item>
     /// </list>
-    /// Matching ignores case; the result is spelled as the tracks spell it.
+    /// Matching is <see cref="ModuleLocales.MatchLanguage"/>'s, so a language with no track of its own
+    /// is served by one sharing its language (<c>fr</c> by <c>fr-CA</c>); the result is spelled as the
+    /// tracks spell it.
     /// </summary>
     public static string? SelectVoiceLanguage(
         string? preference, string? textLanguage, string? uiLocale, string? moduleDefault, IEnumerable<VoiceTrack> tracks) =>
@@ -67,8 +63,7 @@ public static class VoiceSelection
         var languageList = languages as IReadOnlyCollection<string> ?? [.. languages];
         foreach (var candidate in candidates)
         {
-            if (candidate is not null
-                && languageList.FirstOrDefault(l => string.Equals(l, candidate, StringComparison.OrdinalIgnoreCase)) is { } match)
+            if (ModuleLocales.MatchLanguage(languageList, candidate) is { } match)
             {
                 return match;
             }

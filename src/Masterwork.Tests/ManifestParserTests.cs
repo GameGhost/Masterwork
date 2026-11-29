@@ -197,6 +197,28 @@ public class ManifestParserTests
     }
 
     [Fact]
+    public void Metadata_WithNoExactLocale_MatchesTheLanguage_AndAnExactMatchWins()
+    {
+        var metadata = new ManifestParser().Parse("""
+            id: 'x'
+            title:
+              - en-US: 'A Time of War'
+              - fr-CA: 'Temps de guerre (Canada)'
+              - fr: 'Temps de guerre'
+            description:
+              - en-US: 'The war comes.'
+              - fr-CA: 'La guerre arrive.'
+            version: '1.0.0'
+            """).Metadata;
+
+        Assert.Equal("Temps de guerre", metadata.TitleIn("fr"));
+        Assert.Equal("Temps de guerre (Canada)", metadata.TitleIn("fr-CA"));
+        Assert.Equal("Temps de guerre", metadata.TitleIn("fr-BE"));
+        Assert.Equal("La guerre arrive.", metadata.DescriptionIn("fr"));
+        Assert.Equal("The war comes.", metadata.DescriptionIn("de"));
+    }
+
+    [Fact]
     public void Metadata_PlainScalars_ResolveTheSameInEveryLocale()
     {
         var metadata = new ManifestParser().Parse("""

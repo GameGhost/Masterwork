@@ -8,6 +8,7 @@ namespace Masterwork.Tests;
 public sealed class TranslationCheckCommandTests : IDisposable
 {
     private const char Nbsp = '\u00A0';
+    private const char NarrowNbsp = '\u202F';
 
     private readonly string _root = Path.Combine(Path.GetTempPath(), "mw-trcheck-test-" + Guid.NewGuid().ToString("n"));
 
@@ -42,12 +43,12 @@ public sealed class TranslationCheckCommandTests : IDisposable
     public void CleanRestextPair_Passes()
     {
         var en = Write("en-US.restext", "# Format: Key=Value\nGo=Continue\nGain=Gain {n} tokens.\n");
-        var fr = Write("fr-CA.restext", "# origin: official\nGo=Continuer\nGain=Gagnez {n} jetons.\n");
+        var fr = Write("fr.restext", "# origin: official\nGo=Continuer\nGain=Gagnez {n} jetons.\n");
 
         var (exit, output, _) = Run(en, fr);
 
         Assert.Equal(TranslationCheckCommand.ExitPassed, exit);
-        Assert.Contains("Checked 2 fr-CA strings", output);
+        Assert.Contains("Checked 2 fr strings", output);
         Assert.Contains("PASS", output);
     }
 
@@ -55,7 +56,7 @@ public sealed class TranslationCheckCommandTests : IDisposable
     public void HardFailure_ExitsNonZeroAndNamesTheKey()
     {
         var en = Write("en-US.restext", "Gain=Gain {n} tokens.\n");
-        var fr = Write("fr-CA.restext", "Gain=Gagnez des jetons.\n");
+        var fr = Write("fr.restext", "Gain=Gagnez des jetons.\n");
 
         var (exit, output, _) = Run(en, fr);
 
@@ -68,7 +69,7 @@ public sealed class TranslationCheckCommandTests : IDisposable
     public void FlagsAlone_StillPass()
     {
         var en = Write("en-US.restext", "Name=Advanced Weaponry\n");
-        var fr = Write("fr-CA.restext", "Name=Advanced Weaponry\n");
+        var fr = Write("fr.restext", "Name=Advanced Weaponry\n");
 
         var (exit, output, _) = Run(en, fr);
 
@@ -80,7 +81,7 @@ public sealed class TranslationCheckCommandTests : IDisposable
     public void Json_ListsEveryStringWithItsFindings()
     {
         var en = Write("en-US.restext", "Go=Continue\nGain=Gain {n} tokens.\nMissing=Only in English\n");
-        var fr = Write("fr-CA.restext", "Go=Continuer\nGain=Gagnez des jetons.\nStale=Seulement en français\n");
+        var fr = Write("fr.restext", "Go=Continuer\nGain=Gagnez des jetons.\nStale=Seulement en français\n");
         var jsonPath = Path.Combine(_root, "report.json");
 
         Run(en, fr, "--json", jsonPath);
@@ -121,7 +122,7 @@ public sealed class TranslationCheckCommandTests : IDisposable
         var target = Write("translation.restext", "Ask=Prêt ?\n");
 
         Assert.Equal(TranslationCheckCommand.ExitPassed, Run(en, target, "--locale", "de-DE").Exit);
-        Assert.Equal(TranslationCheckCommand.ExitFailed, Run(en, target, "--locale", "fr-CA").Exit);
+        Assert.Equal(TranslationCheckCommand.ExitFailed, Run(en, target, "--locale", "fr").Exit);
     }
 
     [Fact]
@@ -152,7 +153,7 @@ public sealed class TranslationCheckCommandTests : IDisposable
     public void JsonDash_WritesJsonToStdoutAndSummaryToStderr()
     {
         var en = Write("en-US.restext", "Go=Continue\n");
-        var fr = Write("fr-CA.restext", "Go=Continuer\n");
+        var fr = Write("fr.restext", "Go=Continuer\n");
 
         var (_, output, err) = Run(en, fr, "--json", "-");
 
@@ -165,12 +166,12 @@ public sealed class TranslationCheckCommandTests : IDisposable
     public void Fix_RewritesOnlySpacingAndKeepsOriginComments()
     {
         var en = Write("en-US.restext", "Ask=Ready?\r\nNote=Note: read\r\nGo=Continue\r\n");
-        var fr = Write("fr-CA.restext", "# origin: official\r\nAsk=Prêt ?\r\n# origin: agent\r\nNote=Note: lire\r\nGo=Continuer\r\n");
+        var fr = Write("fr.restext", "# origin: official\r\nAsk=Prêt ?\r\n# origin: agent\r\nNote=Note: lire\r\nGo=Continuer\r\n");
 
         var (exit, output, _) = Run(en, fr, "--fix");
 
         Assert.Equal(TranslationCheckCommand.ExitPassed, exit);
-        Assert.Equal($"# origin: official\r\nAsk=Prêt?\r\n# origin: agent\r\nNote=Note{Nbsp}: lire\r\nGo=Continuer\r\n", Read("fr-CA.restext"));
+        Assert.Equal($"# origin: official\r\nAsk=Prêt{NarrowNbsp}?\r\n# origin: agent\r\nNote=Note{Nbsp}: lire\r\nGo=Continuer\r\n", Read("fr.restext"));
         Assert.Contains("Fixed 2 strings", output);
     }
 
@@ -178,7 +179,7 @@ public sealed class TranslationCheckCommandTests : IDisposable
     public void Fix_ReportsWhichStringsItChanged()
     {
         var en = Write("en-US.restext", "Ask=Ready?\nGo=Continue\n");
-        var fr = Write("fr-CA.restext", "Ask=Prêt ?\nGo=Continuer\n");
+        var fr = Write("fr.restext", "Ask=Prêt ?\nGo=Continuer\n");
         var jsonPath = Path.Combine(_root, "report.json");
 
         Run(en, fr, "--fix", "--json", jsonPath);
@@ -192,19 +193,19 @@ public sealed class TranslationCheckCommandTests : IDisposable
     public void WithoutFix_TheFrenchFileIsNotTouched()
     {
         var en = Write("en-US.restext", "Ask=Ready?\n");
-        var fr = Write("fr-CA.restext", "Ask=Prêt ?\n");
+        var fr = Write("fr.restext", "Ask=Prêt ?\n");
 
         var (exit, _, _) = Run(en, fr);
 
         Assert.Equal(TranslationCheckCommand.ExitFailed, exit);
-        Assert.Equal("Ask=Prêt ?\n", Read("fr-CA.restext"));
+        Assert.Equal("Ask=Prêt ?\n", Read("fr.restext"));
     }
 
     [Fact]
     public void ValueBrokenAcrossLines_IsAFileProblem()
     {
         var en = Write("en-US.restext", "Long=One line\n");
-        var fr = Write("fr-CA.restext", "Long=Une\nligne\n");
+        var fr = Write("fr.restext", "Long=Une\nligne\n");
 
         var (exit, output, _) = Run(en, fr);
 
@@ -216,7 +217,7 @@ public sealed class TranslationCheckCommandTests : IDisposable
     public void TermBases_AreMergedAndApplied()
     {
         var en = Write("en-US.restext", "A=End of Round\nB=Your Masterwork\n");
-        var fr = Write("fr-CA.restext", "A=Fin du tour\nB=Votre Chef-d'œuvre\n");
+        var fr = Write("fr.restext", "A=Fin du tour\nB=Votre Chef-d'œuvre\n");
         var shared = Write("terms.yaml", "terms:\n  - source: '\\bRounds?\\b'\n    target: 'manche'\n    note: 'tour is a player turn'\n");
         var scenario = Write("scenario-terms.yaml", "forbidden:\n  - 'Chef-d.œuvre'\n");
         var jsonPath = Path.Combine(_root, "report.json");
@@ -233,7 +234,7 @@ public sealed class TranslationCheckCommandTests : IDisposable
     public void InvalidTermBasePattern_IsAUsageError()
     {
         var en = Write("en-US.restext", "A=a\n");
-        var fr = Write("fr-CA.restext", "A=a\n");
+        var fr = Write("fr.restext", "A=a\n");
         var terms = Write("terms.yaml", "forbidden:\n  - '(unclosed'\n");
 
         var (exit, _, err) = Run(en, fr, "--termbase", terms);
@@ -245,9 +246,9 @@ public sealed class TranslationCheckCommandTests : IDisposable
 
     [Theory]
     [InlineData("en-US.restext")]
-    [InlineData("en-US.restext", "fr-CA.resx")]
-    [InlineData("en-US.txt", "fr-CA.txt")]
-    [InlineData("en-US.restext", "fr-CA.restext", "--bogus")]
+    [InlineData("en-US.restext", "fr.resx")]
+    [InlineData("en-US.txt", "fr.txt")]
+    [InlineData("en-US.restext", "fr.restext", "--bogus")]
     public void BadArguments_AreAUsageError(params string[] names)
     {
         var args = names.Select(n => n.StartsWith("--") ? n : Write(n, "A=a\n")).ToArray();
@@ -270,7 +271,7 @@ public sealed class TranslationCheckCommandTests : IDisposable
     public void ResxPair_ChecksDecodedValuesIncludingHtmlTags()
     {
         var en = Write("AppStrings.resx", Resx(("Tagline", "A companion for &lt;em&gt;{0}&lt;/em&gt;."), ("Ok", "OK")));
-        var fr = Write("AppStrings.fr-CA.resx", Resx(("Tagline", "Un compagnon pour {0}."), ("Ok", "OK")));
+        var fr = Write("AppStrings.fr.resx", Resx(("Tagline", "Un compagnon pour {0}."), ("Ok", "OK")));
         var jsonPath = Path.Combine(_root, "report.json");
 
         var (exit, _, _) = Run(en, fr, "--json", jsonPath);
@@ -286,25 +287,25 @@ public sealed class TranslationCheckCommandTests : IDisposable
     public void ResxFix_RewritesOnlyTheChangedValues()
     {
         var en = Write("AppStrings.resx", Resx(("Ask", "Ready?"), ("Tagline", "For &lt;em&gt;{0}&lt;/em&gt;: hi")));
-        var fr = Write("AppStrings.fr-CA.resx", Resx(("Ask", "Prêt ?"), ("Tagline", "Pour &lt;em&gt;{0}&lt;/em&gt;: salut")));
+        var fr = Write("AppStrings.fr.resx", Resx(("Ask", "Prêt ?"), ("Tagline", "Pour &lt;em&gt;{0}&lt;/em&gt;: salut")));
 
         var (exit, _, _) = Run(en, fr, "--fix");
 
         Assert.Equal(TranslationCheckCommand.ExitPassed, exit);
-        Assert.Equal(Resx(("Ask", "Prêt?"), ("Tagline", $"Pour &lt;em&gt;{{0}}&lt;/em&gt;{Nbsp}: salut")), Read("AppStrings.fr-CA.resx"));
+        Assert.Equal(Resx(("Ask", $"Prêt{NarrowNbsp}?"), ("Tagline", $"Pour &lt;em&gt;{{0}}&lt;/em&gt;{Nbsp}: salut")), Read("AppStrings.fr.resx"));
     }
 
     [Fact]
     public void Fix_KeepsAByteOrderMark()
     {
         var en = Write("en-US.restext", "Ask=Ready?\n");
-        var frPath = Path.Combine(_root, "fr-CA.restext");
+        var frPath = Path.Combine(_root, "fr.restext");
         File.WriteAllText(frPath, "Ask=Prêt ?\n", new UTF8Encoding(true));
 
         Run(en, frPath, "--fix");
 
         var bytes = File.ReadAllBytes(frPath);
         Assert.True(bytes.AsSpan().StartsWith(Encoding.UTF8.Preamble));
-        Assert.Equal("Ask=Prêt?\n", new UTF8Encoding(false).GetString(bytes.AsSpan(3)));
+        Assert.Equal($"Ask=Prêt{NarrowNbsp}?\n", new UTF8Encoding(false).GetString(bytes.AsSpan(3)));
     }
 }

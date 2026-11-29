@@ -13,6 +13,9 @@ public sealed class TranslationLocaleTests
     private static IEnumerable<string> FlagIds(StringVerdict v) => v.Flags.Select(f => f.Check);
 
     [Theory]
+    [InlineData("fr.restext", "fr")]
+    [InlineData("fr.overrides.restext", "fr")]
+    [InlineData("AppStrings.fr.resx", "fr")]
     [InlineData("fr-CA.restext", "fr-CA")]
     [InlineData("fr-CA.overrides.restext", "fr-CA")]
     [InlineData("en-US.common.restext", "en-US")]
@@ -35,14 +38,26 @@ public sealed class TranslationLocaleTests
     public void LocaleWithoutTypographyRules_SkipsTheTypographyCheck()
     {
         Assert.Empty(Check("de-DE", "Ready?", "Bereit ?").Failures);
-        Assert.Contains(TranslationChecks.Typography, FailureIds(Check("fr-CA", "Ready?", "Prêt ?")));
+        Assert.Contains(TranslationChecks.Typography, FailureIds(Check("fr", "Ready?", "Prêt ?")));
+    }
+
+    [Theory]
+    [InlineData("fr-CA")]
+    [InlineData("FR-fr")]
+    public void RegionalFrench_GetsTheFrenchRules(string code)
+    {
+        var locale = TranslationLocale.For(code);
+
+        Assert.Equal(code, locale.Code);
+        Assert.Contains(TranslationChecks.Typography, FailureIds(Check(code, "Ready?", "Prêt ?")));
+        Assert.Equal((0.7, 2.0), (locale.LengthRatioLow, locale.LengthRatioHigh));
     }
 
     [Fact]
     public void ScriptWithoutWordSpaces_AllowsAPlaceholderRunningIntoText()
     {
         Assert.Empty(Check("ja-JP", "You have {n} tokens.", "{n}個のトークンがあります。").Failures);
-        Assert.Contains(TranslationChecks.SpaceAfterCloser, FailureIds(Check("fr-CA", "You have {n} tokens.", "Vous avez {n}jetons.")));
+        Assert.Contains(TranslationChecks.SpaceAfterCloser, FailureIds(Check("fr", "You have {n} tokens.", "Vous avez {n}jetons.")));
     }
 
     [Fact]
@@ -52,7 +67,7 @@ public sealed class TranslationLocaleTests
         const string japanese = "この文は本当に長いです。";
 
         Assert.DoesNotContain(TranslationChecks.LengthRatio, FlagIds(Check("ja-JP", source, japanese)));
-        Assert.Contains(TranslationChecks.LengthRatio, FlagIds(Check("fr-CA", source, japanese)));
+        Assert.Contains(TranslationChecks.LengthRatio, FlagIds(Check("fr", source, japanese)));
     }
 
     [Fact]
@@ -69,7 +84,7 @@ public sealed class TranslationLocaleTests
         var decomposed = "Votre Ope\u0301ra";
         var terms = TermBase.Parse("terms:\n  - source: 'Opera'\n    target: 'Opéra'\n");
 
-        var verdict = Check("fr-CA", "Your Opera", decomposed, terms);
+        var verdict = Check("fr", "Your Opera", decomposed, terms);
 
         Assert.Equal([TranslationChecks.UnicodeNormalization], FailureIds(verdict));
         Assert.Empty(verdict.Flags);
@@ -78,10 +93,10 @@ public sealed class TranslationLocaleTests
     [Fact]
     public void Fix_ComposesThenAppliesTheLocalesTypography()
     {
-        var fixedFr = TranslationChecks.Fix("Ope\u0301ra ?", TranslationFileKind.Restext, TranslationLocale.For("fr-CA"));
+        var fixedFr = TranslationChecks.Fix("Ope\u0301ra ?", TranslationFileKind.Restext, TranslationLocale.For("fr"));
         var fixedDe = TranslationChecks.Fix("Ope\u0301ra ?", TranslationFileKind.Restext, TranslationLocale.For("de-DE"));
 
-        Assert.Equal("Opéra?", fixedFr);
+        Assert.Equal("Opéra\u202F?", fixedFr);
         Assert.Equal("Opéra ?", fixedDe);
         Assert.True(fixedDe.IsNormalized(NormalizationForm.FormC));
     }

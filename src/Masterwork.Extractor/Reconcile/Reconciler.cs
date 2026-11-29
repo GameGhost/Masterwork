@@ -115,7 +115,7 @@ public static partial class Reconciler
     public static Reconciliation Run(string englishExtractDir, string frenchExtractDir, string moduleDir, IReadOnlyDictionary<string, string>? renames = null, TranslationLocale? locale = null)
     {
         renames ??= CradleFrenchRenames;
-        locale ??= TranslationLocale.For("fr-CA");
+        locale ??= TranslationLocale.For("fr");
         var noRenames = new Dictionary<string, string>();
         var enPassages = PassageAlignment.LoadPassages(Path.Combine(englishExtractDir, "passages"), noRenames);
         var frPassages = PassageAlignment.LoadPassages(Path.Combine(frenchExtractDir, "passages"), renames);

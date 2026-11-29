@@ -28,8 +28,27 @@ public class VoiceManifestTests
             [("en-US", "male"), ("en-US", "female"), ("cs-CZ", "reader")],
             manifest.Voices.Select(v => (v.Language, v.Id)));
         Assert.Equal("Narrateur", manifest.Voices[0].DisplayName("fr-CA"));
+        Assert.Equal("Narrateur", manifest.Voices[0].DisplayName("fr"));
         Assert.Equal("Male narrator", manifest.Voices[0].DisplayName("de-DE"));
         Assert.Equal("Female narrator", manifest.Voices[1].DisplayName("fr-CA"));
+    }
+
+    [Fact]
+    public void TrackName_FallsBackToTheTracksOwnLanguage_MatchedByLanguage()
+    {
+        var manifest = new ManifestParser().Parse("""
+            id: 'test.module'
+            title: 'Test'
+            version: '1.0.0'
+            voices:
+              fr-CA:
+              - id: 'lecteur'
+                name:
+                - en-US: 'Reader'
+                - fr: 'Lecteur'
+            """);
+
+        Assert.Equal("Lecteur", manifest.Voices[0].DisplayName("de-DE"));
     }
 
     [Fact]
