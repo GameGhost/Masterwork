@@ -61,6 +61,33 @@ public class AssetPackPackageTests
     }
 
     [Fact]
+    public void WriteToBytes_SourceFolderAndReadme_ExcludedFromPackage()
+    {
+        var dir = MakeSourceDirectory();
+        Directory.CreateDirectory(Path.Combine(dir, ".source"));
+        try
+        {
+            File.WriteAllText(Path.Combine(dir, ".source", "_translate-report.fr.md"), "# Report");
+            File.WriteAllText(Path.Combine(dir, "README.md"), "# Pack readme");
+            File.WriteAllText(Path.Combine(dir, "assets", "README.md"), "# Nested readme");
+
+            var bytes = AssetPackPackage.WriteToBytes(dir);
+
+            using var stream = new MemoryStream(bytes);
+            using var archive = new System.IO.Compression.ZipArchive(stream, System.IO.Compression.ZipArchiveMode.Read);
+            Assert.DoesNotContain(archive.Entries, e => e.FullName.StartsWith(".source/", StringComparison.OrdinalIgnoreCase));
+            Assert.DoesNotContain(archive.Entries, e => e.FullName.Equals("README.md", StringComparison.OrdinalIgnoreCase));
+            // Only a root README is excluded; content under assets/ is packed whatever its name.
+            Assert.Contains(archive.Entries, e => e.FullName.Equals("assets/README.md", StringComparison.OrdinalIgnoreCase));
+            Assert.Contains(archive.Entries, e => e.FullName.Equals("manifest.yaml", StringComparison.OrdinalIgnoreCase));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
     public void ReadManifestOnly_DoesNotRequireOtherEntries()
     {
         var dir = MakeSourceDirectory();

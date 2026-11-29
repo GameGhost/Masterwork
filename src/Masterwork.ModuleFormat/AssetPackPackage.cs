@@ -150,7 +150,7 @@ public static class AssetPackPackage
         }
     }
 
-    /// <summary>Zips an asset-pack-shaped directory (<c>manifest.yaml</c>, optional <c>_variables.yaml</c>, root-level <c>{locale}.restext</c> files, optional <c>layouts/</c> and <c>assets/</c>) into <c>.mwassets</c> bytes.</summary>
+    /// <summary>Zips an asset-pack-shaped directory (<c>manifest.yaml</c>, optional <c>_variables.yaml</c>, root-level <c>{locale}.restext</c> files, optional <c>layouts/</c> and <c>assets/</c>) into <c>.mwassets</c> bytes. Leaves out the same development files <see cref="ModulePackage.WriteToBytes"/> does — <c>.source/</c> and a root <c>README.md</c> among them.</summary>
     public static byte[] WriteToBytes(string sourceDirectory)
     {
         using var stream = new MemoryStream();
@@ -159,6 +159,11 @@ public static class AssetPackPackage
             foreach (var file in Directory.EnumerateFiles(sourceDirectory, "*", SearchOption.AllDirectories))
             {
                 var relativeName = Path.GetRelativePath(sourceDirectory, file).Replace('\\', '/');
+                if (ModulePackage.IsExcludedFromPackage(relativeName))
+                {
+                    continue;
+                }
+
                 archive.CreateEntryFromFile(file, relativeName);
             }
         }

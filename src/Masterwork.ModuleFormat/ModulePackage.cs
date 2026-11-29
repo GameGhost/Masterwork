@@ -212,7 +212,8 @@ public static partial class ModulePackage
         return stream.ToArray();
     }
 
-    private static bool IsExcludedFromPackage(string relativeName)
+    /// <summary>Whether a file at <paramref name="relativeName"/> (relative to a module or asset-pack directory, <c>/</c>-separated) stays out of a packed bundle. Shared by both packers.</summary>
+    internal static bool IsExcludedFromPackage(string relativeName)
     {
         var separatorIndex = relativeName.IndexOf('/');
         var firstSegment = separatorIndex < 0 ? relativeName : relativeName[..separatorIndex];
