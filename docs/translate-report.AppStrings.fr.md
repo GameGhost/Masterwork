@@ -11,7 +11,10 @@ Agent calls: 46. Reported cost: $2.34.
 | Existing | 226 | 221 | 4 | 1 | 0 | 45 |
 | **Total** | 226 | 221 | 4 | 1 | 0 | 45 |
 
-One string, `Achievements_PageTitle`, is counted as unresolved by review: the pipeline revised it and the revision passed, but the revision was wrong and the input ships instead. See its entry.
+Edited by hand after the run, in two places:
+
+- `Achievements_PageTitle` is counted as unresolved by review. The pipeline revised it and the revision passed, but the revision was wrong, so the input ships instead. See its entry.
+- `OptionsDialog_VoiceLanguageHint`: its one curly apostrophe (`d’une`) is now straight, like every other string in the file.
 
 An unresolved string ships its latest attempt that passes the hard checks. When no attempt does, the input is kept: a draft stays `draft`, a missing string stays missing and the app falls back to English.
 
@@ -19,7 +22,7 @@ An unresolved string ships its latest attempt that passes the hard checks. When 
 
 ### `Achievements_PageTitle`: Existing, unresolved (reviewer override)
 
-- **Reviewer override:** ships the input, `Masterwork — Réussites`, not the revision. Masterwork here is the engine's name, as in the app's other page titles (`Help_PageTitle`, `ManageModules_PageTitle`, `CatalogSources_PageTitle`, `ContinueList_PageTitle`, `StartNewGame_PageTitle`), which all keep `Masterwork` and passed. The term base's *Grand Œuvre* entry is for the game component. The judge's term verdict came from the term pattern also matching the engine name.
+- **Reviewer override:** ships the input, `Masterwork — Réussites`, not the revision. The English names the engine, Masterwork, not the game component, and the term base's *Grand Œuvre* entry is only for the component. The term pattern also matches the engine's name, and that produced the judge's term verdict. The judge kept `Masterwork` in the other page titles that use it (`Help_PageTitle`, `ManageModules_PageTitle`, `CatalogSources_PageTitle`, `ContinueList_PageTitle`, `StartNewGame_PageTitle`). Whether a page title should name the engine at all is a question for the English source; this report doesn't settle it.
 
 - **English:** `Masterwork — Achievements`
 - **Translation:** `Masterwork — Réussites`
