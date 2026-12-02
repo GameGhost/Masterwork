@@ -13,7 +13,7 @@ internal sealed record TermRecasing(string Value, IReadOnlyList<TermCaseChange> 
 /// Restores a term's letter case from its term-base <see cref="TermRule.Translation"/>, so the
 /// <c>term-case</c> check and the fixer agree on every string. A match is recased only when it
 /// spells the translation in the locale's casing rules but differs in case; any other variant the
-/// target pattern allows is left alone. Its first letter is never lowercased at a possible sentence
+/// target pattern allows is left alone, and so is a match in all caps unless the term is spelled that way. Its first letter is never lowercased at a possible sentence
 /// start, and matches of two terms that overlap and disagree on a letter's case are both left alone.
 /// </summary>
 internal static class TermCasing
@@ -59,7 +59,8 @@ internal static class TermCasing
 
             foreach (Match m in termBase.Terms[t].Target.Matches(text.Plain))
             {
-                if (m.Length == translation.Length && SameIgnoringCase(m.Value, translation, textInfo))
+                if (m.Length == translation.Length && SameIgnoringCase(m.Value, translation, textInfo)
+                    && !(IsAllCaps(m.Value, textInfo) && !IsAllCaps(translation, textInfo)))
                 {
                     var desired = translation.ToCharArray();
                     var anyCaseAt = LowercaseLetterAtSentenceStart(text, markers, textInfo, m.Index, desired);
@@ -110,6 +111,13 @@ internal static class TermCasing
         }
 
         return true;
+    }
+
+    // At least two cased letters, all uppercase: text set in capitals for emphasis.
+    private static bool IsAllCaps(string s, TextInfo textInfo)
+    {
+        var cased = s.Where(c => textInfo.ToUpper(c) != textInfo.ToLower(c)).ToList();
+        return cased.Count >= 2 && cased.All(c => textInfo.ToUpper(c) == c);
     }
 
     // The offset of the term's first letter when the term spells it lowercase and it sits at a

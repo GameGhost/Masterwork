@@ -159,6 +159,23 @@ public sealed class TranslationFixTests
         Assert.Empty(Fix("Read the City Chronicle.", "Lisez la chronique de la ville.", terms).Fixes);
     }
 
+    [Theory]
+    [InlineData("LISEZ LES CHRONIQUES DE LA VILLE")]
+    [InlineData("Lisez les CHRONIQUES DE LA VILLE.")]
+    public void TermInAllCaps_IsLeftAlone(string fr)
+    {
+        var terms = Terms(("Chroniques de la ville", "Chroniques de la Ville"));
+
+        Assert.Empty(Fix("READ THE CITY CHRONICLES", fr, terms).Fixes);
+        Assert.DoesNotContain(TranslationChecks.TermCase, FailureIds("READ THE CITY CHRONICLES", fr, terms));
+    }
+
+    [Fact]
+    public void TermSpelledInAllCaps_IsStillRestoredFromLowercase()
+    {
+        Assert.Equal("Gagnez 3 PV.", Fix("Gain 3 VP.", "Gagnez 3 pv.", Terms(("pv", "PV"))).Value);
+    }
+
     [Fact]
     public void TermWithoutATranslation_IsNeverRecased()
     {
