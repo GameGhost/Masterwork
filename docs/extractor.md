@@ -462,7 +462,7 @@ The Cost of Disease also needs its `--sprite-map` in both extractions.
    variant capitalized like the English. A use the script left in English isn't counted as a variant.
 5. **Dev-note passages** are left out of the output and the coverage: ids containing `note` or
    `example`, the variable lists (`VariableList-ATOW`, `Variable List FnP`, …), `Extra Code`,
-   `DECREESLIST`, `OUTDATEDFirstPara` and `FixIt`, and any passage tagged `NOTE`. None is reachable
+   `DECREESLIST` and `OUTDATEDFirstPara`, and any passage tagged `NOTE`. None is reachable
    in play. A key is left out only when every passage using it is a dev note.
 
 ### Buckets

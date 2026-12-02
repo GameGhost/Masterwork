@@ -379,6 +379,10 @@ public sealed class ReconcilerTests : IDisposable
     [InlineData("HUBExample")]
     public void DevNotePassageNames_AreRecognized(string id) => Assert.True(Reconciler.IsDevNotePassage(id));
 
+    // A Time of War's FixIt is a story passage, reached from TimeTravel's end-of-round popup.
+    [Fact]
+    public void FixIt_IsNotADevNote() => Assert.False(Reconciler.IsDevNotePassage("FixIt"));
+
     [Fact]
     public void PlaceholderOnlyText_IdenticalInBothLanguages_IsOfficial()
     {

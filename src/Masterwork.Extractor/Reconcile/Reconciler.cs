@@ -102,7 +102,7 @@ public static partial class Reconciler
         passageId.Contains("note", StringComparison.OrdinalIgnoreCase) ||
         passageId.Contains("example", StringComparison.OrdinalIgnoreCase) ||
         passageId.Replace(" ", "", StringComparison.Ordinal).StartsWith("VariableList", StringComparison.OrdinalIgnoreCase) ||
-        passageId is "Extra Code" or "DECREESLIST" or "OUTDATEDFirstPara" or "FixIt";
+        passageId is "Extra Code" or "DECREESLIST" or "OUTDATEDFirstPara";
 
     private static bool IsDevNote(PassageTree passage) =>
         IsDevNotePassage(passage.Id) || passage.Tags.Any(t => t.Equals("NOTE", StringComparison.OrdinalIgnoreCase));
