@@ -39,3 +39,15 @@ _Avoid_: merge, re-extraction, sync
 **String origin**:
 Where a translated string came from: the official script (`official`), official text the agent corrected or rewrote (`official, revised`), Unity app text the agent revised (`unity, revised`), or the agent alone (`agent`).
 _Avoid_: source, provenance (that's licensing)
+
+**Term base**:
+The agreed renderings of the game's terms in one language: the shared terms plus each scenario's own terms.
+_Avoid_: glossary, terminology, term list
+
+**Shared terms**:
+The part of a term base common to every scenario: the game's own vocabulary, taken from the publisher's edition in that language where there is one.
+_Avoid_: game term list, common terms
+
+**Scenario terms**:
+The part of a term base belonging to one scenario: its card, place and character names, mined from its existing translation.
+_Avoid_: term list, scenario glossary

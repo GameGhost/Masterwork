@@ -17,8 +17,9 @@ public static class TranslationCheckCommand
     public const string Usage =
         "  Masterwork.ModulePacker checktranslation <source-file> <target-file> [--locale <code>] [--termbase <file>]... [--json <output.json>|-] [--fix]\n" +
         "      Both files are .restext or both are .resx. The locale comes from the target file's name (fr.restext,\n" +
-        "      AppStrings.fr.resx) unless --locale gives it. --fix rewrites the target file's Unicode normalization\n" +
-        "      and typography (never its wording) before checking. --json - writes JSON to stdout and the summary to stderr.\n" +
+        "      AppStrings.fr.resx) unless --locale gives it. --fix rewrites the target file's Unicode normalization,\n" +
+        "      edge whitespace, spaces after closers, term letter case and typography (wording never changes, except\n" +
+        "      a term's letter case) before checking. --json - writes JSON to stdout and the summary to stderr.\n" +
         "      Exit 0 passed (flags allowed), 1 a hard failure, 2 bad arguments or unreadable input.";
 
     /// <param name="args">The arguments after the mode word.</param>
@@ -67,14 +68,25 @@ public static class TranslationCheckCommand
         var hasBom = targetBytes.AsSpan().StartsWith(Encoding.UTF8.Preamble);
         var targetText = new UTF8Encoding(false).GetString(targetBytes.AsSpan(hasBom ? 3 : 0));
 
-        IReadOnlyList<string> fixedKeys = [];
+        var fixes = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
         if (fix)
         {
-            string Fix(string value) => TranslationChecks.Fix(value, kind, locale);
-            (targetText, fixedKeys) = kind == TranslationFileKind.Resx
+            string Fix(string key, string value)
+            {
+                var result = TranslationChecks.Fix(source.GetValueOrDefault(key), value, kind, locale, termBase);
+                if (result.Fixes.Count > 0)
+                {
+                    fixes[key] = result.Fixes;
+                }
+
+                return result.Value;
+            }
+
+            IReadOnlyList<string> changed;
+            (targetText, changed) = kind == TranslationFileKind.Resx
                 ? ResxStrings.Rewrite(targetText, Fix)
                 : RestextLines.Rewrite(targetText, Fix);
-            if (fixedKeys.Count > 0)
+            if (changed.Count > 0)
             {
                 File.WriteAllText(targetPath, targetText, new UTF8Encoding(hasBom));
             }
@@ -87,23 +99,23 @@ public static class TranslationCheckCommand
                 .ToList()
             : [];
 
-        var fixedSet = fixedKeys.ToHashSet(StringComparer.Ordinal);
+        IReadOnlyList<string> FixesOf(string key) => fixes.GetValueOrDefault(key) ?? [];
         var strings = new List<StringReport>();
         foreach (var (key, src) in source)
         {
             if (!target.TryGetValue(key, out var tgt))
             {
-                strings.Add(new StringReport(key, src, null, [], [new(TranslationChecks.Untranslated, "The target file has no entry for this key.")], false));
+                strings.Add(new StringReport(key, src, null, [], [new(TranslationChecks.Untranslated, "The target file has no entry for this key.")], []));
                 continue;
             }
 
             var verdict = TranslationChecks.Check(src, tgt, kind, locale, termBase);
-            strings.Add(new StringReport(key, src, tgt, verdict.Failures, verdict.Flags, fixedSet.Contains(key)));
+            strings.Add(new StringReport(key, src, tgt, verdict.Failures, verdict.Flags, FixesOf(key)));
         }
 
         foreach (var (key, tgt) in target.Where(t => !source.ContainsKey(t.Key)))
         {
-            strings.Add(new StringReport(key, null, tgt, [new(TranslationChecks.UnknownKey, "The source file has no such key, so this string is never shown.")], [], fixedSet.Contains(key)));
+            strings.Add(new StringReport(key, null, tgt, [new(TranslationChecks.UnknownKey, "The source file has no such key, so this string is never shown.")], [], FixesOf(key)));
         }
 
         return new TranslationReport(kind, locale.Code, sourcePath, targetPath, fileProblems, strings);

@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.RegularExpressions;
 using YamlDotNet.RepresentationModel;
 
@@ -6,7 +7,8 @@ namespace Masterwork.Translation;
 /// <summary>A source (English) term and the target-language rendering the translation must use for it.</summary>
 /// <param name="Source">Matches the term in the source text.</param>
 /// <param name="Target">Matches any acceptable rendering of it in the translation.</param>
-public sealed record TermRule(Regex Source, Regex Target);
+/// <param name="Translation">The rendering's spelling, letter case included, in NFC; null when the term's case isn't enforced.</param>
+public sealed record TermRule(Regex Source, Regex Target, string? Translation = null);
 
 /// <summary>
 /// The terms the checks enforce, read from one or more term-base YAML files. Every pattern is a .NET
@@ -16,6 +18,7 @@ public sealed record TermRule(Regex Source, Regex Target);
 /// terms:
 ///   - source: '\bRounds?\b'
 ///     target: 'manche'
+///     translation: 'manche'           # optional: the casing the fixer restores
 ///     note: 'tour is a player turn'   # any other field is ignored
 /// forbidden:
 ///   - 'Chef-d.œuvre'
@@ -78,7 +81,7 @@ public sealed class TermBase
                 throw new FormatException($"Each entry under 'terms' must be a mapping with 'source' and 'target' (line {entry.Start.Line}).");
             }
 
-            terms.Add(new TermRule(Pattern(term, "source"), Pattern(term, "target")));
+            terms.Add(new TermRule(Pattern(term, "source"), Pattern(term, "target"), Translation(term)));
         }
 
         var forbidden = Sequence(root, "forbidden")
@@ -111,6 +114,18 @@ public sealed class TermBase
         }
 
         return Compile(value, node.Start.Line);
+    }
+
+    private static string? Translation(YamlMappingNode term)
+    {
+        if (!term.Children.TryGetValue(new YamlScalarNode("translation"), out var node))
+        {
+            return null;
+        }
+
+        return node is YamlScalarNode { Value: { Length: > 0 } value }
+            ? value.Normalize(NormalizationForm.FormC)
+            : throw new FormatException($"Term at line {term.Start.Line} has an empty or non-text 'translation'.");
     }
 
     private static Regex Compile(string pattern, long line)

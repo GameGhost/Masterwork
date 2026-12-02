@@ -93,8 +93,8 @@ public sealed class TranslationLocaleTests
     [Fact]
     public void Fix_ComposesThenAppliesTheLocalesTypography()
     {
-        var fixedFr = TranslationChecks.Fix("Ope\u0301ra ?", TranslationFileKind.Restext, TranslationLocale.For("fr"));
-        var fixedDe = TranslationChecks.Fix("Ope\u0301ra ?", TranslationFileKind.Restext, TranslationLocale.For("de-DE"));
+        var fixedFr = TranslationChecks.Fix("Opera?", "Ope\u0301ra ?", TranslationFileKind.Restext, TranslationLocale.For("fr")).Value;
+        var fixedDe = TranslationChecks.Fix("Opera?", "Ope\u0301ra ?", TranslationFileKind.Restext, TranslationLocale.For("de-DE")).Value;
 
         Assert.Equal("Opéra\u202F?", fixedFr);
         Assert.Equal("Opéra ?", fixedDe);

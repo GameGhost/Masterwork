@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 
 namespace Masterwork.Translation;
@@ -37,6 +38,22 @@ public sealed partial record TranslationLocale(
 
     [GeneratedRegex("^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$")]
     private static partial Regex CodePattern();
+
+    /// <summary>The locale's culture, for its letter-case rules (Turkish dotted and dotless i, say); invariant when .NET doesn't know the code.</summary>
+    public CultureInfo Culture
+    {
+        get
+        {
+            try
+            {
+                return CultureInfo.GetCultureInfo(Code);
+            }
+            catch (CultureNotFoundException)
+            {
+                return CultureInfo.InvariantCulture;
+            }
+        }
+    }
 
     /// <summary>The rules for <paramref name="code"/>.</summary>
     /// <exception cref="FormatException"><paramref name="code"/> isn't shaped like a locale code.</exception>

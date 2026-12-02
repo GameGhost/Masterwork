@@ -190,6 +190,40 @@ public sealed class TranslationCheckCommandTests : IDisposable
     }
 
     [Fact]
+    public void Fix_RepairsEdgeSpacesClosersAndTermCase_AndNamesEachFix()
+    {
+        var en = Write("en-US.restext", "Lead= and more\nIcon=Read the {icon:storybook} Storybook\nCity=Read the City Chronicles?\nGo=Continue\n");
+        var fr = Write("fr.restext", "Lead=et plus\nIcon=Lisez le {icon:storybook}Livre\nCity=Lisez les chroniques de la ville ?\nGo=Continuer\n");
+        var terms = Write("terms.yaml", "terms:\n  - source: 'City Chronicles'\n    target: 'Chroniques de la ville'\n    translation: 'Chroniques de la Ville'\n");
+        var jsonPath = Path.Combine(_root, "report.json");
+
+        var (exit, _, _) = Run(en, fr, "--termbase", terms, "--fix", "--json", jsonPath);
+
+        Assert.Equal(TranslationCheckCommand.ExitPassed, exit);
+        Assert.Equal($"Lead= et plus\nIcon=Lisez le {{icon:storybook}} Livre\nCity=Lisez les Chroniques de la Ville{NarrowNbsp}?\nGo=Continuer\n", Read("fr.restext"));
+        using var json = JsonDocument.Parse(File.ReadAllText(jsonPath));
+        string[] Fixes(string key) => StringEntry(json, key).GetProperty("fixes").EnumerateArray().Select(f => f.GetString()!).ToArray();
+        Assert.Equal([TranslationChecks.EdgeWhitespace], Fixes("Lead"));
+        Assert.Equal([TranslationChecks.SpaceAfterCloser], Fixes("Icon"));
+        Assert.Equal([TranslationChecks.TermCase, TranslationChecks.Typography], Fixes("City"));
+        Assert.Empty(Fixes("Go"));
+        Assert.True(StringEntry(json, "City").GetProperty("fixed").GetBoolean());
+        Assert.False(StringEntry(json, "Go").GetProperty("fixed").GetBoolean());
+    }
+
+    [Fact]
+    public void ResxFix_UsesTheSourceOfTheSameName()
+    {
+        var en = Write("AppStrings.resx", Resx(("Lead", " and more"), ("Plain", "Go")));
+        var fr = Write("AppStrings.fr.resx", Resx(("Lead", "et plus"), ("Plain", "Aller")));
+
+        var (exit, _, _) = Run(en, fr, "--fix");
+
+        Assert.Equal(TranslationCheckCommand.ExitPassed, exit);
+        Assert.Contains("<value> et plus</value>", Read("AppStrings.fr.resx"));
+    }
+
+    [Fact]
     public void WithoutFix_TheFrenchFileIsNotTouched()
     {
         var en = Write("en-US.restext", "Ask=Ready?\n");

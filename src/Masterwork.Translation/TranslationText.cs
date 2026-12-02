@@ -23,6 +23,7 @@ internal sealed partial class TranslationText
     private static partial Regex PlaceholderOrTagPattern();
 
     private readonly bool[] _protected;
+    private readonly int[] _plainToValue;
 
     public TranslationText(string value, TranslationFileKind kind)
     {
@@ -59,7 +60,8 @@ internal sealed partial class TranslationText
         }
 
         Closers = closers.OrderBy(c => c.End).ToList();
-        Plain = string.Concat(Enumerable.Range(0, value.Length).Where(i => !_protected[i]).Select(i => value[i]));
+        _plainToValue = Enumerable.Range(0, value.Length).Where(i => !_protected[i]).ToArray();
+        Plain = string.Concat(_plainToValue.Select(i => value[i]));
     }
 
     public string Value { get; }
@@ -83,6 +85,9 @@ internal sealed partial class TranslationText
     public string Plain { get; }
 
     public bool IsProtected(int index) => _protected[index];
+
+    /// <summary>Where the character at <paramref name="plainIndex"/> in <see cref="Plain"/> is in <see cref="Value"/>.</summary>
+    public int ValueIndex(int plainIndex) => _plainToValue[plainIndex];
 
     private List<Marker> FindMarkers()
     {

@@ -23,7 +23,7 @@ dotnet run --project src\Masterwork.ModulePacker -- checktranslation `
 |---|---|
 | `--locale <code>` | The target locale. Without it, the locale comes from the target file's name: `fr.restext`, `fr.overrides.restext`, `AppStrings.fr.resx`, or a code with a region such as `en-US.restext`. |
 | `--termbase <file>` | A term-base file (below). Repeat it for the shared game terms plus a scenario's own list. With none, the term checks don't run. |
-| `--fix` | Rewrites the target file in place before checking: Unicode NFC, then the locale's typography. Wording never changes. Comments, `# origin:` lines included, and line endings are left alone, so a fixed string keeps its origin. |
+| `--fix` | Rewrites the target file in place before checking. It repairs exactly what the mechanical checks fail, under the same locale rules, in this order: Unicode NFC, edge whitespace, the space after a closer, a term's letter case, then the locale's typography (last, since it rewrites spacing). Wording never changes, except a term's letter case. Comments, `# origin:` lines included, and line endings are left alone, so a fixed string keeps its origin. |
 | `--json <file>` | Writes the machine-readable report. `--json -` writes it to stdout and moves the summary to stderr. |
 
 Both files must be `.restext` or both `.resx`. Exit codes: **0** no hard failures (flags allowed),
@@ -32,13 +32,14 @@ a locale that can't be determined.
 
 ## Locales
 
-Most checks compare structure with the source and apply to every language. Three depend on the
+Most checks compare structure with the source and apply to every language. Four depend on the
 target locale:
 
 | Rule | fr | Other locales |
 |---|---|---|
 | Typography (`typography`, and what `--fix` rewrites) | French spacing, below | None |
-| `space-after-closer` | On | Off for scripts without spaces between words: `ja`, `zh`, `th`, `lo`, `km`, `my` |
+| `space-after-closer`, and its fix | On | Off for scripts without spaces between words: `ja`, `zh`, `th`, `lo`, `km`, `my` |
+| `term-case`, and its fix | French casing | The locale's own casing (Turkish dotted and dotless i, say). Letters without case never change. |
 | `length-ratio` range | 0.7–2.0 | 0.5–2.5, or 0.15–1.2 for scripts without word spaces |
 | `latin-script` flag | Off | On for languages written in a non-Latin script (`ru`, `ja`, `ar`, `el`, …) |
 
@@ -62,11 +63,12 @@ except that a run of two or more (`___`) is a fill-in blank. Both strings are co
 | `html-tags` | The tag multiset differs (resx only). |
 | `multi-line` | The translation has a line break. |
 | `backslash` | The translation has a backslash. Neither format has escapes. |
-| `edge-whitespace` | Leading or trailing whitespace differs from the source. |
-| `space-after-closer` | More placeholders, closing markers or closing tags run straight into a letter than in the source (`{playtxt}financiers`, `**4 PV**et`). Only for scripts that separate words with spaces. |
+| `edge-whitespace` | Leading or trailing whitespace differs from the source. `--fix` gives the translation the source's edge whitespace, or trims its own. |
+| `space-after-closer` | More placeholders, closing markers or closing tags run straight into a letter than in the source (`{playtxt}financiers`, `**4 PV**et`). Only for scripts that separate words with spaces. `--fix` inserts the space after a closer that appears once in the translation and that the source never runs into a letter, so the position is unambiguous. It changes the string only if the result passes the check. |
 | `space-inside-italic` | More `_` markers than in the source have whitespace just inside them. |
 | `typography` | The translation isn't in the locale's typography. `--fix` corrects it. For fr, France's convention, which Québec usage accepts: a narrow non-breaking space (U+202F) before `?` `!` `;` (one before a run such as `?!`), a non-breaking space (U+00A0) before `:` and inside « ». URLs, HTML entities (`&amp;`), `<!` and a colon between digits or placeholders (`12:30`, `{0}:{1}`) are left alone. A space just inside « » stays a non-breaking space even before `?` or `!`. |
 | `forbidden-term` | The translation matches a term base's `forbidden` pattern. |
+| `term-case` | A term's `target` pattern matches text that spells the term's `translation` in another letter case (« chroniques de la ville » for « Chroniques de la Ville »). `--fix` corrects it. The match is compared and recased with the locale's casing rules, and only when it spells `translation` exactly apart from case; another variant the pattern allows is left alone. Its first letter is never lowercased at a possible sentence start: the start of the string, or after `.` `!` `?` `…` `¡` `¿` or an opening `«` `"` `“`, with only spaces, placeholders, tags and emphasis markers between; there, a term spelled lowercase has no say over that letter. When two terms' matches overlap and disagree on a letter's case, both are left alone. |
 | `empty` | The translation is empty and the source isn't. |
 | `unknown-key` | The key isn't in the source file, so the string is never shown. |
 
@@ -87,7 +89,9 @@ it's a value broken across lines.
 
 YAML, one file per target language. Every pattern is a .NET regular expression, matched
 case-insensitively against prose. A plain word is a valid pattern. Use `(?-i:…)` where case matters.
-Fields other than `source` and `target` are ignored, so the file can carry notes for the agents.
+The optional `translation` is the term's spelling, letter case included, which `term-case` enforces.
+A term without it is never recased. Other fields are ignored, so the file can carry notes for the
+agents.
 
 ```yaml
 terms:
@@ -96,6 +100,7 @@ terms:
     note: 'tour is a player turn'
   - source: '\bMasterworks?\b'
     target: 'Grand Œuvre'
+    translation: 'Grand Œuvre'
 forbidden:
   - 'Chef-d.œuvre'
   - 'Fin de tour'
@@ -119,6 +124,7 @@ forbidden:
       "target": "…",
       "failures": [ { "check": "placeholders", "detail": "…" } ],
       "flags": [],
+      "fixes": [ "edge-whitespace", "typography" ],
       "fixed": true
     }
   ]
@@ -127,7 +133,10 @@ forbidden:
 
 Every key is listed, clean ones too, in source file order, then any target-only keys. `source` is
 null for an `unknown-key`, and `target` is null for an `untranslated` one. With `--fix`, `target` is
-the fixed value and `fixed` says whether the fixer changed it.
+the fixed value, and `fixes` lists the id of each check whose failure the fixer repaired, in the order
+applied: `unicode-normalization`, `edge-whitespace`, `space-after-closer`, `term-case`, `typography`.
+`fixed` says whether the fixer changed the string at all. A string the fixer only repaired keeps its
+origin.
 
 ## Not covered
 

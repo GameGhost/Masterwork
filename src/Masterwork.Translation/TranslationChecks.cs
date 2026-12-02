@@ -23,6 +23,7 @@ public static class TranslationChecks
     public const string SpaceInsideItalic = "space-inside-italic";
     public const string Typography = "typography";
     public const string ForbiddenTerm = "forbidden-term";
+    public const string TermCase = "term-case";
 
     /// <summary>A target key the source file doesn't have; checked per file pair.</summary>
     public const string UnknownKey = "unknown-key";
@@ -121,6 +122,12 @@ public static class TranslationChecks
             }
         }
 
+        var recasing = TermCasing.Recase(tgt, termBase, locale);
+        if (recasing.Changes.Count > 0)
+        {
+            failures.Add(new(TermCase, $"{string.Join("; ", recasing.Changes.Select(c => $"'{c.From}' should be '{c.To}'"))}. The fixer corrects this."));
+        }
+
         foreach (var term in termBase.Terms)
         {
             var srcMatch = term.Source.Match(src.Plain);
@@ -148,12 +155,78 @@ public static class TranslationChecks
         return new StringVerdict(failures, flags);
     }
 
-    /// <summary>What <c>--fix</c> writes: the value in NFC, then the locale's typography. Never changes the wording.</summary>
-    public static string Fix(string target, TranslationFileKind kind, TranslationLocale locale)
+    /// <summary>
+    /// What <c>--fix</c> writes: repairs exactly what the mechanical checks fail, under the same
+    /// locale gating, so a fixed string rechecks clean on those checks. In order: NFC, edge
+    /// whitespace, the space after a closer, a term's letter case, then the locale's typography,
+    /// last since it rewrites spacing. Wording never changes, except a term's letter case.
+    /// </summary>
+    /// <param name="source">The source string; null for a key only the target has, which skips the fixes that compare with it.</param>
+    public static FixResult Fix(string? source, string target, TranslationFileKind kind, TranslationLocale locale, TermBase? termBase = null)
     {
-        var composed = target.Normalize(NormalizationForm.FormC);
-        return locale.Typography?.Invoke(composed, kind).Value ?? composed;
+        var fixes = new List<string>();
+        if (target.Length == 0)
+        {
+            return new FixResult(target, fixes);
+        }
+
+        var value = Apply(fixes, UnicodeNormalization, target, t => t.Normalize(NormalizationForm.FormC));
+        if (source is not null)
+        {
+            source = source.Normalize(NormalizationForm.FormC);
+            value = Apply(fixes, EdgeWhitespace, value, t => FixEdgeWhitespace(source, t));
+            if (locale.SeparatesWords)
+            {
+                value = Apply(fixes, SpaceAfterCloser, value, t => TranslationComparison.FixLostSpacesAfterClosers(source, t, kind));
+            }
+        }
+
+        if (termBase is not null)
+        {
+            value = Apply(fixes, TermCase, value, t => TermCasing.Recase(new TranslationText(t, kind), termBase, locale).Value);
+        }
+
+        value = Apply(fixes, Typography, value, t => locale.Typography?.Invoke(t, kind).Value ?? t);
+        return new FixResult(value, fixes);
     }
+
+    private static string Apply(List<string> fixes, string check, string value, Func<string, string> fix)
+    {
+        var fixedValue = fix(value);
+        if (fixedValue != value)
+        {
+            fixes.Add(check);
+        }
+
+        return fixedValue;
+    }
+
+    // Gives the translation the source's edge whitespace where exactly one of them has it, as the
+    // check compares. A translation that is nothing but whitespace is left for the other checks.
+    private static string FixEdgeWhitespace(string source, string target)
+    {
+        if (string.IsNullOrWhiteSpace(target))
+        {
+            return target;
+        }
+
+        var value = target;
+        if (StartsWithWhitespace(source) != StartsWithWhitespace(value))
+        {
+            value = StartsWithWhitespace(source) ? source[..^source.TrimStart().Length] + value : value.TrimStart();
+        }
+
+        if (EndsWithWhitespace(source) != EndsWithWhitespace(value))
+        {
+            value = EndsWithWhitespace(source) ? value + source[source.TrimEnd().Length..] : value.TrimEnd();
+        }
+
+        return value;
+    }
+
+    private static bool StartsWithWhitespace(string s) => s.Length > 0 && char.IsWhiteSpace(s[0]);
+
+    private static bool EndsWithWhitespace(string s) => s.Length > 0 && char.IsWhiteSpace(s[^1]);
 
     private static void CompareMultiset(List<TranslationFinding> failures, string check, string what, IReadOnlyList<string> src, IReadOnlyList<string> tgt)
     {
@@ -167,16 +240,14 @@ public static class TranslationChecks
 
     private static void CheckEdgeWhitespace(List<TranslationFinding> failures, string source, string target)
     {
-        static bool Leading(string s) => s.Length > 0 && char.IsWhiteSpace(s[0]);
-        static bool Trailing(string s) => s.Length > 0 && char.IsWhiteSpace(s[^1]);
-        if (Leading(source) != Leading(target))
+        if (StartsWithWhitespace(source) != StartsWithWhitespace(target))
         {
-            failures.Add(new(EdgeWhitespace, Leading(source) ? "The source starts with whitespace; the translation doesn't." : "The translation starts with whitespace; the source doesn't."));
+            failures.Add(new(EdgeWhitespace, StartsWithWhitespace(source) ? "The source starts with whitespace; the translation doesn't." : "The translation starts with whitespace; the source doesn't."));
         }
 
-        if (Trailing(source) != Trailing(target))
+        if (EndsWithWhitespace(source) != EndsWithWhitespace(target))
         {
-            failures.Add(new(EdgeWhitespace, Trailing(source) ? "The source ends with whitespace; the translation doesn't." : "The translation ends with whitespace; the source doesn't."));
+            failures.Add(new(EdgeWhitespace, EndsWithWhitespace(source) ? "The source ends with whitespace; the translation doesn't." : "The translation ends with whitespace; the source doesn't."));
         }
     }
 
