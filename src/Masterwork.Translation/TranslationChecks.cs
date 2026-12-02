@@ -122,7 +122,7 @@ public static class TranslationChecks
             }
         }
 
-        var recasing = TermCasing.Recase(tgt, termBase, locale);
+        var recasing = TermCasing.Recase(src, tgt, termBase, locale);
         if (recasing.Changes.Count > 0)
         {
             failures.Add(new(TermCase, $"{string.Join("; ", recasing.Changes.Select(c => $"'{c.From}' should be '{c.To}'"))}. The fixer corrects this."));
@@ -181,9 +181,10 @@ public static class TranslationChecks
             }
         }
 
-        if (termBase is not null)
+        if (source is not null && termBase is not null)
         {
-            value = Apply(fixes, TermCase, value, t => TermCasing.Recase(new TranslationText(t, kind), termBase, locale).Value);
+            var src = new TranslationText(source, kind);
+            value = Apply(fixes, TermCase, value, t => TermCasing.Recase(src, new TranslationText(t, kind), termBase, locale).Value);
         }
 
         value = Apply(fixes, Typography, value, t => locale.Typography?.Invoke(t, kind).Value ?? t);
