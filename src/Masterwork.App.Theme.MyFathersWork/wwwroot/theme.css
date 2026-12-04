@@ -70,7 +70,7 @@ body {
     z-index: 1;
     width: 100%;
     height: 70vh;
-    background-image: url('images/backgrounds/sky-dome.png');
+    background-image: url('images/backgrounds/sky-dome.webp');
     background-repeat: no-repeat;
     background-size: 100% 100%;
     background-position: top center;
@@ -96,14 +96,14 @@ body {
     z-index: 2;
     width: 100%;
     height: 70vh;
-    background-image: url('images/backgrounds/mountain.png');
+    background-image: url('images/backgrounds/mountain.webp');
 }
 
 .mws-main-menu-village {
     z-index: 3;
     width: 100%;
     height: 70vh;
-    background-image: url('images/backgrounds/village.png');
+    background-image: url('images/backgrounds/village.webp');
 }
 
 /* Manor -- positioned with a fixed px offset from the left edge (not vw/%), so as the viewport
@@ -116,7 +116,7 @@ body {
     height: 110vh;
     aspect-ratio: 1;
     background-image: url(
-    'images/backgrounds/manor-combined.png');
+    'images/backgrounds/manor-combined.webp');
     background-repeat: no-repeat;
     background-size: 100% 100%;
     background-position: left bottom;
@@ -129,7 +129,7 @@ body {
     z-index: 6;
     width: 100%;
     height: 100%;
-    background-image: url('images/backgrounds/vignette.png');
+    background-image: url('images/backgrounds/vignette.webp');
     background-repeat: no-repeat;
     background-size: 100% 100%;
     background-position: center bottom;
@@ -151,7 +151,7 @@ body {
     border-image-repeat: stretch;
     border-image-slice: 7.8% 4.2% fill;
     border-image-width: 42px 40px;
-    border-image-source: url('images/backgrounds/border.png');
+    border-image-source: url('images/backgrounds/border.webp');
 }
 
 .mws-main-menu-help {
@@ -168,7 +168,7 @@ body {
     background-color: transparent;
     background-repeat: no-repeat;
     background-size: 100%;
-    background-image: url('images/ui/button_question.png');
+    background-image: url('images/ui/button_question.webp');
 }
 
 /* Fixed rem width, not vw-derived -- stays a constant on-screen size as the window resizes (large-
@@ -231,7 +231,7 @@ body {
     background-color: transparent;
     background-repeat: no-repeat;
     background-size: 100% 100%;
-    background-image: url('images/ui/button_brown.png');
+    background-image: url('images/ui/button_brown.webp');
     border: none;
     border-radius: 0;
     color: #2b2016;
@@ -455,7 +455,7 @@ body {
  * my-fathers-work-template's own OptionsDialog skin (same assets/numbers) rather than a fresh
  * design, so the app's "no module loaded" dialog and a loaded module's in-game dialog read as the
  * same UI. Only real difference: plain relative url(...) paths instead of that module's
- * image://slug indirection, which only exists once a module is loaded. button_brown/green/red.png
+ * image://slug indirection, which only exists once a module is loaded. button_brown/green/red.webp
  * are the same files already bundled for the main menu's own buttons. */
 
 /* Standard brown/green/red buttons -- Apply/Cancel/Quit/Resume/Save/Abandon all go through these
@@ -487,19 +487,19 @@ body {
 }
 
 .style-btn-brown {
-    background-image: url('images/ui/button_brown.png');
+    background-image: url('images/ui/button_brown.webp');
     color: #2b2016;
     text-shadow: 0 1px 1px rgba(255, 255, 255, 0.3);
 }
 
 .style-btn-green {
-    background-image: url('images/ui/button_green.png');
+    background-image: url('images/ui/button_green.webp');
     color: #152218;
     text-shadow: 0 1px 1px rgba(255, 255, 255, 0.3);
 }
 
 .style-btn-red {
-    background-image: url('images/ui/button_red.png');
+    background-image: url('images/ui/button_red.webp');
     color: #2b0d0d;
     text-shadow: 0 1px 1px rgba(255, 255, 255, 0.3);
 }
@@ -532,7 +532,7 @@ body {
     font-size: 1em;
 }
 
-/* Big Options panel -- panel_general.png (866x688), 9-slice border-image so corner ironwork stays
+/* Big Options panel -- panel_general.webp (866x688), 9-slice border-image so corner ironwork stays
    a fixed on-screen thickness regardless of dialog size. */
 .mws-options-dialog {
     position: relative;
@@ -542,7 +542,7 @@ body {
     border-style: solid;
     border-color: transparent;
     border-width: 20px;
-    border-image-source: url('images/backgrounds/panel_general.png');
+    border-image-source: url('images/backgrounds/panel_general.webp');
     border-image-slice: 11.6% 9.2% fill;
     border-image-width: 40px;
     border-image-repeat: stretch;
@@ -566,7 +566,7 @@ body {
     justify-content: center;
 }
 
-/* Small general panel -- quit-confirm, resume-confirm, and the save-name prompt (panel_general_small.png,
+/* Small general panel -- quit-confirm, resume-confirm, and the save-name prompt (panel_general_small.webp,
    866x417). Same border-image technique as the big panel above, scaled for this asset's shorter
    height. */
 .mws-dialog--sm {
@@ -577,7 +577,7 @@ body {
     border-style: solid;
     border-color: transparent;
     border-width: 20px;
-    border-image-source: url('images/backgrounds/panel_general_small.png');
+    border-image-source: url('images/backgrounds/panel_general_small.webp');
     border-image-slice: 19.2% 9.2% fill;
     border-image-width: 40px;
     border-image-repeat: stretch;
@@ -641,12 +641,12 @@ body {
     border-radius: 4px;
 }
 
-/* Volume/text-size sliders -- slider_base.png (400x28) track, slider_button.png (64x64) thumb. */
+/* Volume/text-size sliders -- slider_base.webp (400x28) track, slider_button.webp (64x64) thumb. */
 .mws-options-input[type="range"] {
     appearance: none;
     -webkit-appearance: none;
     height: 28px;
-    background-image: url('images/ui/slider_base.png');
+    background-image: url('images/ui/slider_base.webp');
     background-size: 100% 100%;
     background-repeat: no-repeat;
     background-color: transparent;
@@ -664,7 +664,7 @@ body {
     -webkit-appearance: none;
     width: 28px;
     height: 28px;
-    background-image: url('images/ui/slider_button.png');
+    background-image: url('images/ui/slider_button.webp');
     background-size: 100% 100%;
     background-repeat: no-repeat;
     background-color: transparent;
@@ -676,7 +676,7 @@ body {
 .mws-options-input[type="range"]::-moz-range-thumb {
     width: 28px;
     height: 28px;
-    background-image: url('images/ui/slider_button.png');
+    background-image: url('images/ui/slider_button.webp');
     background-size: 100% 100%;
     background-repeat: no-repeat;
     background-color: transparent;
@@ -704,14 +704,14 @@ body {
     font-weight: 700;
 }
 
-/* Mute checkbox -- checkbox_outline.png/checkbox_checkmark.png, scaled to the slider's own 28px
+/* Mute checkbox -- checkbox_outline.webp/checkbox_checkmark.webp, scaled to the slider's own 28px
    row height. */
 .mws-mute-checkbox {
     appearance: none;
     width: 1.75rem;
     height: 1.75rem;
     flex-shrink: 0;
-    background-image: url('images/ui/checkbox_outline.png');
+    background-image: url('images/ui/checkbox_outline.webp');
     background-size: 100% 100%;
     background-repeat: no-repeat;
     background-color: transparent;
@@ -721,7 +721,7 @@ body {
 }
 
 .mws-mute-checkbox:checked {
-    background-image: url('images/ui/checkbox_checkmark.png'), url('images/ui/checkbox_outline.png');
+    background-image: url('images/ui/checkbox_checkmark.webp'), url('images/ui/checkbox_outline.webp');
     background-size: 75% 75%, 100% 100%;
     background-position: center, 0;
 }
@@ -731,7 +731,7 @@ body {
     font-size: 0.9em;
 }
 
-/* Save-name prompt's text input -- input_small.png, 9-slice so a typed name of any length doesn't
+/* Save-name prompt's text input -- input_small.webp, 9-slice so a typed name of any length doesn't
    distort the asset's rounded end caps. */
 .mws-save-name-input {
     display: block;
@@ -741,7 +741,7 @@ body {
     border-style: solid;
     border-color: transparent;
     border-width: 15px;
-    border-image-source: url('images/ui/input_small.png');
+    border-image-source: url('images/ui/input_small.webp');
     border-image-slice: 20% 15% fill;
     border-image-width: 15px 48px;
     border-image-repeat: stretch;
@@ -762,7 +762,7 @@ body {
 
 /* Language dropdowns (UI language / preferred module language, MainMenu context; also reused
    as-is by Start New Game's own language dropdown, .mws-module-language) --
-   dropdown_button.png supplies just the arrow-toggle graphic; appearance: none drops the native
+   dropdown_button.webp supplies just the arrow-toggle graphic; appearance: none drops the native
    arrow so it doesn't double up. The closed control is fully stylable this way, but a native
    select's own open/expanded option list isn't -- there's no standard, cross-browser way to draw
    custom rounded-panel/checkmark chrome around it, so this only reaches the closed box and each
@@ -774,7 +774,7 @@ body {
     height: 2.5rem;
     padding: 0 2.5rem 0 0.75rem;
     background-color: #14161c;
-    background-image: url('images/ui/dropdown_button.png');
+    background-image: url('images/ui/dropdown_button.webp');
     background-repeat: no-repeat;
     background-position: right 0.25rem center;
     background-size: 1.75rem;
@@ -836,7 +836,7 @@ body {
     position: fixed;
     inset: 0;
     z-index: -2;
-    background-image: url('images/module-select/leather-background.png');
+    background-image: url('images/module-select/leather-background.webp');
     background-size: cover;
     background-position: center;
 }
@@ -856,7 +856,7 @@ body {
     border-image-repeat: stretch;
     border-image-slice: 7.8% 4.2% fill;
     border-image-width: 42px 40px;
-    border-image-source: url('images/backgrounds/border.png');
+    border-image-source: url('images/backgrounds/border.webp');
 }
 
 /* Same narrow-viewport crop as .mws-main-menu-border -- was missing here, which is why the side
@@ -885,7 +885,7 @@ body {
     background-color: transparent;
     background-repeat: no-repeat;
     background-size: 100%;
-    background-image: url('images/ui/button_back_orange.png');
+    background-image: url('images/ui/button_back_orange.webp');
 }
 
 .mws-scenario-back-button:hover {
@@ -998,11 +998,11 @@ body {
 }
 
 .mws-carousel-back {
-    background-image: url('images/ui/arrow_left.png');
+    background-image: url('images/ui/arrow_left.webp');
 }
 
 .mws-carousel-forward {
-    background-image: url('images/ui/arrow_right.png');
+    background-image: url('images/ui/arrow_right.webp');
 }
 
 /* opacity on top of grayscale (not just the filter alone, which reads fairly subtly against these
@@ -1083,13 +1083,13 @@ body {
     position: absolute;
     inset: 0;
     pointer-events: none;
-    background-image: url('images/module-select/tile-border-inactive.png');
+    background-image: url('images/module-select/tile-border-inactive.webp');
     background-repeat: no-repeat;
     background-size: 100% 100%;
 }
 
 .mws-module-tile.selected .mws-module-tile-border {
-    background-image: url('images/module-select/tile-border-active.png');
+    background-image: url('images/module-select/tile-border-active.webp');
 }
 
 /* Below the image, centered -- neutral grey normally, gold when selected, matching the border swap
@@ -1150,7 +1150,7 @@ body {
     position: relative;
     background: rgba(18, 15, 13, 0.55);
     border: 7px silver solid;
-    border-image-source: url('images/module-select/hub-section-border.png');
+    border-image-source: url('images/module-select/hub-section-border.webp');
     border-image-slice: 14;
     border-image-width: 7px;
     border-image-repeat: stretch;
@@ -1237,7 +1237,7 @@ body {
     background-color: transparent;
     background-repeat: no-repeat;
     background-size: 100%;
-    background-image: url('images/ui/button_forward_orange.png');
+    background-image: url('images/ui/button_forward_orange.webp');
 }
 
 .mws-scenario-play-button:hover {
@@ -1403,7 +1403,7 @@ body {
 .mws-save-row {
     background: rgba(18, 15, 13, 0.55);
     border: 7px silver solid;
-    border-image-source: url('images/module-select/hub-section-border.png');
+    border-image-source: url('images/module-select/hub-section-border.webp');
     border-image-slice: 14;
     border-image-width: 7px;
     border-image-repeat: stretch;
@@ -1434,7 +1434,7 @@ body {
 .mws-source-url {
     padding: 0.6em 0.9em;
     box-sizing: border-box;
-    background-image: url('images/ui/input_large.png');
+    background-image: url('images/ui/input_large.webp');
     background-size: 100% 100%;
     background-repeat: no-repeat;
     background-color: transparent;
@@ -1573,7 +1573,7 @@ body {
     gap: 0;
     background: rgba(18, 15, 13, 0.55);
     border: 7px silver solid;
-    border-image-source: url('images/module-select/hub-section-border.png');
+    border-image-source: url('images/module-select/hub-section-border.webp');
     border-image-slice: 14;
     border-image-width: 7px;
     border-image-repeat: stretch;
@@ -1636,7 +1636,7 @@ body {
     border-style: solid;
     border-color: transparent;
     border-width: 20px;
-    border-image-source: url('images/help/popup-parchment-border.png');
+    border-image-source: url('images/help/popup-parchment-border.webp');
     border-image-slice: 6% 4% fill;
     border-image-width: 20px;
     border-image-repeat: stretch;
