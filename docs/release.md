@@ -260,7 +260,9 @@ the `.source/` convention already used for content that isn't itself a module.
 Browse thumbnails are extracted from each module package (the image its manifest's `thumbnail.image`
 names) and written to `.catalog/thumbnails/` — entries reference them by a path relative to the
 catalog's own directory, so they must be committed along with it. Asset packs get none: they're never
-browsed or installed directly, only pulled in as a module's dependency.
+browsed or installed directly, only pulled in as a module's dependency. The command also deletes any
+other image in `.catalog/thumbnails/` (a retired module's art, or a `.png` replaced by a `.webp`), so
+`git add .catalog/` stages those deletions and nothing the catalog no longer references stays published.
 
 Voice packs (`.mwvoices`) go on the same command line as everything else. The catalog lists one
 version of each package, so passing several versions of one pack (or module) keeps only the latest.
@@ -277,7 +279,7 @@ check that run.
 > **`.catalog/thumbnails/` is deliberately excluded from Git LFS** (see the modules repo's
 > `.gitattributes`). The deploy reads them from a plain checkout, which holds an LFS *pointer file*
 > rather than the object, so an LFS-tracked thumbnail would fail its hash check. Don't add these
-> patterns back to LFS. Every other `*.png` in that repo stays on LFS as before.
+> patterns back to LFS. Every other image in that repo (`*.webp`, and any remaining `*.png`) stays on LFS.
 
 Each entry also carries a `thumbnail_sha256`. The app caches thumbnails by that hash, so a catalog
 refresh that doesn't change the art re-downloads nothing — which matters, since the thumbnails are

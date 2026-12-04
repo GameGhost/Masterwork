@@ -21,6 +21,7 @@ public static class ModuleThumbnailResolver
         (".svg", "image/svg+xml"),
         (".jpg", "image/jpeg"),
         (".jpeg", "image/jpeg"),
+        (".webp", "image/webp"),
     ];
 
     /// <summary>

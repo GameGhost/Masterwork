@@ -28,9 +28,15 @@ public static class CatalogBuilder
     /// <summary>The catalog, plus the thumbnail files that have to be published alongside it for its entries to render.</summary>
     public sealed record Result(CatalogDocument Catalog, IReadOnlyList<ThumbnailOutput> Thumbnails);
 
-    // Same "assets/images/{slug}{ext}" probing order ModuleThumbnailResolver uses at runtime, so a
-    // thumbnail that displays in the app is the one that ends up in the catalog.
-    private static readonly string[] ImageExtensions = [".png", ".jpg", ".jpeg", ".webp"];
+    /// <summary>The folder, beside the catalog, that every <see cref="ThumbnailOutput"/> is written to.</summary>
+    public const string ThumbnailDirectory = "thumbnails";
+
+    /// <summary>
+    /// The extensions a thumbnail can have, in the order they're probed against
+    /// <c>assets/images/{slug}</c>. The same relative order ModuleThumbnailResolver probes at runtime,
+    /// so a thumbnail that displays in the app is the one that ends up in the catalog.
+    /// </summary>
+    public static IReadOnlyList<string> ThumbnailExtensions { get; } = [".png", ".jpg", ".jpeg", ".webp"];
 
     /// <summary>
     /// Reads each package's manifest and produces the catalog describing all of them, along with any
@@ -117,7 +123,7 @@ public static class CatalogBuilder
         if (!isAssetPack && ExtractThumbnail(package.Bytes, manifest.Thumbnail?.Image) is var (extension, bytes))
         {
             thumbnail = new CatalogThumbnail(
-                $"thumbnails/{manifest.Id}{extension}",
+                $"{ThumbnailDirectory}/{manifest.Id}{extension}",
                 Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant());
             thumbnailOutput = new ThumbnailOutput(thumbnail.Path, bytes);
         }
@@ -174,7 +180,7 @@ public static class CatalogBuilder
         using var stream = new MemoryStream(packageBytes);
         using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
 
-        foreach (var extension in ImageExtensions)
+        foreach (var extension in ThumbnailExtensions)
         {
             if (archive.GetEntry($"assets/images/{slug}{extension}") is not { } entry)
             {
