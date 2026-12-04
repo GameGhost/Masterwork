@@ -149,6 +149,13 @@ So: adding a setting to `AppSettings` needs no store change at all. It does need
 it has one, which is the point. The MAUI store still reads the old per-field keys once, to carry an
 upgrading player's settings over; those keys are never written again.
 
+### App strings are translated in the same change
+
+Adding or changing a string in `AppStrings.resx` includes its French: `AppStringsTests` fails while a
+key lacks a French entry. The French comes from Masterwork-Modules' translate-verify runner; follow
+"Adding or changing app strings" in its `tools/translate-verify/README.md`, which covers stale
+entries, quoting interface labels, and the report committed under `docs/`.
+
 ### White-label flavors
 Which theme and content source a build carries is chosen by MSBuild, never by host C#. Every head
 (`Masterwork.App`, `Masterwork.App.Web.Client`, `Masterwork.App.Web`, `Masterwork.App.Web.Static`,
