@@ -1,4 +1,6 @@
 using Masterwork.App.Shared.Services;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 using Microsoft.JSInterop;
 
 namespace Masterwork.Tests;
@@ -55,10 +57,32 @@ public class AudioCoordinatorTests
         public string? ClickSfxUrl { get; } = clickSfxUrl;
     }
 
-    private static (AudioCoordinator Coordinator, FakeAudioPlayer Player) CreateCoordinator(string? themeClickSfxUrl = "audio://theme/click")
+    private static (AudioCoordinator Coordinator, FakeAudioPlayer Player, FakeTimeProvider Clock) CreateCoordinator(
+        string? themeClickSfxUrl = "audio://theme/click")
     {
         var player = new FakeAudioPlayer();
-        return (new AudioCoordinator(player, new FakeAssetResolver(), new FakeMainMenuTheme(themeClickSfxUrl)), player);
+        var clock = new FakeTimeProvider();
+        return (new AudioCoordinator(player, new FakeAssetResolver(), new FakeMainMenuTheme(themeClickSfxUrl), clock), player, clock);
+    }
+
+    // ── DI registration ─────────────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task ResolvesFromDI_WithoutARegisteredTimeProvider()
+    {
+        var player = new FakeAudioPlayer();
+        var services = new ServiceCollection()
+            .AddScoped<IAudioPlayer>(_ => player)
+            .AddScoped<IAssetResolver, FakeAssetResolver>()
+            .AddScoped<IMainMenuTheme>(_ => new FakeMainMenuTheme())
+            .AddScoped<AudioCoordinator>();
+        await using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
+        await using var scope = provider.CreateAsyncScope();
+
+        var coordinator = scope.ServiceProvider.GetRequiredService<AudioCoordinator>();
+        await coordinator.PlaySfxAsync("audio://sfx/node", null, null);
+
+        Assert.Equal(["audio://sfx/node"], player.PlayedSfx);
     }
 
     // ── 3-tier PlaySfxAsync(node, nodeDelay, layout, layoutDelay, moduleBucket) ────────────────
@@ -66,7 +90,7 @@ public class AudioCoordinatorTests
     [Fact]
     public async Task ThreeTier_NodeOverride_WinsOverLayoutAndModule()
     {
-        var (coordinator, player) = CreateCoordinator();
+        var (coordinator, player, _) = CreateCoordinator();
 
         await coordinator.PlaySfxAsync("audio://sfx/node", null, "audio://sfx/layout", null, ["audio://sfx/module"]);
 
@@ -76,7 +100,7 @@ public class AudioCoordinatorTests
     [Fact]
     public async Task ThreeTier_NodeAbsent_LayoutOverride_WinsOverModule()
     {
-        var (coordinator, player) = CreateCoordinator();
+        var (coordinator, player, _) = CreateCoordinator();
 
         await coordinator.PlaySfxAsync(null, null, "audio://sfx/layout", null, ["audio://sfx/module"]);
 
@@ -86,7 +110,7 @@ public class AudioCoordinatorTests
     [Fact]
     public async Task ThreeTier_NodeAndLayoutAbsent_FallsThroughToModuleBucket()
     {
-        var (coordinator, player) = CreateCoordinator();
+        var (coordinator, player, _) = CreateCoordinator();
 
         await coordinator.PlaySfxAsync(null, null, null, null, ["audio://sfx/module"]);
 
@@ -96,7 +120,7 @@ public class AudioCoordinatorTests
     [Fact]
     public async Task ThreeTier_NodeEmpty_MeansExplicitSilence_NoFallbackToLayoutOrModule()
     {
-        var (coordinator, player) = CreateCoordinator();
+        var (coordinator, player, _) = CreateCoordinator();
 
         await coordinator.PlaySfxAsync("", null, "audio://sfx/layout", null, ["audio://sfx/module"]);
 
@@ -106,7 +130,7 @@ public class AudioCoordinatorTests
     [Fact]
     public async Task ThreeTier_LayoutEmpty_MeansExplicitSilence_NoFallbackToModule()
     {
-        var (coordinator, player) = CreateCoordinator();
+        var (coordinator, player, _) = CreateCoordinator();
 
         await coordinator.PlaySfxAsync(null, null, "", null, ["audio://sfx/module"]);
 
@@ -116,7 +140,7 @@ public class AudioCoordinatorTests
     [Fact]
     public async Task ThreeTier_NoTierHasACandidate_NothingPlays()
     {
-        var (coordinator, player) = CreateCoordinator();
+        var (coordinator, player, _) = CreateCoordinator();
 
         await coordinator.PlaySfxAsync(null, null, null, null, null);
 
@@ -125,20 +149,38 @@ public class AudioCoordinatorTests
 
     // ── Delay must travel with whichever tier's URI actually wins ──────────────────────────────
 
-    // Polls rather than a single fixed sleep — a fire-and-forget delayed play is scheduled onto the
-    // thread pool, and a single short Task.Delay proved flaky under real test-process contention.
-    // Long enough that the "hasn't fired yet" assertion below it is reliable on a loaded machine —
-    // at 10ms the delay could elapse before the assertion ran, which made these tests flaky. Still
-    // far below WaitUntilAsync's timeout, so the tests stay fast.
     private const int WinningTierDelayMs = 250;
+    private const int LosingTierDelayMs = 999_999;
 
-    private static async Task WaitUntilAsync(Func<bool> condition, int timeoutMs = 2000)
+    // A delayed play resumes on the synchronization context it was scheduled from (Blazor's renderer
+    // in the app). Running that context's posts inline makes the play land inside clock.Advance, so
+    // every assertion below sees a settled state without waiting on real time.
+    private sealed class InlineSynchronizationContext : SynchronizationContext
     {
-        var deadline = DateTime.UtcNow.AddMilliseconds(timeoutMs);
-        while (!condition() && DateTime.UtcNow < deadline)
-        {
-            await Task.Delay(10);
-        }
+        public override void Post(SendOrPostCallback d, object? state) => d(state);
+    }
+
+    private sealed class SynchronizationContextScope : IDisposable
+    {
+        private readonly SynchronizationContext? _previous = SynchronizationContext.Current;
+
+        public SynchronizationContextScope(SynchronizationContext context) => SynchronizationContext.SetSynchronizationContext(context);
+
+        public void Dispose() => SynchronizationContext.SetSynchronizationContext(_previous);
+    }
+
+    private static void AssertPlaysOnceAfterWinningDelay(FakeTimeProvider clock, FakeAudioPlayer player, string expectedUri)
+    {
+        Assert.Empty(player.PlayedSfx);
+
+        clock.Advance(TimeSpan.FromMilliseconds(WinningTierDelayMs - 1));
+        Assert.Empty(player.PlayedSfx);
+
+        clock.Advance(TimeSpan.FromMilliseconds(1));
+        Assert.Equal([expectedUri], player.PlayedSfx);
+
+        clock.Advance(TimeSpan.FromMilliseconds(LosingTierDelayMs));
+        Assert.Equal([expectedUri], player.PlayedSfx);
     }
 
     [Fact]
@@ -148,25 +190,23 @@ public class AudioCoordinatorTests
         // situation that shouldn't arise from real authored content, but exercises the exact
         // correctness trap the 3-tier resolver has to avoid: the *losing* tier's delay must never
         // leak onto the *winning* tier's playback.
-        var (coordinator, player) = CreateCoordinator();
+        var (coordinator, player, clock) = CreateCoordinator();
+        using var _ = new SynchronizationContextScope(new InlineSynchronizationContext());
 
-        await coordinator.PlaySfxAsync(null, 999_999, "audio://sfx/layout", WinningTierDelayMs, ["audio://sfx/module"]);
-        Assert.Empty(player.PlayedSfx); // not yet — the winning (layout) tier's own delay hasn't elapsed
+        await coordinator.PlaySfxAsync(null, LosingTierDelayMs, "audio://sfx/layout", WinningTierDelayMs, ["audio://sfx/module"]);
 
-        await WaitUntilAsync(() => player.PlayedSfx.Count > 0);
-        Assert.Equal(["audio://sfx/layout"], player.PlayedSfx);
+        AssertPlaysOnceAfterWinningDelay(clock, player, "audio://sfx/layout");
     }
 
     [Fact]
     public async Task ThreeTier_NodeWins_UsesNodeDelayNotLayoutDelay()
     {
-        var (coordinator, player) = CreateCoordinator();
+        var (coordinator, player, clock) = CreateCoordinator();
+        using var _ = new SynchronizationContextScope(new InlineSynchronizationContext());
 
-        await coordinator.PlaySfxAsync("audio://sfx/node", WinningTierDelayMs, "audio://sfx/layout", 999_999, ["audio://sfx/module"]);
-        Assert.Empty(player.PlayedSfx);
+        await coordinator.PlaySfxAsync("audio://sfx/node", WinningTierDelayMs, "audio://sfx/layout", LosingTierDelayMs, ["audio://sfx/module"]);
 
-        await WaitUntilAsync(() => player.PlayedSfx.Count > 0);
-        Assert.Equal(["audio://sfx/node"], player.PlayedSfx);
+        AssertPlaysOnceAfterWinningDelay(clock, player, "audio://sfx/node");
     }
 
     // ── 2-tier overload (RenderedLinkView's click SFX) is unaffected ────────────────────────────
@@ -174,7 +214,7 @@ public class AudioCoordinatorTests
     [Fact]
     public async Task TwoTier_NodeOverride_WinsOverModule()
     {
-        var (coordinator, player) = CreateCoordinator();
+        var (coordinator, player, _) = CreateCoordinator();
 
         await coordinator.PlaySfxAsync("audio://sfx/node", ["audio://sfx/module"], null);
 
@@ -184,7 +224,7 @@ public class AudioCoordinatorTests
     [Fact]
     public async Task TwoTier_NodeAbsent_FallsThroughToModuleBucket()
     {
-        var (coordinator, player) = CreateCoordinator();
+        var (coordinator, player, _) = CreateCoordinator();
 
         await coordinator.PlaySfxAsync(null, ["audio://sfx/module"], null);
 
@@ -196,7 +236,7 @@ public class AudioCoordinatorTests
     [Fact]
     public async Task ChromeClick_NoModuleBucket_FallsBackToThemeClick()
     {
-        var (coordinator, player) = CreateCoordinator();
+        var (coordinator, player, _) = CreateCoordinator();
 
         await coordinator.PlayChromeClickAsync(null);
 
@@ -206,7 +246,7 @@ public class AudioCoordinatorTests
     [Fact]
     public async Task ChromeClick_ModuleBucketPresent_OverridesTheme()
     {
-        var (coordinator, player) = CreateCoordinator();
+        var (coordinator, player, _) = CreateCoordinator();
 
         await coordinator.PlayChromeClickAsync(["audio://sfx/module-click"]);
 
@@ -216,7 +256,7 @@ public class AudioCoordinatorTests
     [Fact]
     public async Task ChromeClick_NoModuleBucketAndNoThemeClick_NothingPlays()
     {
-        var (coordinator, player) = CreateCoordinator(themeClickSfxUrl: null);
+        var (coordinator, player, _) = CreateCoordinator(themeClickSfxUrl: null);
 
         await coordinator.PlayChromeClickAsync(null);
 

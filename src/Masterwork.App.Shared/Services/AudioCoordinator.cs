@@ -11,10 +11,13 @@ namespace Masterwork.App.Shared.Services;
 /// <see cref="Rendering.RenderedAudioTrackView"/> and <see cref="Rendering.RenderedImageView"/> already
 /// draw between "what to play/show" and "how to fetch it"). Scoped (registered the same way as
 /// <see cref="GameSessionState"/>), so <see cref="SyncMusicAsync"/>'s dedup cache lives for the app
-/// session, not just one component.
+/// session, not just one component. Delayed SFX wait on <paramref name="timeProvider"/>, the system
+/// clock when it's omitted.
 /// </summary>
-public sealed class AudioCoordinator(IAudioPlayer audioPlayer, IAssetResolver assetResolver, IMainMenuTheme theme)
+public sealed class AudioCoordinator(
+    IAudioPlayer audioPlayer, IAssetResolver assetResolver, IMainMenuTheme theme, TimeProvider? timeProvider = null)
 {
+    private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;
     private AudioResolution? _lastPushed;
 
     /// <summary>
@@ -133,9 +136,11 @@ public sealed class AudioCoordinator(IAudioPlayer audioPlayer, IAssetResolver as
         await audioPlayer.PlaySfxAsync(url);
     }
 
+    // Resumes on the caller's synchronization context (Blazor's renderer), so no ConfigureAwait(false):
+    // the tests rely on that to observe the play inside FakeTimeProvider.Advance.
     private async Task PlayAfterDelayAsync(string url, int delayMs)
     {
-        await Task.Delay(delayMs);
+        await Task.Delay(TimeSpan.FromMilliseconds(delayMs), _timeProvider);
         await audioPlayer.PlaySfxAsync(url);
     }
 
