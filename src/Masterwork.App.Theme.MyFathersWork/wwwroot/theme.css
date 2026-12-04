@@ -1033,12 +1033,18 @@ body {
    hard to read against busy thumbnail art). Sized from the carousel row's own height
    (.mws-module-tile-image below), not a fixed width, so every tile's width follows via aspect-ratio
    and shrinks together when the well needs more room. background-size: contain lets a differently-
-   proportioned thumbnail letterbox instead of distorting. */
+   proportioned thumbnail letterbox instead of distorting.
+   width: auto lets the tile take its width from the image, so neighbouring tiles never overlap.
+   That only works if the image's height is definite (see .mws-module-tile-image) and the title
+   adds nothing to the tile's width (see .mws-module-tile-title). */
 .mws-module-tile {
+    --mws-tile-gap: 0.3rem;
+    --mws-tile-title-line: calc(1.25rem * 1.2);
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 0.3rem;
+    gap: var(--mws-tile-gap);
+    width: auto;
     height: 100%;
     padding: 0;
     background: none;
@@ -1046,10 +1052,14 @@ body {
     border-radius: 0;
 }
 
+/* The explicit height (the tile less one title line and the gap) is what lets aspect-ratio give the
+   image a width the tile can size itself from. Under flex alone the image's height isn't known
+   while the tile's width is worked out, so the tile collapses to its title's width. */
 .mws-module-tile-image {
     position: relative;
     flex: 1 1 auto;
     min-height: 0;
+    height: calc(100% - var(--mws-tile-title-line) - var(--mws-tile-gap));
     width: auto;
     aspect-ratio: 455 / 633;
     overflow: hidden;
@@ -1083,9 +1093,17 @@ body {
 }
 
 /* Below the image, centered -- neutral grey normally, gold when selected, matching the border swap
-   above. flex: none keeps it from being squeezed by the image's own flex: 1 1 auto. */
+   above. flex: none keeps it from being squeezed by the image's own flex: 1 1 auto.
+   width: 0 + min-width: 100% fills the tile without adding to its width. A title longer than the
+   image is cut short with an ellipsis; the tile's title attribute carries the full name. One line
+   only, because the image's height assumes a single title line (--mws-tile-title-line). */
 .mws-module-tile-title {
     flex: none;
+    width: 0;
+    min-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
     text-align: center;
     color: #9a9a9a;
     font-family: 'Germania One', 'Averia Libre', serif;
@@ -1231,7 +1249,8 @@ body {
  * only the SLOT each tile occupies while scrolling changes: flex: 0 0 100% makes each slot the full
  * carousel width (with the narrower image centered via .mws-module-tile's own align-items: center),
  * so exactly one tile is visible between the arrows. scroll-snap-type/-align keep StepCarousel's own
- * centerElement() landing cleanly on a slot boundary. */
+ * centerElement() landing cleanly on a slot boundary. The title may wrap here: the slot's width
+ * doesn't come from the image, and the image's flex-shrink makes room for a second line. */
 @media (max-width: 45.99rem) and (min-height: 30.01rem) {
     .mws-module-toolbar .style-btn-brown,
     .mws-upload-button.style-btn-brown,
@@ -1298,15 +1317,25 @@ body {
 
     /* Unlike portrait, more than one tile can show here, but the row is usually narrow enough that
        only one fits -- without room to scroll past the list's own start/end, the first/last tile
-       could never reach visual center the way a middle tile can. auto margins on just the
-       first/last tile open up the scroll range enough for centerElement() to actually center them,
-       adapting to the tile's real rendered width instead of a fixed padding guess. */
+       could never reach visual center the way a middle tile can. A margin of half the carousel
+       less half a tile on just the first/last tile opens up the scroll range for centerElement()
+       to center them. The tile's width is worked out from the carousel's height, the same way
+       .mws-module-tile-image gets it, which is why the carousel is a size container here. (Auto
+       margins can't do this: they only take up free space, and an overflowing row has none.) */
+    .mws-module-carousel {
+        container-type: size;
+    }
+
+    .mws-module-tile {
+        --mws-tile-end-margin: max(0px, 50cqw - (100cqh - var(--mws-tile-title-line) - var(--mws-tile-gap)) * 455 / 633 / 2);
+    }
+
     .mws-module-tile:first-child {
-        margin-inline-start: auto;
+        margin-inline-start: var(--mws-tile-end-margin);
     }
 
     .mws-module-tile:last-child {
-        margin-inline-end: auto;
+        margin-inline-end: var(--mws-tile-end-margin);
     }
 
     .mws-module-detail,
