@@ -28,15 +28,54 @@
             {
                 case HelpTopic.HowToUse:
                     <h3 class="mws-help-content-title">@AppStrings.Help_HowToUse_Title</h3>
-                    <div class="mws-help-content-body"><p>@((MarkupString)string.Format(AppStrings.Help_HowToUse_Body, System.Net.WebUtility.HtmlEncode(WhiteLabel.DisplayGameName())))</p></div>
+                    <div class="mws-help-content-body">
+                        <p>@((MarkupString)string.Format(AppStrings.Help_HowToUse_Body, System.Net.WebUtility.HtmlEncode(WhiteLabel.DisplayGameName())))</p>
+                        <p>@AppStrings.Help_HowToUse_Playing</p>
+                    </div>
                     break;
                 case HelpTopic.TimelineAndRewind:
                     <h3 class="mws-help-content-title">@AppStrings.Help_TimelineRewind_Title</h3>
-                    <div class="mws-help-content-body"><p>@AppStrings.Help_TimelineRewind_Body</p></div>
+                    <div class="mws-help-content-body">
+                        <p>@AppStrings.Help_TimelineRewind_Body</p>
+                        <p>@AppStrings.Help_TimelineRewind_Resume</p>
+                    </div>
                     break;
                 case HelpTopic.Saves:
                     <h3 class="mws-help-content-title">@AppStrings.Help_Saves_Title</h3>
-                    <div class="mws-help-content-body"><p>@AppStrings.Help_Saves_Body</p></div>
+                    <div class="mws-help-content-body">
+                        <p>@AppStrings.Help_Saves_Body</p>
+                        <p>@AppStrings.Help_Saves_Quit</p>
+                        <p>@AppStrings.Help_Saves_Continue</p>
+                        <p>@AppStrings.Help_Saves_ImportExport</p>
+                    </div>
+                    break;
+                case HelpTopic.LanguagesAndNarration:
+                    <h3 class="mws-help-content-title">@AppStrings.Help_LanguagesNarration_Title</h3>
+                    <div class="mws-help-content-body">
+                        <p>@AppStrings.Help_LanguagesNarration_App</p>
+                        <p>@AppStrings.Help_LanguagesNarration_Text</p>
+                        <p>@AppStrings.Help_LanguagesNarration_Voice</p>
+                        <ul>
+                            <li>@AppStrings.Help_LanguagesNarration_VoiceBestMatch</li>
+                            <li>@AppStrings.Help_LanguagesNarration_VoiceSameAsModule</li>
+                            <li>@AppStrings.Help_LanguagesNarration_VoiceNone</li>
+                            <li>@AppStrings.Help_LanguagesNarration_VoiceSpecific</li>
+                        </ul>
+                        <p>@AppStrings.Help_LanguagesNarration_InGame</p>
+                        <p>@AppStrings.Help_LanguagesNarration_Audio</p>
+                    </div>
+                    break;
+                case HelpTopic.ModulesAndVoicePacks:
+                    <h3 class="mws-help-content-title">@AppStrings.Help_ModulesVoicePacks_Title</h3>
+                    <div class="mws-help-content-body">
+                        <p>@AppStrings.Help_ModulesVoicePacks_Install</p>
+                        <p>@AppStrings.Help_ModulesVoicePacks_Manage</p>
+                        <p>@AppStrings.Help_ModulesVoicePacks_AssetPacks</p>
+                        <p>@AppStrings.Help_ModulesVoicePacks_VoicePacks</p>
+                        <p>@AppStrings.Help_ModulesVoicePacks_Sources</p>
+                        <p>@AppStrings.Help_ModulesVoicePacks_Trust</p>
+                        <p>@AppStrings.Help_ModulesVoicePacks_Offline</p>
+                    </div>
                     break;
                 case HelpTopic.About:
                     <h3 class="mws-help-content-title">@AppStrings.Help_About_Title</h3>
@@ -56,9 +95,10 @@
 </div>
 
 @code {
-    private enum HelpTopic { HowToUse, TimelineAndRewind, Saves, About }
+    private enum HelpTopic { HowToUse, TimelineAndRewind, Saves, LanguagesAndNarration, ModulesAndVoicePacks, About }
 
-    private static readonly HelpTopic[] Topics = [HelpTopic.HowToUse, HelpTopic.TimelineAndRewind, HelpTopic.Saves, HelpTopic.About];
+    private static readonly HelpTopic[] Topics =
+        [HelpTopic.HowToUse, HelpTopic.TimelineAndRewind, HelpTopic.Saves, HelpTopic.LanguagesAndNarration, HelpTopic.ModulesAndVoicePacks, HelpTopic.About];
 
     // The Masterwork project's site, the same for every flavor: help, feedback and the privacy policy.
     private const string SiteUrl = "https://masterworkapp.com";
@@ -72,6 +112,8 @@
         HelpTopic.HowToUse => AppStrings.Help_Topic_HowToUse,
         HelpTopic.TimelineAndRewind => AppStrings.Help_Topic_TimelineAndRewind,
         HelpTopic.Saves => AppStrings.Help_Topic_Saves,
+        HelpTopic.LanguagesAndNarration => AppStrings.Help_Topic_LanguagesAndNarration,
+        HelpTopic.ModulesAndVoicePacks => AppStrings.Help_Topic_ModulesAndVoicePacks,
         HelpTopic.About => AppStrings.Help_Topic_About,
         _ => throw new ArgumentOutOfRangeException(nameof(topic)),
     };

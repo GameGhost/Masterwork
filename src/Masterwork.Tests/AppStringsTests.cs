@@ -60,6 +60,24 @@ public class AppStringsTests
         });
     }
 
+    // The default flavor's game and publisher: a string that names them shows in every flavor's app.
+    // The game's name comes from WhiteLabelConfig as a placeholder instead.
+    [Theory]
+    [InlineData("My Father's Work")]
+    [InlineData("Le Secret de mon père")]
+    [InlineData("Renegade")]
+    [InlineData("Origames")]
+    public void NoString_NamesTheDefaultFlavorsGameOrPublisher(string name)
+    {
+        var naming = Directory.GetFiles(ResourcesDirectory, "AppStrings*.resx")
+            .SelectMany(path => XDocument.Load(path).Root!.Elements("data")
+                .Where(d => ((string)d.Element("value")!).Contains(name, StringComparison.OrdinalIgnoreCase))
+                .Select(d => $"{Path.GetFileName(path)} {(string)d.Attribute("name")!}"))
+            .ToList();
+
+        Assert.Empty(naming);
+    }
+
     private static IReadOnlySet<string> Keys(string fileName) =>
         XDocument.Load(Path.Combine(ResourcesDirectory, fileName)).Root!
             .Elements("data").Select(d => (string)d.Attribute("name")!).ToHashSet(StringComparer.Ordinal);

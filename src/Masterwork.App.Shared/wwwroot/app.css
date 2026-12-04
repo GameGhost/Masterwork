@@ -502,6 +502,8 @@ body {
 
 .mws-help-content {
     flex: 1;
+    min-width: 0;
+    overflow-wrap: break-word;
 }
 
 .mws-empty-state {
