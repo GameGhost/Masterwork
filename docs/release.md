@@ -279,7 +279,7 @@ check that run.
 > **`.catalog/thumbnails/` is deliberately excluded from Git LFS** (see the modules repo's
 > `.gitattributes`). The deploy reads them from a plain checkout, which holds an LFS *pointer file*
 > rather than the object, so an LFS-tracked thumbnail would fail its hash check. Don't add these
-> patterns back to LFS. Every other `*.png` in that repo stays on LFS as before.
+> patterns back to LFS. Every other image in that repo (`*.webp`, and any remaining `*.png`) stays on LFS.
 
 Each entry also carries a `thumbnail_sha256`. The app caches thumbnails by that hash, so a catalog
 refresh that doesn't change the art re-downloads nothing — which matters, since the thumbnails are
