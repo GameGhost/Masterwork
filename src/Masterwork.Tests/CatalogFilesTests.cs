@@ -61,6 +61,19 @@ public sealed class CatalogFilesTests : IDisposable
     }
 
     [Fact]
+    public void Write_LeavesFilesThatArentThumbnails()
+    {
+        WriteExisting(".gitkeep", []);
+        WriteExisting("README.md", [1]);
+
+        var removed = CatalogFiles.Write(CatalogPath, Built(Thumbnail("renegade.cost_of_disease.webp", [1, 2, 3])));
+
+        Assert.Empty(removed);
+        Assert.True(File.Exists(ThumbnailPath(".gitkeep")));
+        Assert.True(File.Exists(ThumbnailPath("README.md")));
+    }
+
+    [Fact]
     public void Write_WithNoThumbnails_EmptiesAnExistingThumbnailsFolder()
     {
         WriteExisting("renegade.cost_of_disease.png", [9, 9]);

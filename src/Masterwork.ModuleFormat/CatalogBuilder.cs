@@ -31,9 +31,12 @@ public static class CatalogBuilder
     /// <summary>The folder, beside the catalog, that every <see cref="ThumbnailOutput"/> is written to.</summary>
     public const string ThumbnailDirectory = "thumbnails";
 
-    // Same "assets/images/{slug}{ext}" probing order ModuleThumbnailResolver uses at runtime, so a
-    // thumbnail that displays in the app is the one that ends up in the catalog.
-    private static readonly string[] ImageExtensions = [".png", ".jpg", ".jpeg", ".webp"];
+    /// <summary>
+    /// The extensions a thumbnail can have, in the order they're probed against
+    /// <c>assets/images/{slug}</c>. The same relative order ModuleThumbnailResolver probes at runtime,
+    /// so a thumbnail that displays in the app is the one that ends up in the catalog.
+    /// </summary>
+    public static IReadOnlyList<string> ThumbnailExtensions { get; } = [".png", ".jpg", ".jpeg", ".webp"];
 
     /// <summary>
     /// Reads each package's manifest and produces the catalog describing all of them, along with any
@@ -177,7 +180,7 @@ public static class CatalogBuilder
         using var stream = new MemoryStream(packageBytes);
         using var archive = new ZipArchive(stream, ZipArchiveMode.Read);
 
-        foreach (var extension in ImageExtensions)
+        foreach (var extension in ThumbnailExtensions)
         {
             if (archive.GetEntry($"assets/images/{slug}{extension}") is not { } entry)
             {

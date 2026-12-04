@@ -261,7 +261,7 @@ Browse thumbnails are extracted from each module package (the image its manifest
 names) and written to `.catalog/thumbnails/` — entries reference them by a path relative to the
 catalog's own directory, so they must be committed along with it. Asset packs get none: they're never
 browsed or installed directly, only pulled in as a module's dependency. The command also deletes any
-other file in `.catalog/thumbnails/` (a retired module's art, or a `.png` replaced by a `.webp`), so
+other image in `.catalog/thumbnails/` (a retired module's art, or a `.png` replaced by a `.webp`), so
 `git add .catalog/` stages those deletions and nothing the catalog no longer references stays published.
 
 Voice packs (`.mwvoices`) go on the same command line as everything else. The catalog lists one
