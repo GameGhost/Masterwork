@@ -117,6 +117,30 @@ public class AssetResolverTests
     }
 
     [Fact]
+    public async Task BundleLocalWebpImage_ResolvesToDataUri()
+    {
+        var bytes = new byte[] { 9, 8, 7 };
+        var state = MakeState(bundleLocal: new Dictionary<string, byte[]> { ["assets/images/parchment.webp"] = bytes });
+        var resolver = new AssetResolver(state);
+
+        var url = await resolver.ResolveAsync("image://parchment");
+
+        Assert.Equal($"data:image/webp;base64,{Convert.ToBase64String(bytes)}", url);
+    }
+
+    [Fact]
+    public async Task BundleLocalWebpIcon_ResolvesToDataUri()
+    {
+        var bytes = new byte[] { 6, 5, 4 };
+        var state = MakeState(bundleLocal: new Dictionary<string, byte[]> { ["assets/icons/village.webp"] = bytes });
+        var resolver = new AssetResolver(state);
+
+        var url = await resolver.ResolveAsync("icon://village");
+
+        Assert.Equal($"data:image/webp;base64,{Convert.ToBase64String(bytes)}", url);
+    }
+
+    [Fact]
     public async Task UnresolvedFontScheme_ReturnsNull()
     {
         var url = await Resolver.ResolveAsync("font://averia-libre-regular");

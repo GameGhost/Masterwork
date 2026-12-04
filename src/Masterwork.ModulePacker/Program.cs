@@ -1,5 +1,6 @@
 using System.Security.Cryptography.X509Certificates;
 using Masterwork.ModuleFormat;
+using Masterwork.ModulePacker;
 using Masterwork.ModulePacker.Translation;
 
 void PrintUsage()
@@ -163,17 +164,10 @@ if (mode == "catalog")
 
     var built = CatalogBuilder.Build(sourceTitle, inputs);
     var catalogDirectory = Path.GetDirectoryName(Path.GetFullPath(catalogPath))!;
-    Directory.CreateDirectory(catalogDirectory);
-    File.WriteAllBytes(catalogPath, CatalogParser.Write(built.Catalog));
 
     // Thumbnails are published beside the catalog, not inside a release — an entry's thumbnail path
     // is relative to the catalog's own directory, so they must be committed along with it.
-    foreach (var thumbnail in built.Thumbnails)
-    {
-        var thumbnailPath = Path.Combine(catalogDirectory, thumbnail.RelativePath);
-        Directory.CreateDirectory(Path.GetDirectoryName(thumbnailPath)!);
-        File.WriteAllBytes(thumbnailPath, thumbnail.Bytes);
-    }
+    var removedThumbnails = CatalogFiles.Write(catalogPath, built);
 
     Console.WriteLine($"Wrote {catalogPath} ({built.Catalog.Entries.Count} entries)");
     foreach (var entry in built.Catalog.Entries)
@@ -187,6 +181,11 @@ if (mode == "catalog")
     {
         var totalBytes = built.Thumbnails.Sum(t => t.Bytes.LongLength);
         Console.WriteLine($"Wrote {built.Thumbnails.Count} thumbnail(s) under {catalogDirectory} ({totalBytes:N0} bytes total)");
+    }
+
+    foreach (var removed in removedThumbnails)
+    {
+        Console.WriteLine($"Removed {Path.GetRelativePath(catalogDirectory, removed)}, which the catalog no longer references");
     }
 
     Console.WriteLine();

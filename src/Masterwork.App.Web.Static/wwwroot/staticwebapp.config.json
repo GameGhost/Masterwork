@@ -1,7 +1,7 @@
 {
   "navigationFallback": {
     "rewrite": "/index.html",
-    "exclude": ["/_framework/*", "/_content/*", "/content/*", "/api/*", "*.{css,js,json,wasm,dat,png,jpg,svg,ico,ogg,mp3,mwm,mwassets,sig}"]
+    "exclude": ["/_framework/*", "/_content/*", "/content/*", "/api/*", "*.{css,js,json,wasm,dat,png,jpg,webp,svg,ico,ogg,mp3,mwm,mwassets,sig}"]
   },
   "routes": [
     { "route": "/index.html", "headers": { "cache-control": "no-cache" } },
@@ -17,7 +17,8 @@
     ".mwm": "application/octet-stream",
     ".mwassets": "application/octet-stream",
     ".sig": "application/octet-stream",
-    ".ogg": "audio/ogg"
+    ".ogg": "audio/ogg",
+    ".webp": "image/webp"
   },
   "globalHeaders": {
     "X-Content-Type-Options": "nosniff",

@@ -65,4 +65,15 @@ public class ModuleThumbnailResolverTests
 
         Assert.Equal($"data:image/svg+xml;base64,{Convert.ToBase64String(bytes)}", url);
     }
+
+    [Fact]
+    public async Task WebpSlug_ResolvesToDataUri()
+    {
+        var bytes = new byte[] { 8, 9 };
+        var assets = new DictionaryModuleAssetSource(new Dictionary<string, byte[]> { ["assets/images/tile.webp"] = bytes });
+
+        var url = await ModuleThumbnailResolver.ResolveAsync(assets, "image://tile");
+
+        Assert.Equal($"data:image/webp;base64,{Convert.ToBase64String(bytes)}", url);
+    }
 }

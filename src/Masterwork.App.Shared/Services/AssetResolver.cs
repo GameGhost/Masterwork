@@ -42,6 +42,7 @@ public sealed class AssetResolver(GameSessionState sessionState, ILogger<AssetRe
         (".svg", "image/svg+xml"),
         (".jpg", "image/jpeg"),
         (".jpeg", "image/jpeg"),
+        (".webp", "image/webp"),
     ];
 
     // Same "try the common extensions against the bare slug" convention as ImageExtensions —

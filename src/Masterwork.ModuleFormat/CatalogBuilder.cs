@@ -28,6 +28,9 @@ public static class CatalogBuilder
     /// <summary>The catalog, plus the thumbnail files that have to be published alongside it for its entries to render.</summary>
     public sealed record Result(CatalogDocument Catalog, IReadOnlyList<ThumbnailOutput> Thumbnails);
 
+    /// <summary>The folder, beside the catalog, that every <see cref="ThumbnailOutput"/> is written to.</summary>
+    public const string ThumbnailDirectory = "thumbnails";
+
     // Same "assets/images/{slug}{ext}" probing order ModuleThumbnailResolver uses at runtime, so a
     // thumbnail that displays in the app is the one that ends up in the catalog.
     private static readonly string[] ImageExtensions = [".png", ".jpg", ".jpeg", ".webp"];
@@ -117,7 +120,7 @@ public static class CatalogBuilder
         if (!isAssetPack && ExtractThumbnail(package.Bytes, manifest.Thumbnail?.Image) is var (extension, bytes))
         {
             thumbnail = new CatalogThumbnail(
-                $"thumbnails/{manifest.Id}{extension}",
+                $"{ThumbnailDirectory}/{manifest.Id}{extension}",
                 Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant());
             thumbnailOutput = new ThumbnailOutput(thumbnail.Path, bytes);
         }

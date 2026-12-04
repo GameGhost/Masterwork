@@ -16,6 +16,7 @@ public static class AssetMimeTypes
             ".png" => "image/png",
             ".svg" => "image/svg+xml",
             ".jpg" or ".jpeg" => "image/jpeg",
+            ".webp" => "image/webp",
             ".woff2" => "font/woff2",
             ".woff" => "font/woff",
             ".ttf" => "font/ttf",
