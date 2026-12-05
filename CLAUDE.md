@@ -45,6 +45,15 @@ dotnet build src/Masterwork.slnx
 dotnet test src/Masterwork.Tests/Masterwork.Tests.csproj
 ```
 
+`Masterwork.App` deliberately has no `Properties/launchSettings.json`: the MAUI template's
+`"Windows Machine"` profile (`commandName: Project`) makes VS Code's C# Dev Kit launch the project as
+a console app, whichever MAUI target is selected, so Debug runs `Masterwork.App.dll` directly and it
+exits with 0x80008083.
+
+A Debug Android APK installed by hand (`adb install`) crashes on launch ("No assemblies found …
+Fast Deployment"): Debug builds leave the assemblies out of the APK and push them separately. Deploy
+with the debugger or `dotnet build -f net10.0-android -t:Run`, or sideload a Release build.
+
 The whole suite must stay green after any change to `ModuleFormat`, `Engine`, `Extractor`, or the
 tested services in `App.Shared`. Don't pin an expected count here — it grows every phase; run the
 suite before your change and treat that number as the baseline for your own run.
