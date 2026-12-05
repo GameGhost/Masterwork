@@ -45,6 +45,10 @@ dotnet build src/Masterwork.slnx
 dotnet test src/Masterwork.Tests/Masterwork.Tests.csproj
 ```
 
+Package versions live only in the root `Directory.Packages.props` (central package management): a
+`PackageReference` names the package without a `Version`, and a new package gets a `PackageVersion`
+there.
+
 `Masterwork.App` deliberately has no `Properties/launchSettings.json`: the MAUI template's
 `"Windows Machine"` profile (`commandName: Project`) makes VS Code's C# Dev Kit launch the project as
 a console app, whichever MAUI target is selected, so Debug runs `Masterwork.App.dll` directly and it
