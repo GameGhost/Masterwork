@@ -111,10 +111,12 @@ public sealed class FileModuleStore(IModuleLoader loader, IAssetPackStore assetP
             ? await ModuleDependencyResolver.ResolveAsync(manifest.Dependencies, assetPackStore, resolvedLocale)
             : new ModuleDependencyResolver.Result([], [], [], [], []);
 
+        string[] allLayoutYamls = [.. dependencyResult.LayoutChromeYamls, .. layoutYamls];
+        string[] allAdditionalVariableYamls = [.. dependencyResult.AdditionalVariableYamls, .. additionalVariableYamls];
+
         var module = loader.LoadFromSources(
             passageYamls, variablesYaml, restext, overridePassageYamls, restextOverride,
-            [.. dependencyResult.LayoutChromeYamls, .. layoutYamls],
-            [.. dependencyResult.AdditionalVariableYamls, .. additionalVariableYamls],
+            allLayoutYamls, allAdditionalVariableYamls,
             defaultRestext, defaultRestextOverride, dependencyResult.DependencyRestexts);
 
         foreach (var warning in dependencyResult.MissingDependencyWarnings)

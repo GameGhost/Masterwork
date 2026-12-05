@@ -51,7 +51,7 @@ public sealed class FileVoicePackStore : IVoicePackStore
 
     /// <inheritdoc/>
     public async Task<IReadOnlyList<InstalledVoicePack>> ListForModuleAsync(string moduleId) =>
-        [.. (await ListAsync()).Where(p => p.Manifest.For.ModuleId == moduleId)];
+        (await ListAsync()).Where(p => p.Manifest.For.ModuleId == moduleId).ToArray();
 
     /// <inheritdoc/>
     public async Task<InstalledVoicePack> InstallAsync(byte[] packageBytes, IProgress<(int Done, int Total)>? progress = null)
