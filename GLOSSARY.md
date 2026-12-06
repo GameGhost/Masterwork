@@ -44,6 +44,16 @@ _Avoid_: common key, global key
 Consecutive strings in one passage that have the same role and are read in order, such as narration paragraphs or a list of rules. Only a run's keys are numbered.
 _Avoid_: block, sequence, group
 
+**Rename map**:
+One batch of renames, from old variable names and restext keys to new ones, applied to every module together and kept afterwards. Within a module, each old name has exactly one new name, so the map also reads backwards, from a current name to the one in the original script. A variable that means different things in different modules can get a different new name in each.
+_Avoid_: rename event, rename list, alias table
+
+### Verifying content
+
+**Trace**:
+A recorded playthrough of a module: its seed, each choice made, and what was shown and stored after each one. A trace recorded before a content change and replayed after it shows whether the change altered what a player sees.
+_Avoid_: snapshot (that's the timeline's), log, golden file
+
 ### Translation
 
 **Reconciliation**:
