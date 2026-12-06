@@ -39,7 +39,7 @@ public static class RenameCommand
         List<ModuleSource> originals;
         try
         {
-            maps = LoadMaps(positional[0]);
+            maps = [.. RenameMap.LoadAll(positional[0])];
             originals = positional.Skip(1).Select(ModuleSource.Load).ToList();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or RenameMapFormatException)
@@ -109,16 +109,6 @@ public static class RenameCommand
         var written = modules.Zip(originals).Sum(pair => pair.First.WriteChanges(pair.Second).Count);
         stdout.WriteLine($"Wrote {written} files.");
         return ExitPassed;
-    }
-
-    private static List<RenameMap> LoadMaps(string path)
-    {
-        if (Directory.Exists(path))
-        {
-            return Directory.EnumerateFiles(path, "*.yaml").Order(StringComparer.Ordinal).Select(RenameMap.Load).ToList();
-        }
-
-        return File.Exists(path) ? [RenameMap.Load(path)] : throw new FileNotFoundException($"No rename map at {path}.");
     }
 
     private static void WriteList(TextWriter writer, IEnumerable<string> lines)

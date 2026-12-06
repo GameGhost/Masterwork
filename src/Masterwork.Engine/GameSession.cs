@@ -202,6 +202,13 @@ public sealed class GameSession
         ILogger<GameSession>? logger = null) =>
         new(module, save, passageRenderer, expressionEvaluator, logger);
 
+    /// <summary>
+    /// A copy of the session variables as the player currently sees them: the state behind
+    /// <see cref="CurrentRender"/>, its own passage's assigns included, and without passage
+    /// <c>let</c> variables. The copy doesn't change as play goes on.
+    /// </summary>
+    public IReadOnlyDictionary<string, StoryValue> Variables => _store.SessionSnapshot();
+
     /// <summary>Captures the full timeline and current position as a serializable save.</summary>
     public SessionSave Serialize() => new(_masterSeed, [.. _timeline], HistoryIndex, _activeState);
 

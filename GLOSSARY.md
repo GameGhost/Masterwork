@@ -69,7 +69,7 @@ _Avoid_: custom metadata, save fields
 ### Verifying content
 
 **Trace**:
-A recorded playthrough of a module: its seed, each choice made, and what was shown and stored after each one. A trace recorded before a content change and replayed after it shows whether the change altered what a player sees.
+Recorded playthroughs of a module: for each seeded walk, each choice made and what was shown and stored after each one, plus every passage shown once on its own. A trace recorded before a content change and replayed after it shows whether the change altered what a player sees.
 _Avoid_: snapshot (that's the timeline's), log, golden file
 
 **Module check**:

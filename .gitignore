@@ -85,3 +85,6 @@ Directory.Build.local.props
 
 # Release script output (scripts/release.ps1)
 artifacts/
+
+# Behaviour-check traces (ModulePacker record), never committed: docs/renames.md
+*.trace.gz
