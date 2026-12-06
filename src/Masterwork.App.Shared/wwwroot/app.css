@@ -687,6 +687,20 @@ body {
     color: #999;
 }
 
+/* A save's module metadata: one item per manifest save_metadata entry, each also classed
+   mws-save-meta-{key} for the theme. */
+.mws-save-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25em 1em;
+}
+
+.mws-save-meta-label {
+    margin-right: 0.4em;
+    font-size: 0.85em;
+    opacity: 0.8;
+}
+
 .mws-version-warning {
     font-size: 0.85em;
     color: #b32121;

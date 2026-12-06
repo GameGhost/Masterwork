@@ -1844,6 +1844,42 @@ Installing:
 - A download or install failure never blocks play: narration uses the tracks already installed, or
   none.
 
+### Save metadata
+
+The saves list shows **save metadata** with each save. These are values captured when the save is
+written and frozen on it, so the list never evaluates anything. The app records **well-known
+metadata** for every module: the save's name (optional, set by the player), its date, its passage
+(the current timeline label), the module and the text language. A module adds its own **module
+metadata** with an ordered top-level `save_metadata:` list:
+
+| Field | Type | Description |
+|---|---|---|
+| `save_metadata[].key` | string | Required. Letters, digits, `-` and `_` only. The app gives the value's display the class `mws-save-meta-{key}`, for the theme to style. Should not be a well-known key (`name`, `date`, `passage`, `module`, `language`): one gets a manifest warning |
+| `save_metadata[].label` | string or localized list | Optional. Shown before the value. Interpolated like `value` |
+| `save_metadata[].value` | string or localized list | Required. An interpolated string: each `{…}` is an expression, as in passage text (§3 String Formatting) |
+
+```yaml
+save_metadata:
+- key: 'town'
+  value: '{townName}'
+- key: 'generation'
+  label: [{ en-US: 'Generation' }, { fr: 'Génération' }]
+  value: '{generation}'
+```
+
+Label and value are evaluated whenever a save is written (every autosave write, and Save and Quit),
+in the playthrough's **text language**, against the session variables as the player sees them at
+that moment. Passage `let` variables aren't visible, and a random draw there doesn't change the
+session's own draws. The resulting `(key, label, value)` items are frozen on the save, kept in its
+exported file, and shown in the saves list and the Save and Quit dialog in manifest order. A value
+that is blank or fails to evaluate is left out, and a failure is logged. A label that is blank or
+fails is left off, and the value is shown without it.
+
+Saves made before an app supported `save_metadata` have no module metadata and show none. An app
+that predates it warns about an unrecognized `save_metadata` field and ignores it.
+
+`save_metadata` was added to `mws/0.6` without a version bump: it is purely additive.
+
 ### Town Records
 
 > **Design note (TBD):** Town Records are a persistent history of narrative events from a playthrough — "memories" the players discover that are stored per-session and persist in the module's town history across sessions. They are categorised and may be presented in a collection view. A `town_record` manifest entry defines each discoverable record (id, category, label, descriptive text); a node type (distinct from `record`) triggers writing a town record entry during play. The exact structure is deferred until the module packaging format is complete.

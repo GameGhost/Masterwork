@@ -205,6 +205,23 @@ public sealed class GameSession
     /// <summary>Captures the full timeline and current position as a serializable save.</summary>
     public SessionSave Serialize() => new(_masterSeed, [.. _timeline], HistoryIndex, _activeState);
 
+    /// <summary>
+    /// Expands passage-text <c>{…}</c> placeholders against the session variables as the player
+    /// currently sees them, changing nothing: passage <c>let</c> variables aren't visible, and a
+    /// random draw doesn't advance the session's own draws.
+    /// </summary>
+    /// <exception cref="StoryEvalException">A placeholder fails to evaluate.</exception>
+    /// <exception cref="Expressions.ExprParseException">A placeholder isn't a valid expression.</exception>
+    /// <exception cref="ArithmeticException">A placeholder divides by zero.</exception>
+    public string ExpandTemplate(string template)
+    {
+        var prng = new SessionPrng(_masterSeed);
+        prng.RestoreOccurrences(_prng.SnapshotOccurrences());
+        var detached = new VariableStore(new Dictionary<string, VarDef>(), prng, _expressionEvaluator);
+        detached.RestoreSession(_store.SessionSnapshot());
+        return detached.ExpandTemplate(template);
+    }
+
     // ── Player actions ───────────────────────────────────────────────────────
 
     /// <summary>

@@ -1,6 +1,7 @@
 @page "/play"
 @implements IDisposable
 @using System.Text.Json
+@using Microsoft.Extensions.Logging
 @using Masterwork.App.Shared.Chrome
 @using Masterwork.App.Shared.Resources
 @using Masterwork.App.Shared.Services
@@ -12,6 +13,7 @@
 @inject ISaveStore SaveStore
 @inject NavigationManager Nav
 @inject WhiteLabelConfig WhiteLabel
+@inject ILogger<Play> Logger
 
 @{ AppSettingsApplier.ReassertCulture(); }
 <PageTitle>@WhiteLabel.AppName</PageTitle>
@@ -292,17 +294,14 @@ else
             return;
         }
 
-        var entry = new SaveEntry(
-            Id: SaveIds.Autosave(State.ModuleId),
-            ModuleId: State.ModuleId,
-            ModuleVersion: State.ModuleVersion ?? "",
-            IsAutosave: true,
-            DisplayName: null,
-            LastStateLabel: State.Session.Current.DisplayLabel ?? State.Session.CurrentRender.PassageId,
-            LastPlayedUtc: DateTimeOffset.UtcNow,
-            Language: State.Language,
-            Voice: State.VoiceChoice);
-        var json = JsonSerializer.Serialize(State.Session.Serialize());
+        await WriteSaveAsync(SaveIds.Autosave(State.ModuleId), isAutosave: true, name: null);
+    }
+
+    // Writes the active session as a save with its metadata captured now.
+    private async Task WriteSaveAsync(string id, bool isAutosave, string? name)
+    {
+        var entry = SaveCapture.Entry(State, id, isAutosave, name, DateTimeOffset.UtcNow, Logger);
+        var json = JsonSerializer.Serialize(State.Session!.Serialize());
         await SaveStore.SaveAsync(entry, json);
     }
 
@@ -313,18 +312,7 @@ else
             return;
         }
 
-        var entry = new SaveEntry(
-            Id: SaveIds.NewNamedSave(),
-            ModuleId: State.ModuleId,
-            ModuleVersion: State.ModuleVersion ?? "",
-            IsAutosave: false,
-            DisplayName: name,
-            LastStateLabel: State.Session.Current.DisplayLabel ?? State.Session.CurrentRender.PassageId,
-            LastPlayedUtc: DateTimeOffset.UtcNow,
-            Language: State.Language,
-            Voice: State.VoiceChoice);
-        var json = JsonSerializer.Serialize(State.Session.Serialize());
-        await SaveStore.SaveAsync(entry, json);
+        await WriteSaveAsync(SaveIds.NewNamedSave(), isAutosave: false, name);
 
         // The autosave is deliberately left in place — Start New Game and Continue now both consider
         // whichever save (autosave or named) is actually most recent, rather than always assuming the
