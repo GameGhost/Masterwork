@@ -62,9 +62,9 @@
                         <strong>@SaveHeading.For(save)</strong>
                         <span>@moduleTitle</span>
                         <span>@(save.LastStateLabel ?? "")</span>
-                        @if (!SaveHeading.IsDated(save))
+                        @if (SaveHeading.TimestampBesideHeading(save) is { } timestamp)
                         {
-                            <span class="mws-save-timestamp">@SaveHeading.Timestamp(save)</span>
+                            <span class="mws-save-timestamp">@timestamp</span>
                         }
                         @if (save.Language is not null)
                         {
@@ -373,14 +373,15 @@
             }
 
             var moduleTitle = _modulesById.GetValueOrDefault(entry.ModuleId)?.Title ?? entry.ModuleId;
-            var name = string.IsNullOrWhiteSpace(entry.DisplayName) ? null : entry.DisplayName;
+            var name = SaveHeading.NameOf(entry);
 
             using var sessionDoc = JsonDocument.Parse(json);
             var export = new SaveExport(entry.ModuleId, entry.ModuleVersion, name,
                 entry.LastStateLabel, entry.LastPlayedUtc, entry.Language, sessionDoc.RootElement.Clone(), entry.Voice);
             var exportJson = JsonSerializer.Serialize(export);
 
-            var fileName = $"{SanitizeFileName(name ?? $"{moduleTitle} - {entry.LastPlayedUtc.ToLocalTime():yyyy-MM-dd}")}.mwsave";
+            var fileBaseName = name ?? $"{moduleTitle} - {entry.LastPlayedUtc.ToLocalTime():yyyy-MM-dd}";
+            var fileName = $"{SanitizeFileName(fileBaseName)}.mwsave";
             await SaveStore.ExportAsync(entry.Id, fileName, exportJson);
         }
         finally

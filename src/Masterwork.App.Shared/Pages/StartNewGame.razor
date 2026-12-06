@@ -456,7 +456,7 @@
             {
                 save.IsAutosave ? null : SaveHeading.For(save),
                 save.LastStateLabel,
-                SaveHeading.IsDated(save) ? null : SaveHeading.Timestamp(save),
+                SaveHeading.TimestampBesideHeading(save),
                 save.Language is { } language ? LanguageNames.Native(language) : null,
             }
             .Where(s => !string.IsNullOrEmpty(s));

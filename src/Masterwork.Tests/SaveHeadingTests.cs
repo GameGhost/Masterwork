@@ -36,11 +36,14 @@ public class SaveHeadingTests
     }
 
     [Fact]
-    public void OnlyAnUnnamedSave_IsHeadedByItsDate()
+    public void AnUnnamedSave_DoesNotRepeatItsDateBesideTheHeading()
     {
-        Assert.True(SaveHeading.IsDated(Save(null)));
-        Assert.False(SaveHeading.IsDated(Save("Riverside")));
-        Assert.False(SaveHeading.IsDated(Save(null, isAutosave: true)));
+        InCulture("en-US", () =>
+        {
+            Assert.Null(SaveHeading.TimestampBesideHeading(Save(null)));
+            Assert.Equal("12/6/2026 3:04 PM", SaveHeading.TimestampBesideHeading(Save("Riverside")));
+            Assert.Equal("12/6/2026 3:04 PM", SaveHeading.TimestampBesideHeading(Save(null, isAutosave: true)));
+        });
     }
 
     private static void InCulture(string culture, Action test)
