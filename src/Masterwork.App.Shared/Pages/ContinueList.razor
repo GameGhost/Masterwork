@@ -59,10 +59,13 @@
 
                 <div class="mws-save-row">
                     <div class="mws-save-info">
-                        <strong>@(save.DisplayName ?? (save.IsAutosave ? AppStrings.Common_Autosave : AppStrings.ContinueList_UnnamedSave))</strong>
+                        <strong>@SaveHeading.For(save)</strong>
                         <span>@moduleTitle</span>
                         <span>@(save.LastStateLabel ?? "")</span>
-                        <span class="mws-save-timestamp">@save.LastPlayedUtc.ToLocalTime().ToString("g", AppStrings.EffectiveCulture)</span>
+                        @if (!SaveHeading.IsDated(save))
+                        {
+                            <span class="mws-save-timestamp">@SaveHeading.Timestamp(save)</span>
+                        }
                         @if (save.Language is not null)
                         {
                             <span class="mws-save-language">@LanguageNames.Native(save.Language)</span>
@@ -351,12 +354,8 @@
     // without this wrapper an imported file would have nothing to validate against the importing
     // machine's installed modules. See SaveExport's own remarks.
     //
-    // The autosave has no DisplayName of its own (SaveEntry's own remarks) -- exporting it with a
-    // null name would both produce an unreadable id-based filename (SaveIds.Autosave embeds a ':',
-    // not a valid filename character) and, on import, show up as "Unnamed save" in the list (Import
-    // always lands as a named save, never as the autosave -- see FinishImportAsync). Synthesizing
-    // "<module> - <date>" here fixes both at once: it becomes the exported filename's basis *and*
-    // the DisplayName Import lands on this save with.
+    // A save without a name is exported without one, and is headed by its date once imported. Its
+    // filename falls back to "<module> - <date>".
     private async Task Export(SaveEntry entry)
     {
         if (_busy)
@@ -374,14 +373,14 @@
             }
 
             var moduleTitle = _modulesById.GetValueOrDefault(entry.ModuleId)?.Title ?? entry.ModuleId;
-            var displayName = entry.DisplayName ?? $"{moduleTitle} - {entry.LastPlayedUtc.ToLocalTime():yyyy-MM-dd}";
+            var name = string.IsNullOrWhiteSpace(entry.DisplayName) ? null : entry.DisplayName;
 
             using var sessionDoc = JsonDocument.Parse(json);
-            var export = new SaveExport(entry.ModuleId, entry.ModuleVersion, displayName,
+            var export = new SaveExport(entry.ModuleId, entry.ModuleVersion, name,
                 entry.LastStateLabel, entry.LastPlayedUtc, entry.Language, sessionDoc.RootElement.Clone(), entry.Voice);
             var exportJson = JsonSerializer.Serialize(export);
 
-            var fileName = $"{SanitizeFileName(displayName)}.mwsave";
+            var fileName = $"{SanitizeFileName(name ?? $"{moduleTitle} - {entry.LastPlayedUtc.ToLocalTime():yyyy-MM-dd}")}.mwsave";
             await SaveStore.ExportAsync(entry.Id, fileName, exportJson);
         }
         finally

@@ -211,7 +211,6 @@
   <data name="ContinueList_PageTitle" xml:space="preserve"><value>{0} — Continue</value></data>
   <data name="ContinueList_Heading" xml:space="preserve"><value>Continue</value></data>
   <data name="ContinueList_Empty" xml:space="preserve"><value>No saved sessions yet.</value></data>
-  <data name="ContinueList_UnnamedSave" xml:space="preserve"><value>Unnamed save</value></data>
   <data name="ContinueList_ModuleMissing" xml:space="preserve"><value>This save's module isn't installed anymore.</value></data>
   <data name="ContinueList_ModuleMissingTitle" xml:space="preserve"><value>This save's module isn't installed anymore</value></data>
   <data name="ContinueList_ResumeConfirmTitle" xml:space="preserve"><value>Resume this save?</value></data>

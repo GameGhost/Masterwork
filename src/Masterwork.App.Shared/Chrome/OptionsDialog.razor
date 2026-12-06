@@ -138,7 +138,7 @@
 
             case View.QuitNamePrompt:
                 <h3>@AppStrings.OptionsDialog_NameSaveTitle</h3>
-                <input type="text" @bind="_saveName" @bind:event="oninput" class="mws-save-name-input" />
+                <input type="text" @bind="_namePrompt.Text" @bind:event="oninput" class="mws-save-name-input" />
                 <div class="mws-dialog-actions">
                     <ChromeButton class="mws-btn-sm style-btn-green" disabled="@_busy" OnClick="ConfirmSaveAndQuit">@AppStrings.Common_Save</ChromeButton>
                     <ChromeButton class="mws-btn-sm style-btn-brown" OnClick="() => _view = View.QuitConfirm">@AppStrings.Common_Cancel</ChromeButton>
@@ -160,17 +160,13 @@
     [Parameter, EditorRequired]
     public EventCallback OnClose { get; set; }
 
-    /// <summary>Invoked with the chosen name once "Save and Quit" is confirmed — <see cref="OptionsDialogContext.InGame"/> only.</summary>
+    /// <summary>Invoked with the chosen name, or <see langword="null"/> for none, once "Save and Quit" is confirmed — <see cref="OptionsDialogContext.InGame"/> only.</summary>
     [Parameter]
-    public EventCallback<string> OnSaveAndQuit { get; set; }
+    public EventCallback<string?> OnSaveAndQuit { get; set; }
 
     /// <summary>Invoked when "Abandon Game" is confirmed — <see cref="OptionsDialogContext.InGame"/> only.</summary>
     [Parameter]
     public EventCallback OnAbandonGame { get; set; }
-
-    /// <summary>Prefilled name for the "Save and Quit" prompt — typically <c>"{townname} — {date}"</c>.</summary>
-    [Parameter]
-    public string DefaultSaveName { get; set; } = "";
 
     /// <summary>
     /// Opens straight into the Quit confirmation view instead of the ordinary Options view — used
@@ -190,7 +186,7 @@
     // volume/mute are pushed live instead of waiting for Apply).
     private AppSettings _original = AppSettings.Default;
 
-    private string _saveName = "";
+    private SaveNamePrompt _namePrompt = new();
     private KnownLanguages _known = new([], []);
 
     // Guards Apply/ConfirmSaveAndQuit/AbandonGame against a double-click re-invoking them before
@@ -408,7 +404,7 @@
 
     private void BeginSaveAndQuit()
     {
-        _saveName = DefaultSaveName;
+        _namePrompt = new();
         _view = View.QuitNamePrompt;
     }
 
@@ -433,7 +429,7 @@
         _busy = true;
         try
         {
-            await OnSaveAndQuit.InvokeAsync(_saveName);
+            await OnSaveAndQuit.InvokeAsync(_namePrompt.Name);
             await OnClose.InvokeAsync();
         }
         finally
