@@ -30,6 +30,20 @@ _Avoid_: audio pack, VO module, narration pack
 A package of shared content (styles, fonts, images, music, effects) that modules depend on by exact version.
 _Avoid_: common assets, shared module
 
+### Module text
+
+**Passage key**:
+A restext key for a string that belongs to one passage. It starts with that passage's ID.
+_Avoid_: local key, numbered key
+
+**Shared key**:
+A restext key for a string used by several passages. It starts with the string's role.
+_Avoid_: common key, global key
+
+**Run**:
+Consecutive strings in one passage that have the same role and are read in order, such as narration paragraphs or a list of rules. Only a run's keys are numbered.
+_Avoid_: block, sequence, group
+
 ### Translation
 
 **Reconciliation**:
