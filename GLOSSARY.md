@@ -68,6 +68,14 @@ _Avoid_: custom metadata, save fields
 A recorded playthrough of a module: its seed, each choice made, and what was shown and stored after each one. A trace recorded before a content change and replayed after it shows whether the change altered what a player sees.
 _Avoid_: snapshot (that's the timeline's), log, golden file
 
+**Module check**:
+One rule run over a module's source, such as "numbered keys only in runs". The module turns each check on and gives it a severity. A passage can suppress named checks for itself.
+_Avoid_: analyzer, lint, rule
+
+**Project file**:
+A module's design-time configuration, such as which module checks it runs, kept with its source and never packed.
+_Avoid_: module config, settings file
+
 ### Translation
 
 **Reconciliation**:
