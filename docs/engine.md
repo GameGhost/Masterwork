@@ -194,6 +194,10 @@ here). Runtime notes worth keeping separate from the format spec:
 - Template expansion (`{varName}`, `{varName.property}`, `{arr[N]}`) and double-quoted string
   literal interpolation *inside* an expression (`"...{expr}..."`) share one implementation
   (`IExpressionEvaluator.ExpandTemplate`) — see `VariableStore.ExpandTemplate`'s remarks.
+- `GameSession.ExpandTemplate` expands a template outside any passage, for the App's save
+  metadata. It runs against a detached copy of the live session variables with its own copy of the
+  draw counters, so it changes nothing: passage `let` variables aren't visible, and a
+  `rand_between` there doesn't spend a draw from the session.
 - Variable type coercion between `bool`/`int`/`string` follows fixed hoisting rules (Cradle's own
   runtime stores everything as strings; the extractor's type-conflict warnings — see
   `docs/extractor.md` — are what happens when a variable was genuinely used as more than one type

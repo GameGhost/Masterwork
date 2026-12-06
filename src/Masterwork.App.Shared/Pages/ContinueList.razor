@@ -62,6 +62,7 @@
                         <strong>@SaveHeading.For(save)</strong>
                         <span>@moduleTitle</span>
                         <span>@(save.LastStateLabel ?? "")</span>
+                        <ModuleMetadataList Items="save.ModuleMetadata" />
                         @if (SaveHeading.TimestampBesideHeading(save) is { } timestamp)
                         {
                             <span class="mws-save-timestamp">@timestamp</span>
@@ -372,14 +373,11 @@
                 return;
             }
 
-            var name = SaveHeading.NameOf(entry);
-
             using var sessionDoc = JsonDocument.Parse(json);
-            var export = new SaveExport(entry.ModuleId, entry.ModuleVersion, name,
-                entry.LastStateLabel, entry.LastPlayedUtc, entry.Language, sessionDoc.RootElement.Clone(), entry.Voice);
+            var export = SaveExport.Of(entry, sessionDoc.RootElement.Clone());
             var exportJson = JsonSerializer.Serialize(export);
 
-            var fileName = $"{SanitizeFileName(name ?? SaveHeading.FileTimestamp(entry))}.mwsave";
+            var fileName = $"{SanitizeFileName(export.DisplayName ?? SaveHeading.FileTimestamp(entry))}.mwsave";
             await SaveStore.ExportAsync(entry.Id, fileName, exportJson);
         }
         finally
@@ -524,23 +522,10 @@
         }
     }
 
-    // Always lands as a new named save, never an autosave -- SaveIds.Autosave is a deterministic,
-    // continuously-overwritten id keyed by module, and an imported file silently becoming "the"
-    // autosave for whatever's currently installed would be surprising and could clobber real
-    // in-progress play. IsAutosave is therefore always false here regardless of what the exported
-    // save originally was.
+    // Always lands as a new named save, never an autosave (see SaveExport.ToEntry).
     private async Task FinishImportAsync(SaveExport export)
     {
-        var entry = new SaveEntry(
-            Id: SaveIds.NewNamedSave(),
-            ModuleId: export.ModuleId,
-            ModuleVersion: export.ModuleVersion,
-            IsAutosave: false,
-            DisplayName: export.DisplayName,
-            LastStateLabel: export.LastStateLabel,
-            LastPlayedUtc: export.LastPlayedUtc,
-            Language: export.Language,
-            Voice: export.Voice);
+        var entry = export.ToEntry(SaveIds.NewNamedSave());
 
         await SaveStore.SaveAsync(entry, export.Session.GetRawText());
         Logger.LogInformation("Save import: imported {ModuleId} v{Version} as {Id}", export.ModuleId, export.ModuleVersion, entry.Id);

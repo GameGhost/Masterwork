@@ -1,6 +1,7 @@
 @namespace Masterwork.App.Shared.Chrome
 @using Masterwork.App.Shared.Resources
 @using Masterwork.App.Shared.Services
+@using Microsoft.Extensions.Logging
 @inject IAppSettingsStore SettingsStore
 @inject IAudioPlayer AudioPlayer
 @inject AudioSettingsState AudioState
@@ -10,6 +11,7 @@
 @inject NarrationService Narration
 @inject IJSRuntime JS
 @inject NavigationManager Nav
+@inject ILogger<OptionsDialog> Logger
 
 @{ AppSettingsApplier.ReassertCulture(); }
 <div class="mws-dialog-overlay">
@@ -138,6 +140,7 @@
 
             case View.QuitNamePrompt:
                 <h3>@AppStrings.OptionsDialog_NameSaveTitle</h3>
+                <ModuleMetadataList Items="_saveMetadata" />
                 <input type="text" @bind="_namePrompt.Text" @bind:event="oninput" class="mws-save-name-input" />
                 <div class="mws-dialog-actions">
                     <ChromeButton class="mws-btn-sm style-btn-green" disabled="@_busy" OnClick="ConfirmSaveAndQuit">@AppStrings.Common_Save</ChromeButton>
@@ -187,6 +190,9 @@
     private AppSettings _original = AppSettings.Default;
 
     private SaveNamePrompt _namePrompt = new();
+
+    // The module metadata the save will carry, shown with the name prompt.
+    private IReadOnlyList<ModuleMetadataItem> _saveMetadata = [];
     private KnownLanguages _known = new([], []);
 
     // Guards Apply/ConfirmSaveAndQuit/AbandonGame against a double-click re-invoking them before
@@ -405,6 +411,7 @@
     private void BeginSaveAndQuit()
     {
         _namePrompt = new();
+        _saveMetadata = SaveCapture.ModuleMetadata(Session, Logger);
         _view = View.QuitNamePrompt;
     }
 

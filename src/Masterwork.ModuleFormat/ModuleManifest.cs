@@ -112,6 +112,9 @@ public sealed record ModuleManifest
     /// <summary>The module's built-in voice tracks (<c>voices:</c>), in manifest order. Empty if not declared.</summary>
     public IReadOnlyList<VoiceTrack> Voices { get; init; } = [];
 
+    /// <summary>The module metadata captured with every save (<c>save_metadata:</c>), in manifest order. Empty if not declared.</summary>
+    public IReadOnlyList<ModuleMetadataDefinition> SaveMetadata { get; init; } = [];
+
     /// <summary>
     /// Entry passage id, if declared. Authoritative over the <c>Begins-Here</c>
     /// tag scan <see cref="ModuleLoader"/> falls back to — <c>LoadedModuleContent.BuildAsync</c>
