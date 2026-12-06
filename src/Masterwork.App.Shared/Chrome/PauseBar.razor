@@ -62,7 +62,7 @@
 {
     <OptionsDialog DialogContext="OptionsDialogContext.InGame" StartAtQuit="true"
                    OnClose="() => _showQuitDialog = false"
-                   OnSaveAndQuit="OnSaveAndQuit" OnAbandonGame="OnAbandonGame" DefaultSaveName="@DefaultSaveName" />
+                   OnSaveAndQuit="OnSaveAndQuit" OnAbandonGame="OnAbandonGame" />
 }
 
 @code {
@@ -90,15 +90,11 @@
 
     /// <summary>Forwarded to the Quit flow's <see cref="OptionsDialog"/> — see its own remarks.</summary>
     [Parameter, EditorRequired]
-    public EventCallback<string> OnSaveAndQuit { get; set; }
+    public EventCallback<string?> OnSaveAndQuit { get; set; }
 
     /// <summary>Forwarded to the Quit flow's <see cref="OptionsDialog"/> — see its own remarks.</summary>
     [Parameter, EditorRequired]
     public EventCallback OnAbandonGame { get; set; }
-
-    /// <summary>Forwarded to the Quit flow's <see cref="OptionsDialog"/> — see its own remarks.</summary>
-    [Parameter]
-    public string DefaultSaveName { get; set; } = "";
 
     private bool _showResumeConfirm;
     private bool _showQuitDialog;

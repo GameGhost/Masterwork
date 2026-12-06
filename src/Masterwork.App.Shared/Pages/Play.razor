@@ -47,7 +47,7 @@ else
             {
                 <OptionsDialog DialogContext="OptionsDialogContext.InGame" StartAtQuit="true"
                                OnClose="() => _showQuitFromNavError = false"
-                               OnSaveAndQuit="SaveAndQuit" OnAbandonGame="AbandonGame" DefaultSaveName="@DefaultSaveName()" />
+                               OnSaveAndQuit="SaveAndQuit" OnAbandonGame="AbandonGame" />
             }
             else
             {
@@ -77,14 +77,14 @@ else
     @if (_showOptions)
     {
         <OptionsDialog DialogContext="OptionsDialogContext.InGame" OnClose="CloseOptionsAsync"
-                       OnSaveAndQuit="SaveAndQuit" OnAbandonGame="AbandonGame" DefaultSaveName="@DefaultSaveName()" />
+                       OnSaveAndQuit="SaveAndQuit" OnAbandonGame="AbandonGame" />
     }
 
     @* Always mounted (not @if-gated) once a session exists, so PauseBar's own IsOpen-driven CSS
        transform can animate a slide in/out — an @if would destroy/recreate the component on every
        pause/resume, leaving no element for a transition to animate. *@
     <PauseBar Session="State.Session" IsOpen="_paused" OnStateChanged="Refresh" OnResumed="() => _paused = false"
-              OnSaveAndQuit="SaveAndQuit" OnAbandonGame="AbandonGame" DefaultSaveName="@DefaultSaveName()" />
+              OnSaveAndQuit="SaveAndQuit" OnAbandonGame="AbandonGame" />
 
     @if (_showQuitFromBackNav)
     {
@@ -94,7 +94,7 @@ else
            button does instead of silently discarding progress or leaving on a broken state. *@
         <OptionsDialog DialogContext="OptionsDialogContext.InGame" StartAtQuit="true"
                        OnClose="() => _showQuitFromBackNav = false"
-                       OnSaveAndQuit="SaveAndQuit" OnAbandonGame="AbandonGame" DefaultSaveName="@DefaultSaveName()" />
+                       OnSaveAndQuit="SaveAndQuit" OnAbandonGame="AbandonGame" />
     }
 }
 
@@ -306,13 +306,7 @@ else
         await SaveStore.SaveAsync(entry, json);
     }
 
-    private string DefaultSaveName()
-    {
-        var townName = State.Session?.Current.Variables.TryGetValue("townname", out var v) == true ? v.AsString() : "Session";
-        return $"{townName} - {DateTime.Now.ToString("yyyy-MM-dd", AppStrings.EffectiveCulture)}";
-    }
-
-    private async Task SaveAndQuit(string name)
+    private async Task SaveAndQuit(string? name)
     {
         if (State.Session is null || State.ModuleId is null)
         {

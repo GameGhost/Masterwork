@@ -449,9 +449,16 @@
             return null;
         }
 
-        // DisplayName is null for the autosave, so this reads naturally either way: a named save's
-        // own name leads, or (for the autosave) straight into where it left off.
-        var parts = new[] { _conflictSave.DisplayName, _conflictSave.LastStateLabel, _conflictSave.LastPlayedUtc.ToLocalTime().ToString("g", AppStrings.EffectiveCulture), _conflictSave.Language is { } language ? LanguageNames.Native(language) : null }
+        // A named save leads with its name and a save without one with its date; the autosave goes
+        // straight into where it left off.
+        var save = _conflictSave;
+        var parts = new[]
+            {
+                save.IsAutosave ? null : SaveHeading.For(save),
+                save.LastStateLabel,
+                SaveHeading.TimestampBesideHeading(save),
+                save.Language is { } language ? LanguageNames.Native(language) : null,
+            }
             .Where(s => !string.IsNullOrEmpty(s));
         return string.Join(" · ", parts);
     }
