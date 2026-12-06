@@ -14,7 +14,19 @@ public class SaveHeadingTests
     [Fact]
     public void AnUnnamedSave_IsHeadedByItsDate()
     {
-        InCulture("en-US", () => Assert.Equal("12/6/2026 3:04 PM", SaveHeading.For(Save(null))));
+        InCulture("en-US", () => Assert.Equal("2026-12-06 15:04", SaveHeading.For(Save(null))));
+    }
+
+    [Fact]
+    public void TheDate_IsSortableInEveryLanguage()
+    {
+        InCulture("fr", () => Assert.Equal("2026-12-06 15:04", SaveHeading.For(Save(null))));
+    }
+
+    [Fact]
+    public void TheDate_CanNameAFile()
+    {
+        Assert.Equal("2026-12-06 15-04", SaveHeading.FileTimestamp(Save(null)));
     }
 
     [Fact]
@@ -32,7 +44,7 @@ public class SaveHeadingTests
     [Fact]
     public void ABlankName_CountsAsNoName()
     {
-        InCulture("en-US", () => Assert.Equal("12/6/2026 3:04 PM", SaveHeading.For(Save("  "))));
+        InCulture("en-US", () => Assert.Equal("2026-12-06 15:04", SaveHeading.For(Save("  "))));
     }
 
     [Fact]
@@ -41,8 +53,8 @@ public class SaveHeadingTests
         InCulture("en-US", () =>
         {
             Assert.Null(SaveHeading.TimestampBesideHeading(Save(null)));
-            Assert.Equal("12/6/2026 3:04 PM", SaveHeading.TimestampBesideHeading(Save("Riverside")));
-            Assert.Equal("12/6/2026 3:04 PM", SaveHeading.TimestampBesideHeading(Save(null, isAutosave: true)));
+            Assert.Equal("2026-12-06 15:04", SaveHeading.TimestampBesideHeading(Save("Riverside")));
+            Assert.Equal("2026-12-06 15:04", SaveHeading.TimestampBesideHeading(Save(null, isAutosave: true)));
         });
     }
 

@@ -1,3 +1,4 @@
+using System.Globalization;
 using Masterwork.App.Shared.Resources;
 
 namespace Masterwork.App.Shared.Services;
@@ -13,9 +14,13 @@ public static class SaveHeading
     public static string? NameOf(SaveEntry save) =>
         string.IsNullOrWhiteSpace(save.DisplayName) ? null : save.DisplayName;
 
-    /// <summary>When the save was played, in the UI culture's short date and time.</summary>
+    /// <summary>When the save was played, as a sortable local date and time (<c>2026-12-06 15:04</c>) in every language.</summary>
     public static string Timestamp(SaveEntry save) =>
-        save.LastPlayedUtc.ToLocalTime().ToString("g", AppStrings.EffectiveCulture);
+        save.LastPlayedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
+
+    /// <summary>The <see cref="Timestamp"/> with the colon a filename can't hold replaced (<c>2026-12-06 15-04</c>).</summary>
+    public static string FileTimestamp(SaveEntry save) =>
+        save.LastPlayedUtc.ToLocalTime().ToString("yyyy-MM-dd HH-mm", CultureInfo.InvariantCulture);
 
     /// <summary>
     /// The <see cref="Timestamp"/> to show beside the heading, or <see langword="null"/> when the

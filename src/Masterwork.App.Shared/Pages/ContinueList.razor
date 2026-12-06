@@ -355,7 +355,7 @@
     // machine's installed modules. See SaveExport's own remarks.
     //
     // A save without a name is exported without one, and is headed by its date once imported. Its
-    // filename falls back to "<module> - <date>".
+    // filename falls back to its date and time.
     private async Task Export(SaveEntry entry)
     {
         if (_busy)
@@ -372,7 +372,6 @@
                 return;
             }
 
-            var moduleTitle = _modulesById.GetValueOrDefault(entry.ModuleId)?.Title ?? entry.ModuleId;
             var name = SaveHeading.NameOf(entry);
 
             using var sessionDoc = JsonDocument.Parse(json);
@@ -380,8 +379,7 @@
                 entry.LastStateLabel, entry.LastPlayedUtc, entry.Language, sessionDoc.RootElement.Clone(), entry.Voice);
             var exportJson = JsonSerializer.Serialize(export);
 
-            var fileBaseName = name ?? $"{moduleTitle} - {entry.LastPlayedUtc.ToLocalTime():yyyy-MM-dd}";
-            var fileName = $"{SanitizeFileName(fileBaseName)}.mwsave";
+            var fileName = $"{SanitizeFileName(name ?? SaveHeading.FileTimestamp(entry))}.mwsave";
             await SaveStore.ExportAsync(entry.Id, fileName, exportJson);
         }
         finally
