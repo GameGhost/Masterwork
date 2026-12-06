@@ -27,12 +27,13 @@ src/Masterwork.slnx
 ├── src/MasterWork.App.Web.Api/                Azure Functions (.NET isolated) deployed with Web.Static as its /api — the content API redirect
 ├── src/MasterWork.Editor/                     module editor placeholder — empty `net10.0` project, platform undecided (see issue #8)
 ├── src/MasterWork.Extractor/                  CLI tool: Cradle C# → MWS v0.4 YAML (also owns extractor-internal node types, MwsNodes.cs); its `reconcile` subcommand imports official French into a module's starting fr.restext
-├── src/MasterWork.ModulePacker/                CLI tool: packs a module directory into a versioned .mwm bundle; also signing, the catalog, the translation checks (`checktranslation`), and narration-file warnings plus a voice pack's per-track coverage (`voices --module`)
+├── src/MasterWork.ModulePacker/                CLI tool: packs a module directory into a versioned .mwm bundle; also signing, the catalog, the translation checks (`checktranslation`), renames (`rename`), and narration-file warnings plus a voice pack's per-track coverage (`voices --module`)
 ├── src/MasterWork.Translation/                tooling library: comparing a translation with its source (placeholders, prose, closers, length ratio), the checks, per-locale typography and the term base; shared by `reconcile` and `checktranslation`, never shipped in the app
+├── src/MasterWork.Authoring/                  tooling library over Engine and ModuleFormat: plans and verifies a rename map across modules without writing (`docs/renames.md`); ModulePacker's `rename` is its front end, never shipped in the app
 └── src/MasterWork.Tests/                      xUnit test suite
 ```
 
-All sixteen projects (and the WhiteLabel props, as solution items) are registered in `Masterwork.slnx`.
+All seventeen projects (and the WhiteLabel props, as solution items) are registered in `Masterwork.slnx`.
 
 Outside the solution, `site/` is the `masterworkapp.com` information site (static HTML/CSS, its own
 README) and holds the privacy policy both app stores link to — update it whenever what the app stores
@@ -356,6 +357,7 @@ Keep these files updated as the project evolves:
 - `docs/extractor.md` — extractor usage and pipeline description
 - `docs/engine.md` — session/timeline model, seeded randomness, and the popup sandbox-transaction mechanism (GameSession/VariableStore/SessionPrng)
 - `docs/translation-checks.md` — the `checktranslation` command: every check id, per-locale rules, the term-base format and the JSON report
+- `docs/renames.md` — the `rename` command: the rename-map format, where names are renamed, and the verification checks
 - `docs/adr/` — architecture decision records; add one when a hard-to-reverse, non-obvious trade-off is made
 - `CLAUDE.md` — this file; update when architecture decisions change
 

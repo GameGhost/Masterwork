@@ -1,6 +1,7 @@
 using System.Security.Cryptography.X509Certificates;
 using Masterwork.ModuleFormat;
 using Masterwork.ModulePacker;
+using Masterwork.ModulePacker.Renames;
 using Masterwork.ModulePacker.Translation;
 
 void PrintUsage()
@@ -23,6 +24,7 @@ void PrintUsage()
     Console.Error.WriteLine("  Masterwork.ModulePacker verifyfile <file>");
     Console.Error.WriteLine("      Checks <file> against its <file>.sig sibling.");
     Console.Error.WriteLine(TranslationCheckCommand.Usage);
+    Console.Error.WriteLine(RenameCommand.Usage);
 }
 
 void PrintVoiceWarnings(string directory, IReadOnlyList<string> warnings)
@@ -44,6 +46,11 @@ var mode = args[0];
 if (mode == "checktranslation")
 {
     return TranslationCheckCommand.Run(args[1..], Console.Out, Console.Error);
+}
+
+if (mode == "rename")
+{
+    return RenameCommand.Run(args[1..], Console.Out, Console.Error);
 }
 
 if (mode == "gencert")
