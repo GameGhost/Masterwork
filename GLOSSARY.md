@@ -48,6 +48,20 @@ _Avoid_: block, sequence, group
 One batch of renames, from old variable names and restext keys to new ones, applied to every module together and kept afterwards. Within a module, each old name has exactly one new name, so the map also reads backwards, from a current name to the one in the original script. A variable that means different things in different modules can get a different new name in each.
 _Avoid_: rename event, rename list, alias table
 
+### Saves
+
+**Save metadata**:
+The values shown with a save in the saves list, captured when the save is written and never re-evaluated. It is either well-known metadata or module metadata.
+_Avoid_: save info, save details, save summary
+
+**Well-known metadata**:
+Save metadata the app records for every module: the save's name (optional, set by the player), date, passage, module and language.
+_Avoid_: built-in metadata, engine metadata
+
+**Module metadata**:
+Save metadata a module declares in its manifest, such as the town's name or the current generation.
+_Avoid_: custom metadata, save fields
+
 ### Verifying content
 
 **Trace**:
