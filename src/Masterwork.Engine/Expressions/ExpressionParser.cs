@@ -1,4 +1,3 @@
-using System.Text;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -24,115 +23,39 @@ public sealed class ExpressionParser : IExpressionParser
     public Expr Parse(string source)
     {
         _logger.LogDebug("Parsing expression: {Source}", source);
-        var tokens = Lexer.Tokenize(source);
-        var parser = new Parser(tokens);
+        return ParseTokens(source, references: null);
+    }
+
+    /// <summary>
+    /// Parses <paramref name="source"/> and returns the identifier tokens that read a variable, in
+    /// source order: each one that parses as an <see cref="Expr.VarRef"/>, never a function, method,
+    /// property, record field or keyword.
+    /// </summary>
+    /// <exception cref="ExprParseException">The expression text is syntactically invalid.</exception>
+    public IReadOnlyList<ExpressionToken> FindVariableReferences(string source)
+    {
+        var references = new List<ExpressionToken>();
+        ParseTokens(source, references);
+        return references;
+    }
+
+    private static Expr ParseTokens(string source, List<ExpressionToken>? references)
+    {
+        var parser = new Parser(ExpressionTokenizer.Tokenize(source), references);
         var expr = parser.ParseTernary();
         parser.ExpectEof();
         return expr;
     }
 
-    private enum TokenKind { Int, String, Ident, Punct, Eof }
-
-    private readonly record struct Token(TokenKind Kind, string Text, long IntValue = 0);
-
-    private static class Lexer
-    {
-        public static List<Token> Tokenize(string s)
-        {
-            var tokens = new List<Token>();
-            int i = 0;
-            while (i < s.Length)
-            {
-                char c = s[i];
-                if (char.IsWhiteSpace(c)) { i++; continue; }
-
-                if (char.IsDigit(c))
-                {
-                    int start = i;
-                    while (i < s.Length && char.IsDigit(s[i]))
-                    {
-                        i++;
-                    }
-
-                    var text = s[start..i];
-                    tokens.Add(new Token(TokenKind.Int, text, long.Parse(text)));
-                    continue;
-                }
-
-                if (c == '"')
-                {
-                    i++;
-                    var sb = new StringBuilder();
-                    while (i < s.Length && s[i] != '"')
-                    {
-                        if (s[i] == '\\' && i + 1 < s.Length)
-                        {
-                            sb.Append(s[i + 1]);
-                            i += 2;
-                        }
-                        else
-                        {
-                            sb.Append(s[i]);
-                            i++;
-                        }
-                    }
-                    if (i >= s.Length)
-                    {
-                        throw new ExprParseException("Unterminated string literal");
-                    }
-
-                    i++; // closing quote
-                    tokens.Add(new Token(TokenKind.String, sb.ToString()));
-                    continue;
-                }
-
-                if (char.IsLetter(c) || c == '_')
-                {
-                    int start = i;
-                    while (i < s.Length && (char.IsLetterOrDigit(s[i]) || s[i] == '_'))
-                    {
-                        i++;
-                    }
-
-                    tokens.Add(new Token(TokenKind.Ident, s[start..i]));
-                    continue;
-                }
-
-                // Two-character operators.
-                if (i + 1 < s.Length)
-                {
-                    var two = s.Substring(i, 2);
-                    if (two is "==" or "!=" or "<=" or ">=" or "&&" or "||" or "..")
-                    {
-                        tokens.Add(new Token(TokenKind.Punct, two));
-                        i += 2;
-                        continue;
-                    }
-                }
-
-                if ("(){}[].,:?!<>+-*/%^".IndexOf(c) >= 0)
-                {
-                    tokens.Add(new Token(TokenKind.Punct, c.ToString()));
-                    i++;
-                    continue;
-                }
-
-                throw new ExprParseException($"Unexpected character '{c}' at position {i}");
-            }
-            tokens.Add(new Token(TokenKind.Eof, ""));
-            return tokens;
-        }
-    }
-
-    private sealed class Parser(List<Token> tokens)
+    private sealed class Parser(IReadOnlyList<ExpressionToken> tokens, List<ExpressionToken>? references)
     {
         private int _pos;
 
-        private Token Current => tokens[_pos];
-        private bool IsPunct(string text) => Current.Kind == TokenKind.Punct && Current.Text == text;
-        private bool IsIdent(string text) => Current.Kind == TokenKind.Ident && Current.Text == text;
+        private ExpressionToken Current => tokens[_pos];
+        private bool IsPunct(string text) => Current.Kind == ExpressionTokenKind.Punctuation && Current.Text == text;
+        private bool IsIdent(string text) => Current.Kind == ExpressionTokenKind.Identifier && Current.Text == text;
 
-        private Token Advance() => tokens[_pos++];
+        private ExpressionToken Advance() => tokens[_pos++];
 
         private void Expect(string punct)
         {
@@ -146,7 +69,7 @@ public sealed class ExpressionParser : IExpressionParser
 
         public void ExpectEof()
         {
-            if (Current.Kind != TokenKind.Eof)
+            if (Current.Kind != ExpressionTokenKind.End)
             {
                 throw new ExprParseException($"Unexpected trailing input: '{Current.Text}'");
             }
@@ -342,7 +265,7 @@ public sealed class ExpressionParser : IExpressionParser
 
         private string ExpectIdent()
         {
-            if (Current.Kind != TokenKind.Ident)
+            if (Current.Kind != ExpressionTokenKind.Identifier)
             {
                 throw new ExprParseException($"Expected identifier but found '{Current.Text}'");
             }
@@ -355,13 +278,13 @@ public sealed class ExpressionParser : IExpressionParser
             var tok = Current;
             switch (tok.Kind)
             {
-                case TokenKind.Int:
+                case ExpressionTokenKind.Integer:
                     Advance();
-                    return new Expr.IntLiteral(tok.IntValue);
-                case TokenKind.String:
+                    return new Expr.IntLiteral(long.Parse(tok.Text));
+                case ExpressionTokenKind.String:
                     Advance();
-                    return new Expr.StringLiteral(tok.Text);
-                case TokenKind.Ident:
+                    return new Expr.StringLiteral(tok.Value);
+                case ExpressionTokenKind.Identifier:
                     if (tok.Text == "true") { Advance(); return new Expr.BoolLiteral(true); }
                     if (tok.Text == "false") { Advance(); return new Expr.BoolLiteral(false); }
                     Advance();
@@ -370,15 +293,16 @@ public sealed class ExpressionParser : IExpressionParser
                         return new Expr.FunctionCall(tok.Text, ParseArgList());
                     }
 
+                    references?.Add(tok);
                     return new Expr.VarRef(tok.Text);
-                case TokenKind.Punct when tok.Text == "(":
+                case ExpressionTokenKind.Punctuation when tok.Text == "(":
                     Advance();
                     var inner = ParseTernary();
                     Expect(")");
                     return inner;
-                case TokenKind.Punct when tok.Text == "[":
+                case ExpressionTokenKind.Punctuation when tok.Text == "[":
                     return ParseArrayLiteral();
-                case TokenKind.Punct when tok.Text == "{":
+                case ExpressionTokenKind.Punctuation when tok.Text == "{":
                     return ParseRecordLiteral();
                 default:
                     throw new ExprParseException($"Unexpected token '{tok.Text}'");

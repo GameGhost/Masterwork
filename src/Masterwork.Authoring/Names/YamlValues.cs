@@ -1,0 +1,141 @@
+using YamlDotNet.RepresentationModel;
+
+namespace Masterwork.Authoring.Names;
+
+/// <summary>What a YAML scalar holds, which decides how names are found in it.</summary>
+internal enum ScalarRole
+{
+    /// <summary>A mapping key naming a field.</summary>
+    FieldName,
+
+    /// <summary>A value with no variable names in it: a type, id, passage id, style, pattern and so on.</summary>
+    Opaque,
+
+    /// <summary>A whole value that names a variable: <c>var:</c> or a <c>lets:</c> entry.</summary>
+    VariableName,
+
+    /// <summary>A mapping key that declares a variable, under <c>variables:</c> in a variables file.</summary>
+    Declaration,
+
+    /// <summary>An expression field: <c>expr</c>, <c>if</c>, <c>on</c> or <c>in</c>.</summary>
+    Expression,
+
+    /// <summary>A <c>${…}</c> value, whose content after the first two characters is an expression.</summary>
+    WrappedExpression,
+
+    /// <summary>Display text, whose <c>{…}</c> placeholders are expressions.</summary>
+    Template,
+}
+
+/// <summary>A YAML scalar and what it holds.</summary>
+internal readonly record struct ClassifiedScalar(YamlScalarNode Node, ScalarRole Role);
+
+/// <summary>Every scalar of a module YAML document, in document order, with what it holds.</summary>
+internal static class YamlValues
+{
+    private static readonly HashSet<string> ExpressionFields = ["expr", "if", "on", "in"];
+    private static readonly HashSet<string> NameFields = ["var", "lets"];
+    private static readonly HashSet<string> OpaqueFields =
+        ["type", "format", "passage_id", "layout_id", "layout", "style", "tags", "id", "align", "match", "check_progress"];
+    private static readonly HashSet<string> SaveMetadataTemplates = ["label", "value"];
+
+    public static IEnumerable<ClassifiedScalar> Walk(YamlNode root, FileRole role) => role switch
+    {
+        FileRole.Passage => Passage(root, field: null),
+        FileRole.Variables => Fields(root, (field, value) => field == "variables" && value is YamlMappingNode declarations
+            ? Declarations(declarations)
+            : All(value, ScalarRole.Opaque)),
+        FileRole.Manifest => Fields(root, (field, value) => field == "save_metadata"
+            ? SaveMetadata(value)
+            : All(value, ScalarRole.Opaque)),
+        _ => All(root, ScalarRole.Opaque),
+    };
+
+    /// <summary>Whether a value of this role can hold a variable name.</summary>
+    public static bool HoldsNames(ScalarRole role) => role is not (ScalarRole.FieldName or ScalarRole.Opaque);
+
+    private static IEnumerable<ClassifiedScalar> Passage(YamlNode node, string? field)
+    {
+        switch (node)
+        {
+            case YamlMappingNode map:
+                foreach (var (key, value) in map.Children)
+                {
+                    foreach (var scalar in Key(key))
+                    {
+                        yield return scalar;
+                    }
+
+                    foreach (var scalar in Passage(value, (key as YamlScalarNode)?.Value))
+                    {
+                        yield return scalar;
+                    }
+                }
+
+                break;
+            case YamlSequenceNode sequence:
+                foreach (var scalar in sequence.Children.SelectMany(child => Passage(child, field)))
+                {
+                    yield return scalar;
+                }
+
+                break;
+            case YamlScalarNode scalar:
+                yield return new ClassifiedScalar(scalar, PassageRole(field, scalar.Value ?? ""));
+                break;
+        }
+    }
+
+    private static ScalarRole PassageRole(string? field, string value) =>
+        field is null || OpaqueFields.Contains(field) ? ScalarRole.Opaque
+        : NameFields.Contains(field) ? ScalarRole.VariableName
+        : ExpressionFields.Contains(field) ? ScalarRole.Expression
+        : value.StartsWith("${", StringComparison.Ordinal) && value.EndsWith('}') ? ScalarRole.WrappedExpression
+        : ScalarRole.Template;
+
+    private static IEnumerable<ClassifiedScalar> Declarations(YamlMappingNode declarations)
+    {
+        foreach (var (key, value) in declarations.Children)
+        {
+            if (key is YamlScalarNode name)
+            {
+                yield return new ClassifiedScalar(name, ScalarRole.Declaration);
+            }
+
+            foreach (var scalar in All(value, ScalarRole.Opaque))
+            {
+                yield return scalar;
+            }
+        }
+    }
+
+    // save_metadata's label and value are interpolated, in each locale of a localized list too.
+    private static IEnumerable<ClassifiedScalar> SaveMetadata(YamlNode node) => node switch
+    {
+        YamlSequenceNode items => items.Children.SelectMany(SaveMetadata),
+        YamlMappingNode item => Fields(item, (field, value) =>
+            All(value, SaveMetadataTemplates.Contains(field) ? ScalarRole.Template : ScalarRole.Opaque)),
+        _ => All(node, ScalarRole.Opaque),
+    };
+
+    private static IEnumerable<ClassifiedScalar> Fields(YamlNode node, Func<string, YamlNode, IEnumerable<ClassifiedScalar>> value)
+    {
+        if (node is not YamlMappingNode map)
+        {
+            return All(node, ScalarRole.Opaque);
+        }
+
+        return map.Children.SelectMany(kv => Key(kv.Key).Concat(value((kv.Key as YamlScalarNode)?.Value ?? "", kv.Value)));
+    }
+
+    private static IEnumerable<ClassifiedScalar> All(YamlNode node, ScalarRole role) => node switch
+    {
+        YamlMappingNode map => map.Children.SelectMany(kv => Key(kv.Key).Concat(All(kv.Value, role))),
+        YamlSequenceNode sequence => sequence.Children.SelectMany(child => All(child, role)),
+        YamlScalarNode scalar => [new ClassifiedScalar(scalar, role)],
+        _ => [],
+    };
+
+    private static IEnumerable<ClassifiedScalar> Key(YamlNode key) =>
+        key is YamlScalarNode scalar ? [new ClassifiedScalar(scalar, ScalarRole.FieldName)] : All(key, ScalarRole.Opaque);
+}

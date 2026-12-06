@@ -1,0 +1,295 @@
+using System.Text.RegularExpressions;
+using Masterwork.Authoring.Renames;
+using Masterwork.Engine.Expressions;
+using YamlDotNet.Core;
+using YamlDotNet.Core.Tokens;
+using YamlDotNet.RepresentationModel;
+
+namespace Masterwork.Authoring.Names;
+
+/// <summary>A variable name at an offset in a module file.</summary>
+/// <param name="InPreview">Found in a generated restext preview comment rather than in the content itself.</param>
+internal readonly record struct VariableSite(string Path, int Start, string Name, bool InPreview);
+
+/// <summary>A hand-written comment at an offset in a module file.</summary>
+internal readonly record struct CommentText(string Path, int Start, string Text);
+
+/// <summary>Where names appear in one module.</summary>
+internal sealed class ModuleScan(string moduleId)
+{
+    public string ModuleId { get; } = moduleId;
+
+    /// <summary>Every place a variable is named: declared, assigned, bound or read.</summary>
+    public List<VariableSite> Variables { get; } = [];
+
+    public List<UnparsedValue> Unparsed { get; } = [];
+
+    /// <summary>Hand-written comments, which may mention a variable in prose.</summary>
+    public List<CommentText> Comments { get; } = [];
+
+    /// <summary>Restext keys given a value in a restext file.</summary>
+    public HashSet<string> DefinedKeys { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>Restext keys named in a <c>restext://</c> reference.</summary>
+    public HashSet<string> ReferencedKeys { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>The variable names the module's content uses, previews aside.</summary>
+    public HashSet<string> VariableNames() =>
+        Variables.Where(v => !v.InPreview).Select(v => v.Name).ToHashSet(StringComparer.Ordinal);
+}
+
+/// <summary>Finds where variable names and restext keys appear in a module's source.</summary>
+internal static partial class ModuleScanner
+{
+    public static ModuleScan Scan(ModuleSource module)
+    {
+        var scan = new ModuleScan(module.Id);
+        foreach (var file in module.Files.Values)
+        {
+            var role = FileRoles.Of(file.Path);
+            switch (role)
+            {
+                case FileRole.Passage or FileRole.Variables or FileRole.Manifest:
+                    ScanYaml(scan, file, role);
+                    break;
+                case FileRole.Restext:
+                    ScanRestext(scan, file);
+                    break;
+                case FileRole.Drafts:
+                    ScanDrafts(scan, file);
+                    break;
+            }
+
+            if (role is not FileRole.History)
+            {
+                scan.ReferencedKeys.UnionWith(RestextReference().Matches(file.Text).Select(m => m.Groups[1].Value));
+            }
+        }
+
+        return scan;
+    }
+
+    /// <summary>The 1-based line of <paramref name="offset"/> in <paramref name="text"/>.</summary>
+    public static int LineOf(string text, int offset)
+    {
+        var line = 1;
+        for (var i = 0; i < offset && i < text.Length; i++)
+        {
+            if (text[i] == '\n')
+            {
+                line++;
+            }
+        }
+
+        return line;
+    }
+
+    /// <summary>Parses a module YAML file's documents.</summary>
+    /// <exception cref="YamlException">The file isn't valid YAML.</exception>
+    public static IEnumerable<YamlNode> Documents(string text)
+    {
+        var stream = new YamlStream();
+        stream.Load(new StringReader(text));
+        return stream.Documents.Select(d => d.RootNode);
+    }
+
+    /// <summary>The variable names in a value of the given role, at offsets into <paramref name="value"/>.</summary>
+    /// <exception cref="ExprParseException">The value, or a placeholder in it, doesn't parse.</exception>
+    public static List<NameAt> NamesIn(ScalarRole role, string value) => role switch
+    {
+        ScalarRole.VariableName or ScalarRole.Declaration => [new NameAt(0, value)],
+        ScalarRole.Expression => ValueNames.InExpression(value),
+        ScalarRole.WrappedExpression => ValueNames.InExpression(value[2..^1]).Select(n => n with { Start = n.Start + 2 }).ToList(),
+        ScalarRole.Template => ValueNames.InTemplate(value),
+        _ => [],
+    };
+
+    private static void ScanYaml(ModuleScan scan, SourceFile file, FileRole role)
+    {
+        List<YamlNode> documents;
+        try
+        {
+            documents = Documents(file.Text).ToList();
+        }
+        catch (YamlException ex)
+        {
+            scan.Unparsed.Add(new UnparsedValue(Location(scan, file, (int)ex.Start.Index), "", $"not valid YAML: {ex.Message}"));
+            return;
+        }
+
+        var seen = new HashSet<long>();
+        foreach (var (node, scalarRole) in documents.SelectMany(d => YamlValues.Walk(d, role)))
+        {
+            if (!YamlValues.HoldsNames(scalarRole) || !seen.Add(node.Start.Index))
+            {
+                continue;
+            }
+
+            var value = node.Value ?? "";
+            List<NameAt> names;
+            try
+            {
+                names = NamesIn(scalarRole, value);
+            }
+            catch (ExprParseException ex)
+            {
+                scan.Unparsed.Add(new UnparsedValue(Location(scan, file, (int)node.Start.Index), value, ex.Message));
+                continue;
+            }
+
+            if (names.Count == 0)
+            {
+                continue;
+            }
+
+            var offsets = ScalarOffsets.Map(file.Text, node);
+            var sites = offsets is null ? null : Locate(file, names, n => offsets[n.Start], inPreview: false);
+            if (sites is null)
+            {
+                scan.Unparsed.Add(new UnparsedValue(Location(scan, file, (int)node.Start.Index), value, "its names couldn't be located in the file"));
+                continue;
+            }
+
+            scan.Variables.AddRange(sites);
+        }
+
+        ScanYamlComments(scan, file);
+    }
+
+    private static void ScanYamlComments(ModuleScan scan, SourceFile file)
+    {
+        var scanner = new Scanner(new StringReader(file.Text), skipComments: false);
+        try
+        {
+            while (scanner.MoveNext())
+            {
+                if (scanner.Current is Comment comment)
+                {
+                    var start = file.Text.IndexOf('#', (int)comment.Start.Index);
+                    var end = file.Text.IndexOf('\n', start);
+                    AddComment(scan, file, start, file.Text[start..(end < 0 ? file.Text.Length : end)].TrimEnd('\r'));
+                }
+            }
+        }
+        catch (YamlException)
+        {
+            // Already reported by the parse.
+        }
+    }
+
+    // A generated preview ("# ../en-US.restext:108 | "…"") copies a restext value, so its placeholders
+    // are names to rename; any other comment is prose.
+    private static void AddComment(ModuleScan scan, SourceFile file, int start, string comment)
+    {
+        var preview = RestextPreview().Match(comment);
+        if (!preview.Success)
+        {
+            scan.Comments.Add(new CommentText(file.Path, start, comment));
+            return;
+        }
+
+        var text = preview.Groups["text"];
+        try
+        {
+            var names = ValueNames.InTemplate(text.Value);
+            scan.Variables.AddRange(Locate(file, names, n => start + text.Index + n.Start, inPreview: true) ?? []);
+        }
+        catch (ExprParseException)
+        {
+            // A preview is cut short, so a placeholder in it may be too.
+        }
+    }
+
+    private static void ScanRestext(ModuleScan scan, SourceFile file)
+    {
+        var lineStart = 0;
+        foreach (var rawLine in file.Text.Split('\n'))
+        {
+            var line = rawLine.TrimEnd('\r');
+            var eq = line.IndexOf('=');
+            if (line.StartsWith('#'))
+            {
+                scan.Comments.Add(new CommentText(file.Path, lineStart, line));
+            }
+            else if (eq > 0)
+            {
+                scan.DefinedKeys.Add(line[..eq]);
+                var value = line[(eq + 1)..];
+                try
+                {
+                    var names = ValueNames.InTemplate(value);
+                    scan.Variables.AddRange(Locate(file, names, n => lineStart + eq + 1 + n.Start, inPreview: false)!);
+                }
+                catch (ExprParseException ex)
+                {
+                    scan.Unparsed.Add(new UnparsedValue(Location(scan, file, lineStart), value, ex.Message));
+                }
+            }
+
+            lineStart += rawLine.Length + 1;
+        }
+    }
+
+    private static void ScanDrafts(ModuleScan scan, SourceFile file)
+    {
+        List<JsonString> strings;
+        try
+        {
+            strings = JsonStrings.Find(file.Text);
+        }
+        catch (FormatException ex)
+        {
+            scan.Unparsed.Add(new UnparsedValue(Location(scan, file, 0), "", ex.Message));
+            return;
+        }
+
+        foreach (var s in strings.Where(s => !s.IsName && s.Path is ["strings", _]))
+        {
+            try
+            {
+                var names = ValueNames.InTemplate(s.Value);
+                var sites = Locate(file, names, n => s.Offsets[n.Start], inPreview: false);
+                if (sites is null)
+                {
+                    scan.Unparsed.Add(new UnparsedValue(Location(scan, file, s.Offsets[0]), s.Value, "its names couldn't be located in the file"));
+                    continue;
+                }
+
+                scan.Variables.AddRange(sites);
+            }
+            catch (ExprParseException ex)
+            {
+                scan.Unparsed.Add(new UnparsedValue(Location(scan, file, s.Offsets[0]), s.Value, ex.Message));
+            }
+        }
+    }
+
+    // The names at their file offsets, or null if any of them isn't spelled out there as it is: an
+    // escape inside a name, which an in-place edit can't keep.
+    private static List<VariableSite>? Locate(SourceFile file, List<NameAt> names, Func<NameAt, int> offset, bool inPreview)
+    {
+        var sites = new List<VariableSite>();
+        foreach (var name in names)
+        {
+            var start = offset(name);
+            if (start + name.Name.Length > file.Text.Length ||
+                string.CompareOrdinal(file.Text, start, name.Name, 0, name.Name.Length) != 0)
+            {
+                return null;
+            }
+
+            sites.Add(new VariableSite(file.Path, start, name.Name, inPreview));
+        }
+
+        return sites;
+    }
+
+    private static SourceLocation Location(ModuleScan scan, SourceFile file, int offset) =>
+        new(scan.ModuleId, file.Path, LineOf(file.Text, offset));
+
+    [GeneratedRegex(@"restext://([A-Za-z0-9_-]+)")]
+    private static partial Regex RestextReference();
+
+    [GeneratedRegex(@"^#\s*\.\./\S+\.restext:\d+\s*\|\s*""(?<text>.*?)""?\s*$")]
+    private static partial Regex RestextPreview();
+}
