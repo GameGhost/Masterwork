@@ -48,6 +48,10 @@ _Avoid_: block, sequence, group
 One batch of renames, from old variable names and restext keys to new ones, applied to every module together and kept afterwards. Within a module, each old name has exactly one new name, so the map also reads backwards, from a current name to the one in the original script. A variable that means different things in different modules can get a different new name in each.
 _Avoid_: rename event, rename list, alias table
 
+**Naming vocabulary**:
+The word choices every rename map follows: how each game noun is spelled in a name, and recurring choices such as which suffix marks a count. It grows as names are drafted.
+_Avoid_: term base (that's translation's), dictionary, style guide
+
 ### Saves
 
 **Save metadata**:
