@@ -1,0 +1,173 @@
+# Naming convention for variables and restext keys
+
+How to name a module's restext keys and variables, so an editor or translator can tell what a string
+or value is for without tracing the logic. The naming checks (`docs/module-project.md`) enforce the
+mechanical parts of it. The rest is left to review: see [What the checks enforce](#what-the-checks-enforce).
+
+## Restext keys
+
+A key has one of two shapes:
+
+- A **passage key** belongs to one passage and starts with that passage's ID.
+- A **shared key** is used by several passages and starts with the string's role.
+
+### Passage keys
+
+```text
+<PassageId>_<Role>[_<Detail>]
+```
+
+The stem is the passage ID exactly as written, case included, and never a description of what the
+passage is about: `RumorCreep_Title`, not `TownRumor_Title`. A detail is optional and says what tells
+this string apart from the passage's other strings of the same role: `RumorCreep_Click_Return`.
+
+#### Role words
+
+A passage key's role is one of these words, spelled and capitalized as shown:
+
+| Role | For |
+|---|---|
+| `Title` | The passage's title. |
+| `Subtitle` | The passage's subtitle. |
+| `Heading` | A heading inside the passage. |
+| `Narrative` | Story text. |
+| `Directive` | An instruction to the players at the table. |
+| `Click` | A link's label. |
+| `Choice` | One of the options in a choice. |
+| `Prompt` | An input's label, or a question put to the players. |
+| `Button` | A button's label. |
+
+### Shared keys
+
+```text
+<Role>_<Description>
+<GameNoun>_<Thing>
+```
+
+A shared key starts with the string's role (`Directive_EachPlayerPays1EstateTax`,
+`Click_HereToContinue`), or with the game noun it names (`Building_PetStore`,
+`Faction_Separatists`). There's no fixed list of shared-key prefixes.
+
+When near-identical strings need different keys, the suffix says what differs, never a letter or a
+number: `Click_HereToContinue`, `Click_ToContinue`, `Click_ToContinue_TitleCase`. Don't merge
+near-identical strings into one key, since that changes the text a player sees. A few suffixes tell a
+translator something and are fine to use: `_Fragment` (the string is part of a sentence), `_Lead` (it
+leads into what follows) and `_Lower` (it starts in lower case).
+
+### Runs
+
+Only a **run** is numbered: consecutive strings in one passage that have the same role and are read in
+order, such as narration paragraphs or a list of rules.
+
+```text
+<PassageId>_<Role>_<NN>
+```
+
+- Numbers have two digits and start at `01`: `ATimeofWarIntro_Narrative_01` to `_07`.
+- There's one sequence per role per passage, numbered in the order the passage reads the strings. A
+  run that something else interrupts carries on: narration split by a directive goes
+  `_Narrative_03`, `Directive`, `_Narrative_04`.
+- No gaps. When a string is removed from the middle of a run, renumber the rest.
+- A single string gets no number: `RumorCreep_Narrative`, not `RumorCreep_Narrative_01`.
+
+### Per-player letters
+
+A bare capital letter at the end of a key means a player, and nothing else: `BlameOut2_Directive_A`
+to `_E`, matching `{playerNameA}` to `{playerNameE}`. Anything else that's lettered names its noun
+instead: `Directive_PlaceTile_SpotA`, not `Directive_PlaceTile_A`.
+
+### Random pools
+
+The strings a random draw picks from are named after the `_rnd_` let they feed, and numbered from `1`
+without padding:
+
+```text
+<PassageId>_<Pool>_<N>
+```
+
+`RumorD_TownHallScene_1` to `_4` feed `{_rnd_townHallScene}`. The pool name is a word that isn't a
+role word, written in PascalCase.
+
+### Logic values
+
+A string that logic assigns or compares (a faction, a crest, a choice remembered for later) is a value
+of something, so its key is a shared key named after what it's a value of, even when only one passage
+defines it:
+
+```text
+<WhatItIsAValueOf>_<Value>
+```
+
+`Crest_Sickle`, `Faction_Separatists`. Logic compares such values by key, never by their text (see
+"Comparing by key" in `docs/mws-format-latest.md`).
+
+## Variables
+
+### camelCase, whole words
+
+Variable names are camelCase, built from whole words: `sabotagedBuilding1`, not `bldg1`. A descriptive
+name also tells apart names that differ only in case (`creature` and `Creature`).
+
+### Meaning, not type
+
+A name says what the value means, not how it's stored:
+
+- No type markers such as `txt`, `Str` or `Arr`.
+- An array is a plural noun: `eliminatedPlayers`, not `elim` or `elimArr`.
+- A count ends in `Count`: `playerCount`.
+- A flag reads as a statement of fact: `warDeclared`, not `war`, even where it's stored as a number.
+- A word that is the meaning is fine: in `playerCountText` the value *is* the count written out in
+  words.
+
+### Families
+
+- The player letter always comes last: `confirmedA`, `agilityA`, `playerNameA`.
+- Slot digits come last too: `bar1` to `bar5`.
+- An input guard is its base variable followed by `_submitted`: `agilityA_submitted`.
+
+### Next-passage variables
+
+A variable that holds the passage to go to next is that passage's ID, case kept, followed by `_next`:
+`Feverheart_next`. A second one for the same passage is `_next2`: `EssentialSalts1_next2`.
+
+### Generated lets
+
+The extractor generates lets for random draws (`_rnd_`) and per-player lookups (`_rpl_`). Translators
+see them inside restext values, so they get descriptive names too. The prefix stays, and the rest is a
+camelCase description: `{_rnd_townHallScene}`, not `{_rnd_RumorD_0}`.
+
+### Reserved names
+
+A variable whose name starts with `_` is a name the system shares, such as `_ProgressRound`. Never
+rename one.
+
+## What the checks enforce
+
+Five module checks, each defaulting to `warning`, enforce the parts of the convention a tool can tell
+apart. A module raises them to `error` in its project file once its names follow the convention.
+
+| Check | Enforces |
+|---|---|
+| `passage-key-role` | A key that starts with a passage ID (the longest one that matches) follows it with a role word, unless it has a random-pool member's shape. |
+| `numbered-key` | A key that ends in digits is a run member (`<PassageId>_<Role>_<NN>`) or a random-pool member (`<PassageId>_<Pool>_<N>`, unpadded). |
+| `run-numbering` | A run's numbers have two digits, start at `01`, have no gaps or repeats, and follow the order its passage reads them. |
+| `variable-camel-case` | A declared variable is camelCase, apart from the `_next`, `_next2` and `_submitted` suffixes and reserved `_` names. |
+| `variable-type-marker` | A declared variable doesn't end in a type marker. |
+
+These parts are left to review, because a tool can't tell them apart:
+
+- **Capital-letter suffixes.** A player `A` and a spot `A` look the same.
+- **Shared-key prefixes.** There's no fixed list.
+- **Whole words.** `townname` is valid camelCase.
+- **A passage key with a misspelled stem.** `RumourCreep_Title` doesn't start with a passage ID, so it
+  looks like a shared key and isn't checked.
+- **Whether a random-pool member really is one.** The checks go by the key's shape, not by whether a
+  `_rnd_` let draws it, and don't compare the pool name with the let's.
+- **A run of one string**, which should have no number.
+- **Lets and loop variables**, generated lets included. The variable checks read only the
+  declarations in `_variables.yaml` and `variables/`.
+- **Logic values and near-identical shared keys**, which are shared keys like any other to a tool.
+
+A key finding names the passage its stem is, so that passage's `suppress:` can exempt it, as the
+authors' note passages do. A variable finding is reported at the variable's declaration, and no
+passage can suppress it.

@@ -358,6 +358,7 @@ Keep these files updated as the project evolves:
 - `docs/engine.md` — session/timeline model, seeded randomness, and the popup sandbox-transaction mechanism (GameSession/VariableStore/SessionPrng)
 - `docs/translation-checks.md` — the `checktranslation` command: every check id, per-locale rules, the term-base format and the JSON report
 - `docs/module-project.md` — the project file (`.mwproj`), every module check with its default and options, `suppress:`, and the `check` command
+- `docs/naming-convention.md` — the naming convention for restext keys and variables, written for module authors, and which parts of it the naming checks enforce
 - `docs/renames.md` — the `rename` command: the rename-map format, where names are renamed, and the verification checks; and the `record`/`replay` behaviour check and its workflow
 - `docs/adr/` — architecture decision records; add one when a hard-to-reverse, non-obvious trade-off is made
 - `CLAUDE.md` — this file; update when architecture decisions change
