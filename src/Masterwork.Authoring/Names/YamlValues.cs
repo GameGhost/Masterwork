@@ -86,7 +86,8 @@ internal static class YamlValues
         }
     }
 
-    private static ScalarRole PassageRole(string? field, string value) =>
+    /// <summary>What a scalar of a passage or layout holds, from the field it is the value of.</summary>
+    public static ScalarRole PassageRole(string? field, string value) =>
         field is null || OpaqueFields.Contains(field) ? ScalarRole.Opaque
         : NameFields.Contains(field) ? ScalarRole.VariableName
         : ExpressionFields.Contains(field) ? ScalarRole.Expression

@@ -1,3 +1,4 @@
+using Masterwork.ModuleFormat;
 using YamlDotNet.Core;
 using YamlDotNet.RepresentationModel;
 
@@ -47,7 +48,11 @@ public sealed class ModuleCheckContext
         Source = source;
         AssetPacks = assetPacks;
         Documents = LoadDocuments();
-        Restext = LoadRestext();
+        Restext = LoadRestext(source);
+        AssetPackRestext = assetPacks.Select(LoadRestext).ToList();
+        DefaultLocale = Documents.FirstOrDefault(d => d.Kind == DocumentKind.Manifest) is { } manifest
+            ? Scalar(manifest.Root, "default_locale") ?? ModuleLocales.Default
+            : ModuleLocales.Default;
     }
 
     /// <summary>Every text file of the module, as written, including any its loading leaves out.</summary>
@@ -64,6 +69,12 @@ public sealed class ModuleCheckContext
 
     /// <summary>Each locale's restext as the module loads it, by locale: the base file's entries in order, then those only the overrides file has.</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<RestextEntry>> Restext { get; }
+
+    /// <summary>Each asset pack's restext by locale, read as <see cref="Restext"/> is, in the order of <see cref="AssetPacks"/>.</summary>
+    public IReadOnlyList<IReadOnlyDictionary<string, IReadOnlyList<RestextEntry>>> AssetPackRestext { get; }
+
+    /// <summary>The manifest's <c>default_locale</c>, or the engine's default when it gives none.</summary>
+    public string DefaultLocale { get; }
 
     /// <summary>The module's passages as it loads them.</summary>
     public IEnumerable<ModuleDocument> Passages => Documents.Where(d => d.Kind == DocumentKind.Passage);
@@ -122,14 +133,14 @@ public sealed class ModuleCheckContext
             .ToList();
     }
 
-    private Dictionary<string, IReadOnlyList<RestextEntry>> LoadRestext()
+    private static IReadOnlyDictionary<string, IReadOnlyList<RestextEntry>> LoadRestext(ModuleSource source)
     {
         var restext = new Dictionary<string, IReadOnlyList<RestextEntry>>(StringComparer.Ordinal);
-        foreach (var file in Source.Files.Values.Where(f => IsBaseRestext(f.Path)))
+        foreach (var file in source.Files.Values.Where(f => IsBaseRestext(f.Path)))
         {
             var locale = file.Path[..^".restext".Length];
             var entries = ParseRestext(file).ToList();
-            if (Source.Files.TryGetValue(locale + OverridesSuffix, out var overrides))
+            if (source.Files.TryGetValue(locale + OverridesSuffix, out var overrides))
             {
                 foreach (var entry in ParseRestext(overrides))
                 {

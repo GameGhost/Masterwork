@@ -11,7 +11,7 @@ void PrintUsage()
     Console.Error.WriteLine("Usage:");
     Console.Error.WriteLine("  Masterwork.ModulePacker asset <asset-pack-directory> <output.mwassets>");
     Console.Error.WriteLine("  Masterwork.ModulePacker module <module-directory> <output.mwm> [asset-pack-directory ...]");
-    Console.Error.WriteLine("      Runs the module checks first (see check). The asset-pack directories are read for the checks and the logic lint only; nothing from them is packed.");
+    Console.Error.WriteLine("      Runs the module checks first (see check). The asset-pack directories are read for the checks only; nothing from them is packed.");
     Console.Error.WriteLine("  Masterwork.ModulePacker standalone <module-directory> <output.mwm> <asset-pack-directory> [asset-pack-directory ...]");
     Console.Error.WriteLine("  Masterwork.ModulePacker voices <voice-pack-directory> <output.mwvoices> [--module <module-directory>]");
     Console.Error.WriteLine("      Warns about narration files nothing plays; with --module, also reports each track's coverage of that module.");
@@ -320,19 +320,6 @@ if (mode is "module" or "standalone")
     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
     {
         Console.Error.WriteLine(ex.Message);
-        return 1;
-    }
-
-    var findings = ModuleLogicLint.Check(sourceDir, assetPackDirs);
-    if (findings.Count > 0)
-    {
-        Console.Error.WriteLine($"Not packed: {findings.Count} logic lint finding(s) in {sourceDir}.");
-        Console.Error.WriteLine("Logic must compare restext-sourced values by key, not by their text in one language.");
-        foreach (var finding in findings)
-        {
-            Console.Error.WriteLine($"  - {finding.Message}");
-        }
-
         return 1;
     }
 

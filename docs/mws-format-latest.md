@@ -292,10 +292,10 @@ take the wrong branch. Use one key per logic value, too. Two keys that share the
 text can be translated differently, and then a value stored through one no longer equals the other.
 Values that are never displayed (`'male'`/`'female'`) may stay literal.
 
-`Masterwork.ModulePacker` enforces this when packing a module (`module` and `standalone` modes). It
-reads the `expr`, `if`, `target` and `match` fields of every passage and layout the module loads,
-skipping base passages that `passages-override/` replaces, and fails the pack when either of these
-holds:
+The `compare-by-key` module check enforces this, by default as an error, so packing (`module` and
+`standalone` modes) stops on it (see `docs/module-project.md`). It reads the `expr`, `if`, `target`
+and `match` fields of every passage and layout the module loads, skipping base passages that
+`passages-override/` replaces, and reports either of these:
 
 1. A quoted literal in one of those fields, or a plain `target`/non-numeric `match` value, equals a
    restext value of the module or its asset packs, in any locale.
@@ -303,14 +303,17 @@ holds:
    locale.
 
 Legitimate hits, such as a free-input comparison (`townname == "Transylvania"`) or a passage id that
-happens to equal a restext value, are listed in `logic-lint.allowlist.yaml` at the module root. The
-packer never packages that file, and each failure message names the entry to add:
+happens to equal a restext value, are listed in the check's options in the module's project file.
+Each finding names the entry to add:
 
 ```yaml
-literals:
-- 'Transylvania'
-shared_keys:
-- ['Number_Two_Lower', 'Setup_Number_Two']
+checks:
+  compare-by-key:
+    options:
+      literals:
+      - 'Transylvania'
+      shared_keys:
+      - ['Number_Two_Lower', 'Setup_Number_Two']
 ```
 
 ### Timestamps
