@@ -173,7 +173,8 @@ Only the owner's `suppress:` covers them, and the collision itself isn't reporte
   member, `<PassageId>_<Role>_<digits>` however its number is padded (`run-numbering` checks the
   number), or a random-pool member as above. A numbered shared key is always a finding.
 - **`run-numbering`**: a run is the keys `<PassageId>_<Role>_<digits>` of one stem and role, and its
-  messages name it as the key starts (`ATOW_Preparations_Narrative`). Each
+  messages name it as the key starts (`ATOW_Preparations_Narrative`), adding the passage's real ID
+  when that differs. Each
   number has two digits; the lowest is `01`; there are no gaps and no two keys with the same number;
   and the keys the stem's passage references, taken in document order with each key at its first
   reference, have rising numbers. A key the passage doesn't reference is left out of the order.

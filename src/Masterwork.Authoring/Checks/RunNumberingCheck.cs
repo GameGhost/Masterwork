@@ -27,14 +27,14 @@ public sealed class RunNumberingCheck : IModuleCheck
     {
         var runs = NamingConvention.Keys(module)
             .Where(k => k.IsRunMember)
-            .GroupBy(k => (Stem: k.Stem!, Passage: k.Passage!, Role: k.Parts[0]));
+            .GroupBy(k => (Stem: k.Stem!, Role: k.Parts[0]));
         var issues = new List<CheckIssue>();
         foreach (var run in runs)
         {
             var members = run.Select(k => new Member(k, k.Parts[1], Value(k.Parts[1]))).ToList();
-            var name = $"{run.Key.Stem}_{run.Key.Role}";
+            var name = $"{run.Key.Stem.KeyForm}_{run.Key.Role}";
             CheckNumbers(name, members, issues);
-            CheckReadingOrder(name, members, ReadingOrder(module, run.Key.Passage), issues);
+            CheckReadingOrder(name, members, ReadingOrder(module, run.Key.Stem.PassageId), issues);
         }
 
         return issues;
@@ -111,8 +111,13 @@ public sealed class RunNumberingCheck : IModuleCheck
         return keys;
     }
 
-    private static CheckIssue Issue(Member member, string message) =>
-        new(member.Key.File, member.Key.Line, message + NamingConvention.SeeSection("runs"), member.Key.Passage);
+    // A run member always has a stem. When its key form isn't the passage ID, the message names the passage too.
+    private static CheckIssue Issue(Member member, string message)
+    {
+        var stem = member.Key.Stem!;
+        var passage = stem.IsPassageId ? "" : $" {stem.KeyForm} is the key form of passage ID {stem.PassageId}.";
+        return new(member.Key.File, member.Key.Line, message + passage + NamingConvention.SeeSection("runs"), stem.PassageId);
+    }
 
     private static int Value(string digits) => int.TryParse(digits, out var value) ? value : int.MaxValue;
 

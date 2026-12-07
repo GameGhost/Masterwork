@@ -21,19 +21,19 @@ public sealed class PassageKeyRoleCheck : IModuleCheck
     /// <inheritdoc/>
     public IEnumerable<CheckIssue> Run(ModuleCheckContext module, YamlMappingNode options)
     {
-        foreach (var key in NamingConvention.Keys(module).Where(k => k.Stem is not null))
+        foreach (var key in NamingConvention.Keys(module))
         {
-            if (key.Parts is [var role, ..] && NamingConvention.IsRole(role) || key.IsPoolMember)
+            if (key.Stem is not { } stem || key.Parts is [var role, ..] && NamingConvention.IsRole(role) || key.IsPoolMember)
             {
                 continue;
             }
 
             var found = key.Parts.Length == 0 ? "nothing follows it" : $"'{key.Parts[0]}' isn't a role word";
             yield return new CheckIssue(key.File, key.Line,
-                $"{key.Key} starts with {key.StemPhrase}, but {found}. A passage key is " +
+                $"{key.Key} starts with {stem.Phrase}, but {found}. A passage key is " +
                 $"<PassageId>_<Role>[_<Detail>], its role one of {NamingConvention.RoleList}." +
                 NamingConvention.SeeSection("passage-keys"),
-                key.Passage);
+                stem.PassageId);
         }
     }
 }

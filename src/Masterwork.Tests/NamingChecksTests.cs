@@ -147,6 +147,7 @@ public sealed class NamingChecksTests
         var finding = Assert.Single(findings);
         Assert.Equal(2, finding.Line);
         Assert.Contains("Hall_Narrative_02 is read after Hall_Narrative_03", finding.Message);
+        Assert.DoesNotContain("key form", finding.Message);
     }
 
     [Fact]
@@ -201,6 +202,7 @@ public sealed class NamingChecksTests
         Assert.Equal(
             [(1, $"The run {keyForm}_Narrative is numbered in the order"), (2, $"{keyForm}_Narrative_02 is missing")],
             misnumbered.Select(f => (f.Line, Fragment(f.Message, $"{keyForm}_Narrative_02 is missing", $"The run {keyForm}_Narrative is numbered in the order"))));
+        Assert.All(misnumbered, f => Assert.Contains($"{keyForm} is the key form of passage ID {id}.", f.Message));
         Assert.Empty(Run(new RunNumberingCheck(), Restext($"{keyForm}_Narrative_01=One.\n{keyForm}_Narrative_03=Three."),
             Passage(id, header: "suppress:\n- run-numbering\n")));
     }
