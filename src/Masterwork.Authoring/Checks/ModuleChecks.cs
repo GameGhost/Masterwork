@@ -4,5 +4,5 @@ namespace Masterwork.Authoring.Checks;
 public static class ModuleChecks
 {
     /// <summary>Every module check, in the order they run.</summary>
-    public static IReadOnlyList<IModuleCheck> All { get; } = [];
+    public static IReadOnlyList<IModuleCheck> All { get; } = [new UndeclaredVariableCheck(), new CompareByKeyCheck()];
 }
