@@ -152,9 +152,17 @@ to its section there.
 **Keys.** The three key checks read every restext key of the module, in every locale, once each. A key
 is reported at its entry in the default locale's restext, or in the first other locale (by name) when
 the default locale doesn't have it. An asset pack's keys aren't checked. A key's **stem** is the
-longest ID of a passage the module loads that the key equals or continues with `_`. A key with a stem
-is a passage key, and that passage's `suppress:` covers the key's findings. A key without one is a
-shared key, and no passage can suppress its findings.
+longest **key form** of a passage ID the module loads that the key equals or continues with `_`. A
+passage ID's key form is the ID written as a key, as the extractor writes it: each character outside
+`[A-Za-z0-9_]` becomes `_`, and an ID that starts with a digit gets a `_` in front, so
+`ATOW-Preparations` → `ATOW_Preparations_Title` and `9Note` → `_9Note_Narrative`. An ID that's already
+a valid key is its own key form. A key with a stem is a passage key of the passage with that ID, and
+that passage's `suppress:` covers the key's findings; a finding names the passage by its real ID. A key
+without one is a shared key, and no passage can suppress its findings.
+
+When two loaded passage IDs have the same key form, the one already written as that key form owns its
+keys (`A_B` over `A-B`); when neither is (`A-B` and `A B`), the first in ordinal order does (`A B`).
+Only the owner's `suppress:` covers them, and the collision itself isn't reported.
 
 - **`passage-key-role`**: a passage key's stem is followed by `_` and a role word: `Title`,
   `Subtitle`, `Heading`, `Narrative`, `Directive`, `Click`, `Choice`, `Prompt` or `Button`, spelled
@@ -164,7 +172,8 @@ shared key, and no passage can suppress its findings.
 - **`numbered-key`**: a key that ends in a digit (after its stem, for a passage key) is either a run
   member, `<PassageId>_<Role>_<digits>` however its number is padded (`run-numbering` checks the
   number), or a random-pool member as above. A numbered shared key is always a finding.
-- **`run-numbering`**: a run is the keys `<PassageId>_<Role>_<digits>` of one stem and role. Each
+- **`run-numbering`**: a run is the keys `<PassageId>_<Role>_<digits>` of one stem and role, and its
+  messages name it as the key starts (`ATOW_Preparations_Narrative`). Each
   number has two digits; the lowest is `01`; there are no gaps and no two keys with the same number;
   and the keys the stem's passage references, taken in document order with each key at its first
   reference, have rising numbers. A key the passage doesn't reference is left out of the order.
@@ -211,7 +220,7 @@ suppress:
 
 - It applies to the whole passage, never to a single node.
 - It covers findings in that passage's nodes, plus findings for restext keys whose stem is that
-  passage's ID.
+  passage's ID written as a key (`ATOW-Preparations` covers `ATOW_Preparations_Title`).
 - Findings about a variable are reported at its declaration in `_variables.yaml`, so no passage can
   suppress them.
 - Only the passage as it loads counts: `suppress:` in a base passage an override replaces does

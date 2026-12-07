@@ -86,6 +86,7 @@ public sealed class NamingChecksTests
         Assert.Equal([4, 5, 6, 7], findings.Select(f => f.Line));
         Assert.All(findings, f => Assert.Equal(("numbered-key", CheckSeverity.Warning), (f.Check, f.Severity)));
         Assert.Contains("Only a run is numbered", findings[1].Message);
+        Assert.Contains("Its passage ID Hall isn't followed by", findings[1].Message);
         Assert.Contains("docs/naming-convention.md#runs", findings[1].Message);
         Assert.Contains("docs/naming-convention.md#random-pools", findings[0].Message);
     }
@@ -157,6 +158,88 @@ public sealed class NamingChecksTests
             """), Passage("_9note", header: "suppress:\n- run-numbering\n"));
 
         Assert.Empty(findings);
+    }
+
+    [Theory]
+    [InlineData("9Note", "_9Note")]
+    [InlineData("ATOW-Preparations", "ATOW_Preparations")]
+    [InlineData("Variable List CoD", "Variable_List_CoD")]
+    public void AKeyUnderAPassageIdWrittenAsAKey_IsThatPassagesKey(string id, string keyForm)
+    {
+        var restext = Restext($"""
+            {keyForm}_Narrative=Fine.
+            {keyForm}_003=Numbered without a role.
+            """);
+
+        var roleFinding = Assert.Single(Run(new PassageKeyRoleCheck(), restext, Passage(id)));
+        Assert.Equal(2, roleFinding.Line);
+        Assert.Contains($"starts with {keyForm}, the key form of passage ID {id}, but '003'", roleFinding.Message);
+        var numberedFinding = Assert.Single(Run(new NumberedKeyCheck(), restext, Passage(id)));
+        Assert.Contains($"{keyForm}, the key form of passage ID {id}", numberedFinding.Message);
+        Assert.DoesNotContain("shared key", numberedFinding.Message);
+
+        Assert.Empty(Run(new PassageKeyRoleCheck(), restext, Passage(id, header: "suppress:\n- passage-key-role\n")));
+        Assert.Empty(Run(new NumberedKeyCheck(), restext, Passage(id, header: "suppress:\n- numbered-key\n")));
+    }
+
+    [Theory]
+    [InlineData("9Note", "_9Note")]
+    [InlineData("ATOW-Preparations", "ATOW_Preparations")]
+    [InlineData("Variable List CoD", "Variable_List_CoD")]
+    public void ARunUnderAPassageIdWrittenAsAKey_IsReadInThatPassage_AndNamedInKeyForm(string id, string keyForm)
+    {
+        var conforming = Run(new RunNumberingCheck(), Restext($"""
+            {keyForm}_Narrative_01=One.
+            {keyForm}_Narrative_02=Two.
+            """), Passage(id, Texts($"{keyForm}_Narrative_01", $"{keyForm}_Narrative_02")));
+        var misnumbered = Run(new RunNumberingCheck(), Restext($"""
+            {keyForm}_Narrative_01=One.
+            {keyForm}_Narrative_03=Three.
+            """), Passage(id, Texts($"{keyForm}_Narrative_03", $"{keyForm}_Narrative_01")));
+
+        Assert.Empty(conforming);
+        Assert.Equal(
+            [(1, $"The run {keyForm}_Narrative is numbered in the order"), (2, $"{keyForm}_Narrative_02 is missing")],
+            misnumbered.Select(f => (f.Line, Fragment(f.Message, $"{keyForm}_Narrative_02 is missing", $"The run {keyForm}_Narrative is numbered in the order"))));
+        Assert.Empty(Run(new RunNumberingCheck(), Restext($"{keyForm}_Narrative_01=One.\n{keyForm}_Narrative_03=Three."),
+            Passage(id, header: "suppress:\n- run-numbering\n")));
+    }
+
+    [Fact]
+    public void AKeysStem_IsTheLongestKeyFormItStartsWith()
+    {
+        var findings = Run(new PassageKeyRoleCheck(), Restext("""
+            Setup_Player_Count_Title=How many players?
+            Setup_Player_Greeting=Welcome.
+            """), Passage("Setup-Player"), Passage("Setup-Player Count"));
+
+        var finding = Assert.Single(findings);
+        Assert.Equal(2, finding.Line);
+        Assert.Contains("Setup_Player, the key form of passage ID Setup-Player,", finding.Message);
+    }
+
+    [Theory]
+    [InlineData("A-B", "A_B")]
+    [InlineData("A_B", "A-B")]
+    public void OfTwoPassageIdsWithTheSameKeyForm_TheOneWrittenThatWayOwnsTheKeys(string first, string second)
+    {
+        var restext = Restext("A_B_001=Numbered without a role.");
+
+        var finding = Assert.Single(Run(new PassageKeyRoleCheck(), restext, Passage(first), Passage(second)));
+        Assert.Contains("the passage ID A_B,", finding.Message);
+        Assert.Empty(Run(new PassageKeyRoleCheck(), restext, Passage("A_B", header: "suppress:\n- passage-key-role\n"), Passage("A-B")));
+        Assert.Single(Run(new PassageKeyRoleCheck(), restext, Passage("A_B"), Passage("A-B", header: "suppress:\n- passage-key-role\n")));
+    }
+
+    [Fact]
+    public void OfTwoPassageIdsWithTheSameKeyForm_NeitherWrittenThatWay_TheFirstInOrdinalOrderOwnsTheKeys()
+    {
+        var restext = Restext("A_B_001=Numbered without a role.");
+
+        var finding = Assert.Single(Run(new PassageKeyRoleCheck(), restext, Passage("A-B"), Passage("A B")));
+        Assert.Contains("the key form of passage ID A B,", finding.Message);
+        Assert.Empty(Run(new PassageKeyRoleCheck(), restext, Passage("A-B"), Passage("A B", header: "suppress:\n- passage-key-role\n")));
+        Assert.Single(Run(new PassageKeyRoleCheck(), restext, Passage("A-B", header: "suppress:\n- passage-key-role\n"), Passage("A B")));
     }
 
     [Fact]

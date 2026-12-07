@@ -34,11 +34,12 @@ public sealed class NumberedKeyCheck : IModuleCheck
                              number.All(char.IsAsciiDigit);
             var what = key.Stem is null ? "It's a shared key, and a shared key is never numbered"
                 : paddedPool ? "A random pool's members are numbered from 1 without padding"
-                : $"Its passage ID {key.Stem} isn't followed by <Role>_<NN> or <Pool>_<N>";
+                : key.Stem == key.Passage ? $"Its passage ID {key.Passage} isn't followed by <Role>_<NN> or <Pool>_<N>"
+                : $"It starts with {key.StemPhrase}, which isn't followed by <Role>_<NN> or <Pool>_<N>";
             yield return new CheckIssue(key.File, key.Line,
                 $"{key.Key} ends in a number. Only a run is numbered, as <PassageId>_<Role>_<NN>, or a random pool's member, " +
                 $"as <PassageId>_<Pool>_<N>. {what}." + NamingConvention.SeeSection(paddedPool ? "random-pools" : "runs"),
-                key.Stem);
+                key.Passage);
         }
     }
 }

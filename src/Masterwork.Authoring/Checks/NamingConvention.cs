@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Masterwork.ModuleFormat;
 using YamlDotNet.RepresentationModel;
 
 namespace Masterwork.Authoring.Checks;
@@ -8,11 +9,23 @@ namespace Masterwork.Authoring.Checks;
 /// <param name="File">The restext file it's reported in: the default locale's when it has the key.</param>
 /// <param name="Line">The 1-based line of its entry in <paramref name="File"/>.</param>
 /// <param name="Stem">
-/// The passage ID the key starts with (the longest that matches), or null for a shared key. A key
-/// starts with a passage ID when it equals it or continues it with <c>_</c>.
+/// The key form of a passage ID (<see cref="RestextKeys.FromPassageId"/>) the key starts with, the
+/// longest that matches, as written in the key; or null for a shared key. A key starts with a key form
+/// when it equals it or continues it with <c>_</c>.
 /// </param>
-internal sealed record NamedKey(string Key, string File, int Line, string? Stem)
+/// <param name="Passage">
+/// The real ID of the passage <paramref name="Stem"/> is the key form of, which reads the key and whose
+/// <c>suppress:</c> covers it; or null for a shared key. It differs from the stem when the ID isn't a
+/// valid key: <c>9Note</c>'s keys start <c>_9Note</c>.
+/// </param>
+internal sealed record NamedKey(string Key, string File, int Line, string? Stem, string? Passage)
 {
+    /// <summary>
+    /// The stem and its passage for a message: <c>the passage ID Hall</c>, or
+    /// <c>_9Note, the key form of passage ID 9Note</c> when the two differ. Empty for a shared key.
+    /// </summary>
+    public string StemPhrase => Stem is null ? "" : Stem == Passage ? $"the passage ID {Passage}" : $"{Stem}, the key form of passage ID {Passage}";
+
     /// <summary>The <c>_</c>-separated parts after the stem and its <c>_</c>: empty for a shared key or a key that is only its stem.</summary>
     public string[] Parts => Stem is null || Tail.Length == 0 ? [] : Tail.Split('_');
 
@@ -57,8 +70,8 @@ internal static partial class NamingConvention
     /// </summary>
     public static List<NamedKey> Keys(ModuleCheckContext module)
     {
-        // Longest first, so a key takes the longest passage ID it starts with.
-        var passageIds = PassageIds(module).OrderByDescending(id => id.Length).ToList();
+        // Longest first, so a key takes the longest key form it starts with.
+        var stems = PassagesByKeyForm(module).OrderByDescending(s => s.Key.Length).ToList();
         var locales = module.Restext.Keys
             .OrderBy(l => l == module.DefaultLocale ? 0 : 1)
             .ThenBy(l => l, StringComparer.Ordinal);
@@ -68,14 +81,24 @@ internal static partial class NamingConvention
         {
             if (seen.Add(entry.Key))
             {
-                var stem = passageIds.FirstOrDefault(id =>
-                    entry.Key.StartsWith(id, StringComparison.Ordinal) && (entry.Key.Length == id.Length || entry.Key[id.Length] == '_'));
-                keys.Add(new NamedKey(entry.Key, entry.File, entry.Line, stem));
+                var (stem, passage) = stems.FirstOrDefault(s =>
+                    entry.Key.StartsWith(s.Key, StringComparison.Ordinal) && (entry.Key.Length == s.Key.Length || entry.Key[s.Key.Length] == '_'));
+                keys.Add(new NamedKey(entry.Key, entry.File, entry.Line, stem, passage));
             }
         }
 
         return keys;
     }
+
+    // Each loaded passage ID's key form and the ID that owns it. Of IDs with the same key form, the one
+    // already written that way owns it (A_B over A-B), else the first in ordinal order (A B over A-B).
+    private static Dictionary<string, string> PassagesByKeyForm(ModuleCheckContext module) =>
+        PassageIds(module)
+            .GroupBy(RestextKeys.FromPassageId, StringComparer.Ordinal)
+            .ToDictionary(
+                g => g.Key,
+                g => g.Contains(g.Key, StringComparer.Ordinal) ? g.Key : g.Order(StringComparer.Ordinal).First(),
+                StringComparer.Ordinal);
 
     /// <summary>The IDs of the passages the module loads.</summary>
     public static HashSet<string> PassageIds(ModuleCheckContext module) =>

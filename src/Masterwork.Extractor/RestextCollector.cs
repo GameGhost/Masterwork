@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Masterwork.ModuleFormat;
 
 namespace Masterwork.Extractor;
 
@@ -82,7 +83,7 @@ public sealed partial class RestextCollector
     // so {varName} patterns in documentation text don't prevent RestoreNonTemplateAssignments.
     public void CollectPassage(string passageId, string fileName, Dictionary<string, object?> passageDict, bool isTemplate = true)
     {
-        _passageId = SanitizeForRestextKey(passageId);
+        _passageId = RestextKeys.FromPassageId(passageId);
         _counter = 1;
         _current = [];
 
@@ -253,7 +254,7 @@ public sealed partial class RestextCollector
     {
         foreach (var (passageId, dict) in passages)
         {
-            _passageId = SanitizeForRestextKey(passageId);
+            _passageId = RestextKeys.FromPassageId(passageId);
             ScanConditionLiteralsInNodeList(dict.GetValueOrDefault("nodes"));
         }
     }
@@ -978,22 +979,6 @@ public sealed partial class RestextCollector
         s.Any(char.IsLetterOrDigit) || PlaceholderRegex().IsMatch(s);
 
     // ── Helpers ────────────────────────────────────────────────────────────
-
-    // Restext keys must match [a-zA-Z_][a-zA-Z0-9_]* (RestextResolver's restext://Key regex
-    // requires exactly this shape). Passage IDs themselves are left untouched everywhere else —
-    // navigation targets, file names, etc. all still use the raw Cradle-derived ID, spaces/hyphens
-    // and all — this sanitization applies only to the passage-ID prefix used when building a
-    // restext key, so a key derived from e.g. "TCOD-TownName" or "TITLE SCREEN" is well-formed.
-    private static string SanitizeForRestextKey(string passageId)
-    {
-        var sanitized = InvalidKeyCharRegex().Replace(passageId, "_");
-        return sanitized.Length > 0 && (char.IsAsciiLetter(sanitized[0]) || sanitized[0] == '_')
-            ? sanitized
-            : "_" + sanitized;
-    }
-
-    [GeneratedRegex(@"[^A-Za-z0-9_]")]
-    private static partial Regex InvalidKeyCharRegex();
 
     // A single {var} reference with no other content — skip extraction.
     private static readonly Regex SingleVarRegex = SingleVarPattern();

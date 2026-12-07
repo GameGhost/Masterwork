@@ -259,7 +259,7 @@ The `en-US.restext` path shown is relative to `<passages-out-dir>` — it become
 
 ### Restext key format
 
-Keys are `{PassageId}_{NNN}` — passage ID + underscore + 3-digit counter starting at 001, reset per passage. Keys are stable across re-extractions as long as the passage content and order are unchanged.
+Keys are `{PassageId}_{NNN}`: the passage ID's key form, an underscore and a 3-digit counter starting at 001, reset per passage. The key form (`RestextKeys.FromPassageId`) turns each character outside `[A-Za-z0-9_]` into `_` and puts a `_` in front of an ID that starts with a digit, so `ATOW-Preparations` gives `ATOW_Preparations_001` and `9Note` gives `_9Note_001`; the naming checks match keys to passages by the same rule (`docs/naming-convention.md`). Keys are stable across re-extractions as long as the passage content and order are unchanged.
 
 ### Strings extracted
 

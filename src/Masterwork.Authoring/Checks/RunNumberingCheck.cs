@@ -27,14 +27,14 @@ public sealed class RunNumberingCheck : IModuleCheck
     {
         var runs = NamingConvention.Keys(module)
             .Where(k => k.IsRunMember)
-            .GroupBy(k => (Stem: k.Stem!, Role: k.Parts[0]));
+            .GroupBy(k => (Stem: k.Stem!, Passage: k.Passage!, Role: k.Parts[0]));
         var issues = new List<CheckIssue>();
         foreach (var run in runs)
         {
             var members = run.Select(k => new Member(k, k.Parts[1], Value(k.Parts[1]))).ToList();
             var name = $"{run.Key.Stem}_{run.Key.Role}";
             CheckNumbers(name, members, issues);
-            CheckReadingOrder(name, members, ReadingOrder(module, run.Key.Stem), issues);
+            CheckReadingOrder(name, members, ReadingOrder(module, run.Key.Passage), issues);
         }
 
         return issues;
@@ -112,7 +112,7 @@ public sealed class RunNumberingCheck : IModuleCheck
     }
 
     private static CheckIssue Issue(Member member, string message) =>
-        new(member.Key.File, member.Key.Line, message + NamingConvention.SeeSection("runs"), member.Key.Stem);
+        new(member.Key.File, member.Key.Line, message + NamingConvention.SeeSection("runs"), member.Key.Passage);
 
     private static int Value(string digits) => int.TryParse(digits, out var value) ? value : int.MaxValue;
 

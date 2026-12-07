@@ -313,7 +313,7 @@ public class ModuleLoaderTests
         Assert.Equal("Brand new line", module.Locale["Start_003"]);
     }
 
-    // RestextCollector.SanitizeForRestextKey prepends '_' to a restext key when the source
+    // RestextKeys.FromPassageId prepends '_' to a restext key when the source
     // passage_id doesn't start with a letter (e.g. "1sttime-Suspicion" → "_1sttime_Suspicion_001").
     // RestextResolver's own restext://Key regex must accept that shape too, or the reference is
     // left unresolved as a literal "restext://..." string in the rendered passage.

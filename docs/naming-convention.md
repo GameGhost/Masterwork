@@ -9,7 +9,7 @@ mechanical parts of it. The rest is left to review: see
 
 A key has one of two shapes:
 
-- A **passage key** belongs to one passage and starts with that passage's ID.
+- A **passage key** belongs to one passage and starts with that passage's ID, written as a key.
 - A **shared key** isn't tied to one passage: it's used by several, or it's a logic value. It
   starts with the string's role or the game noun it names.
 
@@ -19,9 +19,19 @@ A key has one of two shapes:
 <PassageId>_<Role>[_<Detail>]
 ```
 
-The stem is the passage ID exactly as written, case included, and never a description of what the
+The stem is the passage ID written as a key, case included, and never a description of what the
 passage is about: `RumorCreep_Title`, not `TownRumor_Title`. A detail is optional and says what tells
 this string apart from the passage's other strings of the same role: `RumorCreep_Click_Return`.
+
+A key can hold only ASCII letters, digits and `_`, and can't start with a digit, so a passage ID that
+breaks those rules is written in its **key form**: each other character becomes `_`, and an ID that
+starts with a digit gets a `_` in front. `ATOW-Preparations` gives `ATOW_Preparations_Title`,
+`Variable List CoD` gives `Variable_List_CoD_Title`, and `9Note` gives `_9Note_Narrative`. That's
+how the extractor writes them. An ID that's already a valid key is its own key form.
+
+Two passage IDs can have the same key form, such as `A_B` and `A-B`. The keys then belong to the ID
+that's already written that way (`A_B`), or, when neither is (`A-B` and `A B`), to the first in
+ordinal order (`A B`, since a space sorts before `-`). Give such passages IDs whose key forms differ.
 
 #### Role words
 
@@ -151,7 +161,7 @@ apart. A module raises them to `error` in its project file once its names follow
 
 | Check | Enforces |
 |---|---|
-| `passage-key-role` | A key that starts with a passage ID (the longest one that matches) follows it with a role word, unless it has a random-pool member's shape. |
+| `passage-key-role` | A key that starts with a passage ID's key form (the longest one that matches) follows it with a role word, unless it has a random-pool member's shape. |
 | `numbered-key` | A key that ends in digits is a run member (`<PassageId>_<Role>_<NN>`) or a random-pool member (`<PassageId>_<Pool>_<N>`, unpadded). |
 | `run-numbering` | A run's numbers have two digits, start at `01`, have no gaps or repeats, and follow the order its passage reads them. |
 | `variable-camel-case` | A declared variable is camelCase, apart from the `_next`, `_next2` and `_submitted` suffixes and reserved `_` names. |
@@ -171,6 +181,6 @@ These parts are left to review, because a tool can't tell them apart:
   declarations in `_variables.yaml` and `variables/`.
 - **Logic values and near-identical shared keys**, which are shared keys like any other to a tool.
 
-A key finding names the passage its stem is, so that passage's `suppress:` can exempt it, for
-example in a passage that's never shown in play. A variable finding is reported at the variable's
-declaration, and no passage can suppress it.
+A key finding names the passage its stem is the key form of, by the passage's real ID, so that
+passage's `suppress:` can exempt it, for example in a passage that's never shown in play. A variable
+finding is reported at the variable's declaration, and no passage can suppress it.
