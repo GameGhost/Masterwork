@@ -76,6 +76,11 @@ public sealed class ModuleCheckContext
         var manifest = Source.Files.TryGetValue("manifest.yaml", out var manifestFile) ? Parse(manifestFile).FirstOrDefault() : null;
         var passagesFolder = (manifest is null ? null : Scalar(manifest, "passages")) ?? "passages";
         var overridesFolder = (manifest is null ? null : Scalar(manifest, "passages_override")) ?? "passages-override";
+        if (!Source.Files.Keys.Any(p => p.StartsWith(passagesFolder.TrimEnd('/') + "/", StringComparison.Ordinal)))
+        {
+            // Without a passages folder the app reads passages from the module root.
+            passagesFolder = "";
+        }
 
         var documents = new List<ModuleDocument>();
         if (manifest is not null)
@@ -205,7 +210,7 @@ public sealed class ModuleCheckContext
 
     private static bool InFolder(string path, string folder, string extension)
     {
-        var prefix = folder.TrimEnd('/') + "/";
+        var prefix = folder.Length == 0 ? "" : folder.TrimEnd('/') + "/";
         return path.StartsWith(prefix, StringComparison.Ordinal) && path.IndexOf('/', prefix.Length) < 0 &&
                path.EndsWith(extension, StringComparison.OrdinalIgnoreCase);
     }

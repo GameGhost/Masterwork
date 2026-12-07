@@ -71,7 +71,7 @@ public static class CheckCommand
         var listOut = json == "-" ? stderr : stdout;
         foreach (var finding in report.Findings)
         {
-            listOut.WriteLine($"{Where(finding)}: {Severity(finding.Severity)} {finding.Check}: {finding.Message}");
+            listOut.WriteLine($"{Where(finding)}: {SeverityLabel(finding.Severity)} {finding.Check}: {finding.Message}");
         }
 
         listOut.WriteLine($"{report.ModuleId}: {Count(report.Errors, "error")}, {Count(report.Warnings, "warning")}.");
@@ -128,7 +128,7 @@ public static class CheckCommand
         : finding.Line > 0 ? $"{finding.File}:{finding.Line}"
         : finding.File;
 
-    private static string Severity(CheckSeverity severity) => severity == CheckSeverity.Error ? "error" : "warning";
+    private static string SeverityLabel(CheckSeverity severity) => severity == CheckSeverity.Error ? "error" : "warning";
 
     private static string Count(int count, string noun) => $"{count} {noun}{(count == 1 ? "" : "s")}";
 
@@ -137,7 +137,7 @@ public static class CheckCommand
         module = report.ModuleId,
         passed = !report.HasErrors,
         counts = new { errors = report.Errors, warnings = report.Warnings },
-        findings = report.Findings.Select(f => new { check = f.Check, severity = Severity(f.Severity), file = f.File, line = f.Line, message = f.Message }),
+        findings = report.Findings.Select(f => new { check = f.Check, severity = SeverityLabel(f.Severity), file = f.File, line = f.Line, message = f.Message }),
     }, JsonOptions);
 
     private static int UsageError(TextWriter stderr, string message)

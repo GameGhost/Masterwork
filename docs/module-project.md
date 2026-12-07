@@ -73,7 +73,8 @@ Checks see the module as it loads, overrides applied first:
 
 - A base passage that a passage of the same `passage_id` in the overrides folder replaces is never
   checked. The passage and override folders are the manifest's `passages` and `passages_override`,
-  `passages/` and `passages-override/` by default.
+  `passages/` and `passages-override/` by default. Without a passages folder, passages are read from
+  the module root, as the app reads them.
 - Each locale's restext is its `{locale}.restext` with `{locale}.overrides.restext` laid over it.
 - Only files directly in `passages/`, `passages-override/`, `layouts/` and `variables/` count, as in
   the app. `.source/` is never checked.

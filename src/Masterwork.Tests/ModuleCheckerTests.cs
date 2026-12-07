@@ -192,6 +192,24 @@ public sealed class ModuleCheckerTests
     }
 
     [Fact]
+    public void WithoutAPassagesFolder_PassagesAtTheModuleRootLoad_AsInTheApp()
+    {
+        ModuleCheckContext? seen = null;
+        var check = new FakeCheck("look", CheckSeverity.Warning, m => { seen = m; return []; });
+        var module = new ModuleSource("test.checks",
+        [
+            new SourceFile("manifest.yaml", "id: 'test.checks'\n"),
+            new SourceFile("start.mws.yaml", Passage("Start")),
+            new SourceFile("passages-override/start.mws.yaml", Passage("Start")),
+            new SourceFile("hall.mws.yaml", Passage("Hall")),
+        ]);
+
+        ModuleChecker.Run(module, [], [check]);
+
+        Assert.Equal(["hall.mws.yaml", "passages-override/start.mws.yaml"], seen!.Passages.Select(d => d.File));
+    }
+
+    [Fact]
     public void ChecksSeeEachLocalesRestext_WithItsOverridesApplied()
     {
         ModuleCheckContext? seen = null;

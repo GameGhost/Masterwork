@@ -317,7 +317,7 @@ if (mode is "module" or "standalone")
             return 1;
         }
     }
-    catch (InvalidDataException ex)
+    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
     {
         Console.Error.WriteLine(ex.Message);
         return 1;
