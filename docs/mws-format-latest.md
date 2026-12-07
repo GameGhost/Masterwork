@@ -51,6 +51,7 @@ nodes:
 | `location` | object | no | Location shown in app header. Fields: `name` (string), `icon` (asset URI) |
 | `check_progress` | string | no | `passage_id` that must have been visited before this passage is valid to render |
 | `audio` | object | no | Background-music override and an on-display sound for this passage — see §6 "Audio" below |
+| `suppress` | list of strings | no | Module check ids this passage exempts itself from, such as `[undeclared-variable]`. Read only by the module checks at design time; the engine ignores it and packing leaves it in place. Its scope and rules are in `docs/module-project.md`. Added to v0.6 without a version bump |
 
 For `hub`/`narration`/`introduction` passages, the extractor recognizes a leading bold-styled text block as the
 passage's heading rather than emitting it as ordinary body text, per these rules: a single bold

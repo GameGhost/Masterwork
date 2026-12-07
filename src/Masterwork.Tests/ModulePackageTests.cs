@@ -190,6 +190,7 @@ public class ModulePackageTests
             File.WriteAllText(Path.Combine(dir, "README.md"), "# Module readme");
             File.WriteAllText(Path.Combine(dir, "VIEW-REQUIREMENTS.md"), "# View requirements");
             File.WriteAllText(Path.Combine(dir, ModuleLogicLint.AllowlistFileName), "literals: []");
+            File.WriteAllText(Path.Combine(dir, "module.mwproj"), "format: 'mwproj/0.1'");
 
             var bytes = ModulePackage.WriteToBytes(dir);
 
@@ -199,6 +200,7 @@ public class ModulePackageTests
             Assert.DoesNotContain(archive.Entries, e => e.FullName.Equals("README.md", StringComparison.OrdinalIgnoreCase));
             Assert.DoesNotContain(archive.Entries, e => e.FullName.Equals("VIEW-REQUIREMENTS.md", StringComparison.OrdinalIgnoreCase));
             Assert.DoesNotContain(archive.Entries, e => e.FullName.Equals(ModuleLogicLint.AllowlistFileName, StringComparison.OrdinalIgnoreCase));
+            Assert.DoesNotContain(archive.Entries, e => e.FullName.EndsWith(".mwproj", StringComparison.OrdinalIgnoreCase));
             // Confirm the package isn't just empty — other root content still made it in.
             Assert.Contains(archive.Entries, e => e.FullName.Equals("manifest.yaml", StringComparison.OrdinalIgnoreCase));
         }

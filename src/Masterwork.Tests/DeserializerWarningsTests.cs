@@ -176,6 +176,21 @@ public class DeserializerWarningsTests
     }
 
     [Fact]
+    public void SuppressHeaderField_IsKnown_SoItLogsNoWarning()
+    {
+        var (_, warnings) = LoadOne("""
+            format: 'mws/0.6'
+            passage_id: 'P1'
+            suppress:
+            - undeclared-variable
+            layout: 'narration'
+            nodes: []
+            """);
+
+        Assert.DoesNotContain(warnings.Items, w => w.Kind == "unmatched_field");
+    }
+
+    [Fact]
     public void UnmatchedNodeField_LogsWarning()
     {
         var (_, warnings) = LoadOne("""

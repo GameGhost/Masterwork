@@ -1,0 +1,8 @@
+namespace Masterwork.Authoring.Checks;
+
+/// <summary>The module checks the packer runs and a project file can name.</summary>
+public static class ModuleChecks
+{
+    /// <summary>Every module check, in the order they run.</summary>
+    public static IReadOnlyList<IModuleCheck> All { get; } = [];
+}
