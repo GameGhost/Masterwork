@@ -287,8 +287,9 @@ internal static partial class ModuleScanner
     private static SourceLocation Location(ModuleScan scan, SourceFile file, int offset) =>
         new(scan.ModuleId, file.Path, LineOf(file.Text, offset));
 
+    /// <summary>A `restext://` reference; group 1 is the key.</summary>
     [GeneratedRegex(@"restext://([A-Za-z0-9_-]+)")]
-    private static partial Regex RestextReference();
+    internal static partial Regex RestextReference();
 
     [GeneratedRegex(@"^#\s*\.\./\S+\.restext:\d+\s*\|\s*""(?<text>.*?)""?\s*$")]
     private static partial Regex RestextPreview();

@@ -112,5 +112,109 @@ Each map is checked before anything is written, against the modules as they were
 
 The last two report only what the rename broke: a problem a module already had isn't counted.
 
-The behaviour check, replaying recorded playthroughs on the renamed modules, is separate: see
-*Record/replay* (GameGhost/Masterwork#71).
+These checks compare the text of the modules. Whether players still see the same thing is the
+behaviour check's job, below.
+
+## Behaviour check: record and replay
+
+`record` plays a module and writes a **trace**: what the player saw and what the module stored at
+every step. `replay` plays the same choices on the module after a change, and fails on any
+difference. A rename must replay byte for byte. The library code lives in `Masterwork.Authoring`
+(`Traces/`), so the module logic review can reuse it with its own expected differences.
+
+### Workflow
+
+Traces aren't committed (`*.trace.gz` is gitignored). Record from the commit before the change, in a
+worktree of the modules repo, then replay on the working tree. Use the same build of the tools for
+both, since an engine change also shows up as a difference.
+
+```powershell
+git -C ..\Masterwork-Modules worktree add ..\modules-before HEAD
+$before = '..\modules-before'
+foreach ($m in 'a-time-of-war', 'cost-of-disease', 'fear-of-the-unknown', 'my-fathers-work-template') {
+  dotnet run --project src\Masterwork.ModulePacker -- record "$before\$m" "$before\mwf-common-assets" --out "$env:TEMP\traces\$m.trace.gz"
+}
+
+# Apply the change to the working tree, e.g. the rename:
+dotnet run --project src\Masterwork.ModulePacker -- rename ..\Masterwork-Modules\renames\03-board.yaml ...
+
+foreach ($m in 'a-time-of-war', 'cost-of-disease', 'fear-of-the-unknown', 'my-fathers-work-template') {
+  dotnet run --project src\Masterwork.ModulePacker -- replay "$env:TEMP\traces\$m.trace.gz" `
+    "..\Masterwork-Modules\$m" ..\Masterwork-Modules\mwf-common-assets --map ..\Masterwork-Modules\renames\03-board.yaml
+}
+git -C ..\Masterwork-Modules worktree remove ..\modules-before
+```
+
+For a rename, `--map` names the maps applied since the recording: a file, or a directory of maps
+applied in name order, and it may repeat. Each module reads its own per-module entries.
+
+### `record`
+
+```
+record <module-directory> [asset-pack-directory …] --out <trace> [--locale <locale> …] [--walks <n>] [--max-steps <n>]
+```
+
+| Option | Effect |
+|---|---|
+| `<asset-pack-directory>…` | The asset packs the module depends on, matched by manifest id. A missing dependency is an error; packs it doesn't depend on are ignored. |
+| `--out` | The trace to write: gzipped JSON Lines. |
+| `--locale` | Records only this locale; repeat for several. By default every locale the module ships (`en-US` and `fr` for the canonical modules). |
+| `--walks` | Random walks per locale, default 25. |
+| `--max-steps` | The most choices one walk makes, default 400. |
+
+Per locale, the module is loaded the way the app loads an installed module (its manifest's `entry`,
+restext falling back to the default locale's and then the asset packs'), and:
+
+1. **Walk** `n` starts a session with master seed `n` and, at each step, takes a choice picked by a
+   `Random(n)`: a link that goes somewhere or runs an `onclick`, or accepting a popup, including
+   links and popups inside a popup. It stops at game over, when nothing can be chosen, when a choice
+   throws (the error is recorded), or after `--max-steps` choices.
+2. Before each choice, every showing input is filled by a fixed policy: the first option of a
+   choice, the lowest allowed number (2 when there's no minimum), an unchecked box, and `P1`, `P2`, …
+   for text, counted per walk.
+3. **Every passage** is then rendered once from the initial state (seed 1), so passages no walk
+   reached are still covered. It records output and state like a step, or the error if it throws.
+
+At each step the trace holds the **output** and the **state**:
+
+- **Output** is what the player sees: every property of the render, with one value per line. It
+  leaves out the deferred logic a render carries, a link's `onclick` and a popup's `onclose` nodes,
+  whose effect shows in the next step. A popup's sandbox, rendered with its passage, is included as
+  state.
+- **State** is every session variable, one `name = value` line each, sorted by name.
+
+The trace starts with a format version; a trace from another version must be recorded again.
+
+### `replay`
+
+```
+replay <trace> <module-directory> [asset-pack-directory …] [--map <map.yaml|map-directory> …]
+```
+
+Each walk starts again with its seed and takes the recorded choices. Output and state must be
+identical to the trace, as must every passage rendered alone. Names are printed back as the old ones
+through the maps read backwards, last map first, wherever a name reaches the output: the state, an
+input's variable, a computed `${…}` target (it isn't evaluated until the link is followed), an
+unresolved `restext://` key and an error message. Two variables that print as the same old name,
+such as one a rename missed beside the one it renamed, are each shown with their current name:
+`round (now round) = 1`.
+
+A walk is compared up to its first difference, since everything after it differs too. A recorded
+choice the module no longer offers ends the walk as well. The report
+gives that first difference for each walk, and each passage rendered alone that differs, with the
+line and the properties enclosing it:
+
+```
+en-US, walk 1, step 12 (TakeSides): output differs at line 177, in Actions > - RenderedPopup > Sandbox:
+    recorded: round = 1
+    replayed: round (now round) = 1
+```
+
+Exit codes: **0** no differences, **1** differences, **2** bad arguments or unreadable input, such
+as a trace recorded for another module.
+
+### Expected differences
+
+`TraceReplayer.Replay` takes an optional `ExpectedDifference`: given each difference, it says
+whether the change meant it. An expected difference is counted in the report and the walk goes on
+being compared. Renames pass none, and neither does the `replay` command.

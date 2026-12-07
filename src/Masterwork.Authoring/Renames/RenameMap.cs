@@ -42,6 +42,19 @@ public sealed partial class RenameMap
     /// <exception cref="RenameMapFormatException">The file isn't shaped like a rename map.</exception>
     public static RenameMap Load(string path) => Parse(File.ReadAllText(path), Path.GetFileName(path));
 
+    /// <summary>The map file at <paramref name="path"/>, or every <c>*.yaml</c> map in the directory there, in name order.</summary>
+    /// <exception cref="FileNotFoundException">There's no file or directory at <paramref name="path"/>.</exception>
+    /// <exception cref="RenameMapFormatException">A file isn't shaped like a rename map.</exception>
+    public static IReadOnlyList<RenameMap> LoadAll(string path)
+    {
+        if (Directory.Exists(path))
+        {
+            return Directory.EnumerateFiles(path, "*.yaml").Order(StringComparer.Ordinal).Select(Load).ToList();
+        }
+
+        return File.Exists(path) ? [Load(path)] : throw new FileNotFoundException($"No rename map at {path}.");
+    }
+
     /// <summary>Reads a rename map from YAML text.</summary>
     /// <exception cref="RenameMapFormatException">The text isn't shaped like a rename map.</exception>
     public static RenameMap Parse(string yaml, string source)
