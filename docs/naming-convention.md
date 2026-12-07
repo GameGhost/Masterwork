@@ -2,14 +2,16 @@
 
 How to name a module's restext keys and variables, so an editor or translator can tell what a string
 or value is for without tracing the logic. The naming checks (`docs/module-project.md`) enforce the
-mechanical parts of it. The rest is left to review: see [What the checks enforce](#what-the-checks-enforce).
+mechanical parts of it. The rest is left to review: see
+[What the checks enforce](#what-the-checks-enforce).
 
 ## Restext keys
 
 A key has one of two shapes:
 
 - A **passage key** belongs to one passage and starts with that passage's ID.
-- A **shared key** is used by several passages and starts with the string's role.
+- A **shared key** isn't tied to one passage: it's used by several, or it's a logic value. It
+  starts with the string's role or the game noun it names.
 
 ### Passage keys
 
@@ -112,7 +114,8 @@ name also tells apart names that differ only in case (`creature` and `Creature`)
 
 A name says what the value means, not how it's stored:
 
-- No type markers such as `txt`, `Str` or `Arr`.
+- No type markers such as `txt`, `Str` or `Arr`. The full list is under `variable-type-marker` in
+  `docs/module-project.md`.
 - An array is a plural noun: `eliminatedPlayers`, not `elim` or `elimArr`.
 - A count ends in `Count`: `playerCount`.
 - A flag reads as a statement of fact: `warDeclared`, not `war`, even where it's stored as a number.
@@ -168,6 +171,6 @@ These parts are left to review, because a tool can't tell them apart:
   declarations in `_variables.yaml` and `variables/`.
 - **Logic values and near-identical shared keys**, which are shared keys like any other to a tool.
 
-A key finding names the passage its stem is, so that passage's `suppress:` can exempt it, as the
-authors' note passages do. A variable finding is reported at the variable's declaration, and no
-passage can suppress it.
+A key finding names the passage its stem is, so that passage's `suppress:` can exempt it, for
+example in a passage that's never shown in play. A variable finding is reported at the variable's
+declaration, and no passage can suppress it.

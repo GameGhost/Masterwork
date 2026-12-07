@@ -14,7 +14,7 @@ namespace Masterwork.Authoring.Checks;
 internal sealed record NamedKey(string Key, string File, int Line, string? Stem)
 {
     /// <summary>The <c>_</c>-separated parts after the stem and its <c>_</c>: empty for a shared key or a key that is only its stem.</summary>
-    public string[] Parts { get; } = Stem is null || Key.Length == Stem.Length ? [] : Key[(Stem.Length + 1)..].Split('_');
+    public string[] Parts => Stem is null || Tail.Length == 0 ? [] : Tail.Split('_');
 
     /// <summary>The part of the key that follows its stem, or the whole key for a shared key.</summary>
     public string Tail => Stem is null ? Key : Key.Length == Stem.Length ? "" : Key[(Stem.Length + 1)..];
@@ -112,6 +112,16 @@ internal static partial class NamingConvention
         var match = SuffixPattern().Match(name);
         return match.Success ? (match.Groups["base"].Value, match.Groups["suffix"].Value) : (name, "");
     }
+
+    /// <summary>Whether a suffix is a next-passage variable's: <c>_next</c>, <c>_next2</c> and on.</summary>
+    public static bool IsNextSuffix(string suffix) => suffix.StartsWith("_next", StringComparison.Ordinal);
+
+    /// <summary>
+    /// Whether a split name is <c>&lt;PassageId&gt;_next</c> (or <c>_next2</c> and on) for a passage the
+    /// module loads, whose base is that passage's ID rather than a description of the value.
+    /// </summary>
+    public static bool IsNextPassageVariable(string name, string suffix, IReadOnlySet<string> passageIds) =>
+        IsNextSuffix(suffix) && passageIds.Contains(name);
 
     /// <summary>Whether a name is camelCase: a lower-case ASCII letter, then ASCII letters and digits.</summary>
     public static bool IsCamelCase(string name) => CamelCasePattern().IsMatch(name);

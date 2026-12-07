@@ -29,12 +29,15 @@ public sealed class NumberedKeyCheck : IModuleCheck
                 continue;
             }
 
-            var what = key.Stem is null
-                ? "It's a shared key, and a shared key is never numbered"
-                : $"Its passage ID {key.Stem} isn't followed by <Role>_<NN> or <Pool>_<N> (a pool member's number has no padding)";
+            // A pool-shaped key whose number is padded is a pool member numbered wrongly, not a stray number.
+            var paddedPool = key.Parts is [[var first, ..] pool, ['0', ..] number] && char.IsAsciiLetter(first) && !NamingConvention.IsRole(pool) &&
+                             number.All(char.IsAsciiDigit);
+            var what = key.Stem is null ? "It's a shared key, and a shared key is never numbered"
+                : paddedPool ? "A random pool's members are numbered from 1 without padding"
+                : $"Its passage ID {key.Stem} isn't followed by <Role>_<NN> or <Pool>_<N>";
             yield return new CheckIssue(key.File, key.Line,
                 $"{key.Key} ends in a number. Only a run is numbered, as <PassageId>_<Role>_<NN>, or a random pool's member, " +
-                $"as <PassageId>_<Pool>_<N>. {what}." + NamingConvention.SeeSection("runs"),
+                $"as <PassageId>_<Pool>_<N>. {what}." + NamingConvention.SeeSection(paddedPool ? "random-pools" : "runs"),
                 key.Stem);
         }
     }

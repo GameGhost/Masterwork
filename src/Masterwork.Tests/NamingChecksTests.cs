@@ -85,8 +85,9 @@ public sealed class NamingChecksTests
 
         Assert.Equal([4, 5, 6, 7], findings.Select(f => f.Line));
         Assert.All(findings, f => Assert.Equal(("numbered-key", CheckSeverity.Warning), (f.Check, f.Severity)));
-        Assert.Contains("Only a run is numbered", findings[0].Message);
-        Assert.Contains("docs/naming-convention.md#runs", findings[0].Message);
+        Assert.Contains("Only a run is numbered", findings[1].Message);
+        Assert.Contains("docs/naming-convention.md#runs", findings[1].Message);
+        Assert.Contains("docs/naming-convention.md#random-pools", findings[0].Message);
     }
 
     [Fact]
@@ -205,9 +206,10 @@ public sealed class NamingChecksTests
               votesArray2: 'string_array'
               answerTxtB: 'string'
               playtxt_submitted: 'bool'
+              nameStr2A: 'string'
             """));
 
-        Assert.Equal([6, 7, 8, 9, 10, 11], findings.Select(f => f.Line));
+        Assert.Equal([6, 7, 8, 9, 10, 11, 12], findings.Select(f => f.Line));
         Assert.All(findings, f => Assert.Equal(("variable-type-marker", CheckSeverity.Warning, "_variables.yaml"), (f.Check, f.Severity, f.File)));
         Assert.Contains("'playtxt' ends in the type marker 'txt'", findings[0].Message);
         Assert.Contains("docs/naming-convention.md#meaning-not-type", findings[0].Message);

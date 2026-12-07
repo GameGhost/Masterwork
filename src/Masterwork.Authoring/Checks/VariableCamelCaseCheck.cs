@@ -27,13 +27,13 @@ public sealed class VariableCamelCaseCheck : IModuleCheck
         foreach (var variable in NamingConvention.Variables(module))
         {
             var (name, suffix) = NamingConvention.SplitSuffix(variable.Name);
-            if (NamingConvention.IsCamelCase(name) || suffix.StartsWith("_next", StringComparison.Ordinal) && passageIds.Contains(name))
+            if (NamingConvention.IsCamelCase(name) || NamingConvention.IsNextPassageVariable(name, suffix, passageIds))
             {
                 continue;
             }
 
             var why = suffix.Length == 0 ? "" : $" before its {suffix} suffix";
-            var allowed = suffix.StartsWith("_next", StringComparison.Ordinal)
+            var allowed = NamingConvention.IsNextSuffix(suffix)
                 ? $" A next-passage variable is <PassageId>{suffix}, and '{name}' isn't the ID of a passage the module loads."
                 : "";
             yield return new CheckIssue(variable.File, variable.Line,

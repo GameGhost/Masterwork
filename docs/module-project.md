@@ -178,11 +178,11 @@ aren't checked. Neither are lets and loop variables.
   digits. It may end in `_next`, `_next2`, `_next3` and so on, after a camelCase name or the ID of a
   passage the module loads (case kept), or in `_submitted` after a camelCase name.
 - **`variable-type-marker`**: a name doesn't end in one of `txt`, `Txt`, `str`, `Str`, `String`,
-  `arr`, `Arr`, `Array`, `Int`, `bool` or `Bool`, matched case-sensitively, before any `_next` or
-  `_submitted` suffix, then slot digits, then a player letter: `nameStrA` and `votesArray2` are
-  findings. A name that's only a marker followed by those (`strA`, a stat) isn't, and neither is a
-  next-passage variable whose base is a passage ID. `Text` isn't a marker: in `playerCountText` it's
-  the meaning.
+  `arr`, `Arr`, `Array`, `Int`, `bool` or `Bool`, matched case-sensitively. The check looks past a
+  `_next` or `_submitted` suffix, and past slot digits and a player letter in either order:
+  `nameStrA`, `votesArray2` and `nameStr2A` are findings. A name that's only a marker followed by
+  those (`strA`, a stat) isn't, and neither is a next-passage variable whose base is a passage ID.
+  `Text` isn't a marker: in `playerCountText` it's the meaning.
 
 ## What the checks see
 

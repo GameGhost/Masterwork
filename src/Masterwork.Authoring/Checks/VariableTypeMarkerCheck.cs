@@ -4,7 +4,7 @@ namespace Masterwork.Authoring.Checks;
 
 /// <summary>
 /// The <c>variable-type-marker</c> naming check: a declared session variable doesn't end in a type marker
-/// from <see cref="Markers"/>, before any <c>_next</c>/<c>_submitted</c> suffix, slot digits and player
+/// (<c>txt</c>, <c>Str</c>, <c>Arr</c> and others), before any <c>_next</c>/<c>_submitted</c> suffix, slot digits and player
 /// letter. A name that is only a marker (<c>strA</c>, a stat) isn't one. Reserved names (starting with
 /// <c>_</c>) aren't checked. Reported at the declaration. Specified in <c>docs/module-project.md</c>.
 /// </summary>
@@ -17,7 +17,7 @@ public sealed class VariableTypeMarkerCheck : IModuleCheck
     /// The type markers, matched case-sensitively at the end of a name. <c>Text</c> isn't one: in
     /// <c>playerCountText</c> it's the meaning. Lower-case <c>int</c> isn't either, since so many words end in it.
     /// </summary>
-    public static IReadOnlyList<string> Markers { get; } = ["txt", "Txt", "str", "Str", "String", "arr", "Arr", "Array", "Int", "bool", "Bool"];
+    private static readonly string[] Markers = ["txt", "Txt", "str", "Str", "String", "arr", "Arr", "Array", "Int", "bool", "Bool"];
 
     /// <inheritdoc/>
     public string Id => CheckId;
@@ -32,7 +32,7 @@ public sealed class VariableTypeMarkerCheck : IModuleCheck
         foreach (var variable in NamingConvention.Variables(module))
         {
             var (name, suffix) = NamingConvention.SplitSuffix(variable.Name);
-            if (suffix.StartsWith("_next", StringComparison.Ordinal) && passageIds.Contains(name))
+            if (NamingConvention.IsNextPassageVariable(name, suffix, passageIds))
             {
                 // A next-passage variable's base is a passage ID, not a description of the value.
                 continue;
@@ -48,15 +48,19 @@ public sealed class VariableTypeMarkerCheck : IModuleCheck
         }
     }
 
-    // The marker the name ends in, looking past slot digits and then a player letter; null when none,
-    // or when the marker is all there is.
+    // The marker the name ends in, looking past slot digits and a player letter in either order; null
+    // when none, or when the marker is all there is.
     private static string? MarkerAtEnd(string name)
     {
-        var withoutDigits = name.TrimEnd("0123456789".ToCharArray());
-        var withoutLetter = withoutDigits.Length > 1 && char.IsAsciiLetterUpper(withoutDigits[^1]) && !char.IsAsciiLetterUpper(withoutDigits[^2])
-            ? withoutDigits[..^1]
-            : withoutDigits;
-        foreach (var candidate in new[] { name, withoutDigits, withoutLetter }.Distinct())
+        var candidates = new[]
+        {
+            name,
+            WithoutDigits(name),
+            WithoutLetter(name),
+            WithoutLetter(WithoutDigits(name)),
+            WithoutDigits(WithoutLetter(name)),
+        };
+        foreach (var candidate in candidates.Distinct())
         {
             if (Markers.FirstOrDefault(m => candidate.Length > m.Length && candidate.EndsWith(m, StringComparison.Ordinal)) is { } marker)
             {
@@ -66,4 +70,10 @@ public sealed class VariableTypeMarkerCheck : IModuleCheck
 
         return null;
     }
+
+    private static string WithoutDigits(string name) => name.TrimEnd("0123456789".ToCharArray());
+
+    // A single trailing capital after a non-capital is a player letter.
+    private static string WithoutLetter(string name) =>
+        name.Length > 1 && char.IsAsciiLetterUpper(name[^1]) && !char.IsAsciiLetterUpper(name[^2]) ? name[..^1] : name;
 }
