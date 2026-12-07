@@ -1,0 +1,220 @@
+using YamlDotNet.Core;
+using YamlDotNet.RepresentationModel;
+
+namespace Masterwork.Authoring.Checks;
+
+/// <summary>What a YAML document of a module is.</summary>
+public enum DocumentKind
+{
+    /// <summary>A passage, from the passages folder or the overrides folder.</summary>
+    Passage,
+
+    /// <summary>A layout, from <c>layouts/</c>.</summary>
+    Layout,
+
+    /// <summary>Variable declarations: <c>_variables.yaml</c> or a file in <c>variables/</c>.</summary>
+    Variables,
+
+    /// <summary><c>manifest.yaml</c>.</summary>
+    Manifest,
+}
+
+/// <summary>One YAML document the module loads. Its nodes carry their 1-based lines in <see cref="YamlNode.Start"/>.</summary>
+/// <param name="File">The file relative to the module, with <c>/</c> separators.</param>
+/// <param name="Kind">What the document is.</param>
+/// <param name="Id">The passage's <c>passage_id</c> or the layout's <c>layout_id</c>; null for other documents.</param>
+/// <param name="Root">The document's root mapping.</param>
+public sealed record ModuleDocument(string File, DocumentKind Kind, string? Id, YamlMappingNode Root);
+
+/// <summary>One restext entry as the module loads it.</summary>
+/// <param name="File">The restext file the value comes from: the locale's overrides file when it replaces the base value.</param>
+/// <param name="Line">The 1-based line of the entry in <paramref name="File"/>.</param>
+public sealed record RestextEntry(string Key, string Value, string File, int Line);
+
+/// <summary>
+/// A module as it loads, for module checks to read. Overrides are applied first: a base passage that a
+/// passage of the same id in the overrides folder replaces isn't among <see cref="Documents"/>, and a
+/// restext value the locale's <c>.overrides.restext</c> replaces isn't in <see cref="Restext"/>.
+/// </summary>
+public sealed class ModuleCheckContext
+{
+    private const string OverridesSuffix = ".overrides.restext";
+
+    private readonly List<CheckFinding> _problems = [];
+
+    internal ModuleCheckContext(ModuleSource source, IReadOnlyList<ModuleSource> assetPacks)
+    {
+        Source = source;
+        AssetPacks = assetPacks;
+        Documents = LoadDocuments();
+        Restext = LoadRestext();
+    }
+
+    /// <summary>Every text file of the module, as written, including any its loading leaves out.</summary>
+    public ModuleSource Source { get; }
+
+    /// <summary>The asset packs given with the module, which it may depend on.</summary>
+    public IReadOnlyList<ModuleSource> AssetPacks { get; }
+
+    /// <summary>
+    /// The manifest, the variable declarations, and the passages and layouts the module loads, ordered by
+    /// file. Only files directly in each folder count, as in the app.
+    /// </summary>
+    public IReadOnlyList<ModuleDocument> Documents { get; }
+
+    /// <summary>Each locale's restext as the module loads it, by locale: the base file's entries in order, then those only the overrides file has.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<RestextEntry>> Restext { get; }
+
+    /// <summary>The module's passages as it loads them.</summary>
+    public IEnumerable<ModuleDocument> Passages => Documents.Where(d => d.Kind == DocumentKind.Passage);
+
+    /// <summary>Files that couldn't be read, as <see cref="ModuleChecker.SourceCheck"/> errors.</summary>
+    internal IReadOnlyList<CheckFinding> Problems => _problems;
+
+    private List<ModuleDocument> LoadDocuments()
+    {
+        var manifest = Source.Files.TryGetValue("manifest.yaml", out var manifestFile) ? Parse(manifestFile).FirstOrDefault() : null;
+        var passagesFolder = (manifest is null ? null : Scalar(manifest, "passages")) ?? "passages";
+        var overridesFolder = (manifest is null ? null : Scalar(manifest, "passages_override")) ?? "passages-override";
+        if (!Source.Files.Keys.Any(p => p.StartsWith(passagesFolder.TrimEnd('/') + "/", StringComparison.Ordinal)))
+        {
+            // Without a passages folder the app reads passages from the module root.
+            passagesFolder = "";
+        }
+
+        var documents = new List<ModuleDocument>();
+        if (manifest is not null)
+        {
+            documents.Add(new ModuleDocument("manifest.yaml", DocumentKind.Manifest, null, manifest));
+        }
+
+        var basePassages = new List<ModuleDocument>();
+        foreach (var file in Source.Files.Values)
+        {
+            var isBasePassage = InFolder(file.Path, passagesFolder, ".mws.yaml");
+            DocumentKind? kind =
+                isBasePassage || InFolder(file.Path, overridesFolder, ".mws.yaml") ? DocumentKind.Passage
+                : InFolder(file.Path, "layouts", ".mws.yaml") ? DocumentKind.Layout
+                : file.Path == "_variables.yaml" || InFolder(file.Path, "variables", ".yaml") ? DocumentKind.Variables
+                : null;
+            if (kind is not { } documentKind)
+            {
+                continue;
+            }
+
+            foreach (var root in Parse(file))
+            {
+                var id = documentKind switch
+                {
+                    DocumentKind.Passage => Scalar(root, "passage_id"),
+                    DocumentKind.Layout => Scalar(root, "layout_id"),
+                    _ => null,
+                };
+                (isBasePassage ? basePassages : documents).Add(new ModuleDocument(file.Path, documentKind, id, root));
+            }
+        }
+
+        // An override replaces the base passage of the same id, so the base never loads.
+        var overrideIds = documents.Where(d => d.Kind == DocumentKind.Passage).Select(d => d.Id).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        return documents
+            .Concat(basePassages.Where(d => d.Id is null || !overrideIds.Contains(d.Id)))
+            .OrderBy(d => d.File, StringComparer.Ordinal)
+            .ToList();
+    }
+
+    private Dictionary<string, IReadOnlyList<RestextEntry>> LoadRestext()
+    {
+        var restext = new Dictionary<string, IReadOnlyList<RestextEntry>>(StringComparer.Ordinal);
+        foreach (var file in Source.Files.Values.Where(f => IsBaseRestext(f.Path)))
+        {
+            var locale = file.Path[..^".restext".Length];
+            var entries = ParseRestext(file).ToList();
+            if (Source.Files.TryGetValue(locale + OverridesSuffix, out var overrides))
+            {
+                foreach (var entry in ParseRestext(overrides))
+                {
+                    var index = entries.FindIndex(e => e.Key == entry.Key);
+                    if (index >= 0)
+                    {
+                        entries[index] = entry;
+                    }
+                    else
+                    {
+                        entries.Add(entry);
+                    }
+                }
+            }
+
+            restext[locale] = entries;
+        }
+
+        return restext;
+    }
+
+    // A {locale}.restext at the module root; not an overrides file, and not one under .source/.
+    private static bool IsBaseRestext(string path) =>
+        !path.Contains('/') && path.EndsWith(".restext", StringComparison.Ordinal) &&
+        !path.EndsWith(OverridesSuffix, StringComparison.Ordinal) && !path[..^".restext".Length].Contains('.');
+
+    // The same reading as the app's RestextFile: blank lines and # comments skipped, a line without '=' ignored.
+    private static IEnumerable<RestextEntry> ParseRestext(SourceFile file)
+    {
+        var lines = file.Text.Split('\n');
+        var entries = new Dictionary<string, RestextEntry>(StringComparer.Ordinal);
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var line = lines[i].TrimEnd('\r');
+            var eq = line.IndexOf('=');
+            if (line.Length == 0 || line.StartsWith('#') || eq < 0)
+            {
+                continue;
+            }
+
+            // A repeated key keeps its first place with its last value, as a dictionary assignment does.
+            var key = line[..eq];
+            entries[key] = new RestextEntry(key, line[(eq + 1)..], file.Path, i + 1);
+        }
+
+        return entries.Values;
+    }
+
+    private List<YamlMappingNode> Parse(SourceFile file)
+    {
+        var stream = new YamlStream();
+        try
+        {
+            stream.Load(new StringReader(file.Text));
+        }
+        catch (YamlException ex)
+        {
+            _problems.Add(new CheckFinding(ModuleChecker.SourceCheck, CheckSeverity.Error, file.Path, (int)ex.Start.Line, $"Isn't valid YAML: {ex.Message}"));
+            return [];
+        }
+
+        var roots = new List<YamlMappingNode>();
+        foreach (var document in stream.Documents)
+        {
+            if (document.RootNode is YamlMappingNode map)
+            {
+                roots.Add(map);
+            }
+            else
+            {
+                _problems.Add(new CheckFinding(ModuleChecker.SourceCheck, CheckSeverity.Error, file.Path, (int)document.RootNode.Start.Line,
+                    "Isn't a YAML mapping, so the module can't load it."));
+            }
+        }
+
+        return roots;
+    }
+
+    private static bool InFolder(string path, string folder, string extension)
+    {
+        var prefix = folder.Length == 0 ? "" : folder.TrimEnd('/') + "/";
+        return path.StartsWith(prefix, StringComparison.Ordinal) && path.IndexOf('/', prefix.Length) < 0 &&
+               path.EndsWith(extension, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string? Scalar(YamlMappingNode map, string key) =>
+        map.Children.TryGetValue(new YamlScalarNode(key), out var value) && value is YamlScalarNode { Value: { Length: > 0 } text } ? text : null;
+}

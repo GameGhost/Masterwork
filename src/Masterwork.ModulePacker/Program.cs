@@ -1,6 +1,7 @@
 using System.Security.Cryptography.X509Certificates;
 using Masterwork.ModuleFormat;
 using Masterwork.ModulePacker;
+using Masterwork.ModulePacker.Checks;
 using Masterwork.ModulePacker.Renames;
 using Masterwork.ModulePacker.Traces;
 using Masterwork.ModulePacker.Translation;
@@ -10,7 +11,7 @@ void PrintUsage()
     Console.Error.WriteLine("Usage:");
     Console.Error.WriteLine("  Masterwork.ModulePacker asset <asset-pack-directory> <output.mwassets>");
     Console.Error.WriteLine("  Masterwork.ModulePacker module <module-directory> <output.mwm> [asset-pack-directory ...]");
-    Console.Error.WriteLine("      The asset-pack directories are read for the logic lint only; nothing from them is packed.");
+    Console.Error.WriteLine("      Runs the module checks first (see check). The asset-pack directories are read for the checks and the logic lint only; nothing from them is packed.");
     Console.Error.WriteLine("  Masterwork.ModulePacker standalone <module-directory> <output.mwm> <asset-pack-directory> [asset-pack-directory ...]");
     Console.Error.WriteLine("  Masterwork.ModulePacker voices <voice-pack-directory> <output.mwvoices> [--module <module-directory>]");
     Console.Error.WriteLine("      Warns about narration files nothing plays; with --module, also reports each track's coverage of that module.");
@@ -24,6 +25,7 @@ void PrintUsage()
     Console.Error.WriteLine("      Writes a detached <file>.sig beside it.");
     Console.Error.WriteLine("  Masterwork.ModulePacker verifyfile <file>");
     Console.Error.WriteLine("      Checks <file> against its <file>.sig sibling.");
+    Console.Error.WriteLine(CheckCommand.Usage);
     Console.Error.WriteLine(TranslationCheckCommand.Usage);
     Console.Error.WriteLine(RenameCommand.Usage);
     Console.Error.WriteLine(TraceCommands.Usage);
@@ -44,6 +46,11 @@ if (args.Length < 1)
 }
 
 var mode = args[0];
+
+if (mode == "check")
+{
+    return CheckCommand.Run(args[1..], Console.Out, Console.Error);
+}
 
 if (mode == "checktranslation")
 {
@@ -301,6 +308,19 @@ if (mode is "module" or "standalone")
             Console.Error.WriteLine($"Asset pack directory not found: {dir}");
             return 1;
         }
+    }
+
+    try
+    {
+        if (!CheckCommand.PackGate(sourceDir, assetPackDirs, Console.Error))
+        {
+            return 1;
+        }
+    }
+    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+    {
+        Console.Error.WriteLine(ex.Message);
+        return 1;
     }
 
     var findings = ModuleLogicLint.Check(sourceDir, assetPackDirs);
