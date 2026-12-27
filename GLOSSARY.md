@@ -72,6 +72,10 @@ _Avoid_: custom metadata, save fields
 Recorded playthroughs of a module: for each seeded walk, each choice made and what was shown and stored after each one, plus every passage shown once on its own. A trace recorded before a content change and replayed after it shows whether the change altered what a player sees.
 _Avoid_: snapshot (that's the timeline's), log, golden file
 
+**Mechanical change**:
+A change to a module's content that no player can see, such as renaming a passage or deleting one no game can reach. A trace replays identically across it, which is how it is checked. It is always committed apart from changes players can see.
+_Avoid_: refactor, no-op change, cosmetic change
+
 **Passage test**:
 A scripted check of a module's logic: it sets up the state and the outcome of each random draw it cares about, plays one or more passages by taking the links and popups they show, and checks what is shown and stored along the way. It runs in every language the module ships.
 _Avoid_: unit test, walkthrough, scenario test
