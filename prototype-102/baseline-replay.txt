@@ -1,0 +1,2 @@
+renegade.a_time_of_war en-US, fr: 50 walks, 6156 steps and 618 passages compared.
+Replayed with no differences.

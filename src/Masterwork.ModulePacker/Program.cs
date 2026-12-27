@@ -67,6 +67,11 @@ if (mode == "record")
     return TraceCommands.Record(args[1..], Console.Out, Console.Error);
 }
 
+if (mode == "intent-review")
+{
+    return Prototype102Command.Run(args[1..], Console.Out, Console.Error);
+}
+
 if (mode == "replay")
 {
     return TraceCommands.Replay(args[1..], Console.Out, Console.Error);

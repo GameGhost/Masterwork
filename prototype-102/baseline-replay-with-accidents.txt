@@ -1,0 +1,26 @@
+renegade.a_time_of_war en-US, fr: 50 walks, 5983 steps and 618 passages compared.
+8 differences (the first in each walk, and each passage rendered alone):
+  en-US, walk 4, step 114 (Sabotage1Now): output differs at line 308, in Nodes > - RenderedText:
+      recorded: Value: "Though the repairs would prove arduous, it would not deter me from my work. If others were so wanton or jealous as to try to destroy what I had created, it was clear that my work was more vital than ever before!"
+      replayed: Value: "Though the repairs would prove arduous, it would not deter me from my work. If others were so wanton or jealous as to try to destroy what I had created, it was clear that my work was more vital than ever before"
+  en-US, walk 11, step 70 (Sabotage1Now): output differs at line 302, in Nodes > - RenderedText:
+      recorded: Value: "Though the repairs would prove arduous, it would not deter me from my work. If others were so wanton or jealous as to try to destroy what I had created, it was clear that my work was more vital than ever before!"
+      replayed: Value: "Though the repairs would prove arduous, it would not deter me from my work. If others were so wanton or jealous as to try to destroy what I had created, it was clear that my work was more vital than ever before"
+  en-US, walk 12, step 70 (Sabotage1Now): output differs at line 302, in Nodes > - RenderedText:
+      recorded: Value: "Though the repairs would prove arduous, it would not deter me from my work. If others were so wanton or jealous as to try to destroy what I had created, it was clear that my work was more vital than ever before!"
+      replayed: Value: "Though the repairs would prove arduous, it would not deter me from my work. If others were so wanton or jealous as to try to destroy what I had created, it was clear that my work was more vital than ever before"
+  en-US, passage AMessenger rendered alone: output differs at line 284, in Nodes > - RenderedText:
+      recorded: Value: "Though the repairs would prove arduous, it would not deter me from my work. If others were so wanton or jealous as to try to destroy what I had created, it was clear that my work was more vital than ever before!"
+      replayed: Value: "Though the repairs would prove arduous, it would not deter me from my work. If others were so wanton or jealous as to try to destroy what I had created, it was clear that my work was more vital than ever before"
+  en-US, passage BarracksSimple1 rendered alone: output differs at line 284, in Nodes > - RenderedText:
+      recorded: Value: "Though the repairs would prove arduous, it would not deter me from my work. If others were so wanton or jealous as to try to destroy what I had created, it was clear that my work was more vital than ever before!"
+      replayed: Value: "Though the repairs would prove arduous, it would not deter me from my work. If others were so wanton or jealous as to try to destroy what I had created, it was clear that my work was more vital than ever before"
+  en-US, passage BarracksSimple2 rendered alone: output differs at line 284, in Nodes > - RenderedText:
+      recorded: Value: "Though the repairs would prove arduous, it would not deter me from my work. If others were so wanton or jealous as to try to destroy what I had created, it was clear that my work was more vital than ever before!"
+      replayed: Value: "Though the repairs would prove arduous, it would not deter me from my work. If others were so wanton or jealous as to try to destroy what I had created, it was clear that my work was more vital than ever before"
+  en-US, passage Player1BeenSabotaged rendered alone: output differs at line 42, in Actions > - RenderedPopup > Content > - RenderedText:
+      recorded: Value: "Being a learned individual of noble birth, I am not one easily moved towards aggression. My passions are passions of scholarly determination and intellectual exploration. But when it was made known to me that  was behind the deplorable physical attack upon my estate, I knew it was my firm duty to respond directly."
+      replayed: Value: "Being a learned indivdual of noble birth, I am not one easily moved towards aggression. My passions are passions of scholarly determination and intellectual exploration. But when it was made known to me that  was behind the deplorable physical attack upon my estate, I knew it was my firm duty to respond directly."
+  en-US, passage Sabotage1Now rendered alone: output differs at line 284, in Nodes > - RenderedText:
+      recorded: Value: "Though the repairs would prove arduous, it would not deter me from my work. If others were so wanton or jealous as to try to destroy what I had created, it was clear that my work was more vital than ever before!"
+      replayed: Value: "Though the repairs would prove arduous, it would not deter me from my work. If others were so wanton or jealous as to try to destroy what I had created, it was clear that my work was more vital than ever before"
