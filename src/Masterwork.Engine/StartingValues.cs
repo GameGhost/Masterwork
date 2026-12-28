@@ -5,33 +5,28 @@ namespace Masterwork.Engine;
 /// <summary>The values a declared type starts with.</summary>
 internal static class StartingValues
 {
-    /// <summary>What a variable, field or item of this type starts as: its declared default, else its type's.</summary>
+    /// <summary>
+    /// What a variable, field or item of this type starts as: its declared default, else its type's (a
+    /// record's fields at their own defaults, a map's entries at its item type's).
+    /// </summary>
     public static StoryValue Default(VarDef def) => def.VarType switch
     {
-        _ when def.Default is IReadOnlyList<object> items => StoryValue.Of(items.Select(Scalar).ToList()),
-        VarKind.Map => Map(def, def.Default is { } value ? Scalar(value) : Default(def.ItemType!)),
-        VarKind.Record => Record(def, Default),
-        VarKind.String or VarKind.Integer or VarKind.Boolean when def.Default is { } value => Scalar(value),
-        _ => Empty(def),
+        VarKind.Map => Map(def),
+        VarKind.Record => new StoryValue.RecordVal(
+            (def.Fields ?? new Dictionary<string, VarDef>()).ToDictionary(f => f.Key, f => Default(f.Value), StringComparer.Ordinal)),
+        VarKind.String => def.Default is { } text ? Scalar(text) : StoryValue.Of(""),
+        VarKind.Integer => def.Default is { } number ? Scalar(number) : StoryValue.Of(0L),
+        VarKind.Boolean => def.Default is { } flag ? Scalar(flag) : StoryValue.Of(false),
+        _ => StoryValue.Of((def.Default as IReadOnlyList<object> ?? []).Select(Scalar).ToList()),
     };
-
-    /// <summary>The type's own empty value, whatever default is declared: a record's fields and a map's entries are all empty too.</summary>
-    public static StoryValue Empty(VarDef def) => def.VarType switch
-    {
-        VarKind.String => StoryValue.Of(""),
-        VarKind.Integer => StoryValue.Of(0L),
-        VarKind.Boolean => StoryValue.Of(false),
-        VarKind.Record => Record(def, Empty),
-        VarKind.Map => Map(def, Empty(def.ItemType!)),
-        _ => StoryValue.Of(new List<StoryValue>()),
-    };
-
-    private static StoryValue.RecordVal Record(VarDef def, Func<VarDef, StoryValue> fieldValue) =>
-        new((def.Fields ?? new Dictionary<string, VarDef>()).ToDictionary(f => f.Key, f => fieldValue(f.Value), StringComparer.Ordinal));
 
     // Entries can share one value, since values are immutable.
-    private static StoryValue.MapVal Map(VarDef def, StoryValue entry) =>
-        new(def.KeyType!.Values!.ToDictionary(key => key, _ => entry, StringComparer.Ordinal), Empty(def.ItemType!));
+    private static StoryValue.MapVal Map(VarDef def)
+    {
+        var itemDefault = Default(def.ItemType!);
+        var entry = def.Default is { } value ? Scalar(value) : itemDefault;
+        return new(def.KeyType!.Values!.ToDictionary(key => key, _ => entry, StringComparer.Ordinal), itemDefault);
+    }
 
     private static StoryValue Scalar(object value) => value switch
     {

@@ -48,6 +48,7 @@ public sealed class ModuleCheckContext
         Source = source;
         AssetPacks = assetPacks;
         Documents = LoadDocuments();
+        CheckDeclarations();
         Restext = LoadRestext(source);
         AssetPackRestext = assetPacks.Select(LoadRestext).ToList();
         DefaultLocale = Documents.FirstOrDefault(d => d.Kind == DocumentKind.Manifest) is { } manifest
@@ -79,7 +80,7 @@ public sealed class ModuleCheckContext
     /// <summary>The module's passages as it loads them.</summary>
     public IEnumerable<ModuleDocument> Passages => Documents.Where(d => d.Kind == DocumentKind.Passage);
 
-    /// <summary>Files that couldn't be read, as <see cref="ModuleChecker.SourceCheck"/> errors.</summary>
+    /// <summary>Files that couldn't be read and invalid declarations, as <see cref="ModuleChecker.SourceCheck"/> errors.</summary>
     internal IReadOnlyList<CheckFinding> Problems => _problems;
 
     private List<ModuleDocument> LoadDocuments()
@@ -131,6 +132,28 @@ public sealed class ModuleCheckContext
             .Concat(basePassages.Where(d => d.Id is null || !overrideIds.Contains(d.Id)))
             .OrderBy(d => d.File, StringComparer.Ordinal)
             .ToList();
+    }
+
+    // An invalid type or variable stops the module from loading. The declarations are read together, as the
+    // app does: the module's own file, its asset packs', then variables/.
+    private void CheckDeclarations()
+    {
+        var own = Documents.Where(d => d.Kind == DocumentKind.Variables).Select(d => d.File).Distinct().ToList();
+        var texts = own.Where(f => f == "_variables.yaml").Select(f => Source.Files[f].Text)
+            .Concat(AssetPacks.Select(p => p.Files.GetValueOrDefault("_variables.yaml")?.Text).OfType<string>())
+            .Concat(own.Where(f => f != "_variables.yaml").Select(f => Source.Files[f].Text));
+        try
+        {
+            new VariableManifest().Parse(texts.ToList());
+        }
+        catch (MwsParseException ex)
+        {
+            _problems.Add(new CheckFinding(ModuleChecker.SourceCheck, CheckSeverity.Error, own.Count == 1 ? own[0] : "", 0, ex.Message));
+        }
+        catch (YamlException)
+        {
+            // An asset pack's file that isn't valid YAML; the module's own are reported as they're read.
+        }
     }
 
     private static IReadOnlyDictionary<string, IReadOnlyList<RestextEntry>> LoadRestext(ModuleSource source)

@@ -205,7 +205,7 @@ here). Runtime notes worth keeping separate from the format spec:
   draw counters, so it changes nothing: passage `let` variables aren't visible, and a
   `rand_between` there doesn't spend a draw from the session.
 - `StartingValues` builds what a declared type starts as. A map value (`StoryValue.MapVal`) carries its
-  item type's empty value along with its entries, because the evaluator sees values and not declarations:
+  item type's default along with its entries, because the evaluator sees values and not declarations:
   reading with an unset key gives that value, and still does after a save or in a `let` copy. The warning
   goes to the session's own logger.
 - Values are immutable, so timeline entries, popup sandboxes and a map's own entries may share one.

@@ -187,6 +187,11 @@ public sealed class ExpressionParser : IExpressionParser
                     }
                     else
                     {
+                        if (ReadsField(expr))
+                        {
+                            throw new ExprParseException($"'.{name}' reads a field of a field, but there's only one level of fields: a record can't hold another record");
+                        }
+
                         expr = new Expr.PropertyAccess(expr, name);
                     }
                 }
@@ -204,6 +209,14 @@ public sealed class ExpressionParser : IExpressionParser
             }
             return expr;
         }
+
+        // Whether an expression is a field access, whatever indexes follow it.
+        private static bool ReadsField(Expr expr) => expr switch
+        {
+            Expr.PropertyAccess => true,
+            Expr.IndexAccess index => ReadsField(index.Target),
+            _ => false,
+        };
 
         private IndexArg ParseIndexArg()
         {
@@ -333,7 +346,10 @@ public sealed class ExpressionParser : IExpressionParser
                 Advance();
                 return new ArrayElement.Spread(ParseTernary());
             }
-            return new ArrayElement.Item(ParseTernary());
+            var item = ParseTernary();
+            return item is Expr.ArrayLiteral
+                ? throw new ExprParseException("An array can't hold another array")
+                : new ArrayElement.Item(item);
         }
 
         private Expr ParseRecordLiteral()
@@ -357,7 +373,13 @@ public sealed class ExpressionParser : IExpressionParser
         {
             var name = ExpectIdent();
             Expect(":");
-            props[name] = ParseTernary();
+            var value = ParseTernary();
+            if (value is Expr.RecordLiteral || value is Expr.ArrayLiteral array && array.Elements.Any(e => e is ArrayElement.Item { Value: Expr.RecordLiteral }))
+            {
+                throw new ExprParseException($"Field '{name}' holds a record, but a record can't hold another record");
+            }
+
+            props[name] = value;
         }
     }
 }

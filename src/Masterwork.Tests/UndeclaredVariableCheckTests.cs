@@ -150,6 +150,17 @@ public sealed class UndeclaredVariableCheckTests
     }
 
     [Fact]
+    public void ASecondLevelOfFields_IsAFinding()
+    {
+        var findings = Run(Passage("Start", """
+            - type: 'text'
+              value: '{townName.first.letter}'
+            """));
+
+        Assert.Contains("one level of fields", Assert.Single(findings).Message);
+    }
+
+    [Fact]
     public void AnExpressionThatDoesNotParse_IsAFinding()
     {
         var findings = Run(Passage("Start", """
@@ -244,7 +255,7 @@ public sealed class UndeclaredVariableCheckTests
         var all = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["manifest.yaml"] = "id: 'test.checks'\ntitle: 'Checks'\nversion: '1.0.0'\n",
-            ["_variables.yaml"] = "variables:\n  round: 'int'\n  townName: 'string'\n  players: 'array'\n",
+            ["_variables.yaml"] = "variables:\n  round: 'int'\n  townName: 'string'\n  players: 'string_array'\n",
             ["en-US.restext"] = "Start_Title=Start\n",
         };
         foreach (var (path, text) in files)

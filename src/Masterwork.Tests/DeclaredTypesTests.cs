@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Masterwork.Engine;
+using Masterwork.Engine.Expressions;
 using Masterwork.Engine.Rendering;
 using Masterwork.Engine.Session;
 using Masterwork.ModuleFormat;
@@ -198,13 +199,13 @@ public class DeclaredTypesTests
         Assert.Equal("5 none 2", Show(Maps, "{points[trump]} {label[trump]} {best[trump].rank}", SetTrump));
 
     [Fact]
-    public void Map_ReadWithAnUnsetKey_GivesTheTypesEmptyValue_AndWarns()
+    public void Map_ReadWithAnUnsetKey_GivesTheItemTypesDefault_AndWarns()
     {
         var logger = new CapturingLogger();
 
         var session = Play(Maps, "{points[trump]}[{label[trump]}]{best[trump].rank}", logger: logger);
 
-        Assert.Equal("0[]0", Shown(session));
+        Assert.Equal("0[]2", Shown(session));
         Assert.Equal(["points", "label", "best"],
             logger.Warnings.Select(w => new[] { "points", "label", "best" }.Single(name => w.Contains($"'{name}'"))));
     }
@@ -227,6 +228,56 @@ public class DeclaredTypesTests
     [InlineData("points == trump", "0")]
     public void Maps_CompareByTheirEntries(string expression, string expected) =>
         Assert.Equal(expected, Show(Maps, $"{{{expression}}}"));
+
+    // ── Nesting ──────────────────────────────────────────────────────────────
+
+    [Fact]
+    public void ARecordsFields_CanBeArraysAndMaps_EachReadByIndex()
+    {
+        const string Variables = """
+            types:
+              suit: { values: ['hearts', 'spades'] }
+              hand:
+                fields:
+                  ranks: { type: 'array', itemType: 'int', default: [7, 9] }
+                  tricks: { type: 'map', keyType: 'suit', itemType: 'int', default: 4 }
+            variables:
+              hands: { type: 'map', keyType: 'suit', itemType: 'hand' }
+            """;
+        Assert.Equal("9 4", Show(Variables, "{hands[\"spades\"].ranks[1]} {hands[\"hearts\"].tricks[\"spades\"]}"));
+    }
+
+    [Theory]
+    [InlineData("best.top.rank")]
+    [InlineData("hand[0].cards[1].rank")]
+    [InlineData("{ top: { rank: 1 } }")]
+    [InlineData("{ cards: [{ rank: 1 }] }")]
+    [InlineData("[[1], [2]]")]
+    public void NestingTooDeep_DoesNotParse(string expression) =>
+        Assert.Throws<ExprParseException>(() => new ExpressionEvaluator().GetOrParse(expression));
+
+    [Theory]
+    [InlineData("{ top: card }", "'top'")]
+    [InlineData("{ top: hand }", "'top'")]
+    [InlineData("{ top: best }", "'top'")]
+    [InlineData("[hand]", "array")]
+    [InlineData("[best]", "map")]
+    public void NestingTooDeep_ThroughAVariable_FailsWhenItRuns(string expression, string named)
+    {
+        var nodes = $"""
+            - type: 'let'
+              var: 'card'
+              expr: 'best["hearts"]'
+            - type: 'let'
+              var: 'hand'
+              expr: '[card]'
+            - type: 'let'
+              var: 'nested'
+              expr: '{expression}'
+            """;
+
+        Assert.Contains(named, Assert.Throws<StoryEvalException>(() => Play(Maps, "", nodes)).Message);
+    }
 
     // ── Saving and stepping back ─────────────────────────────────────────────
 
@@ -281,7 +332,7 @@ public class DeclaredTypesTests
         }
     }
 
-    // An unset key still reads as the type's empty value, not its default, after a save.
+    // An unset key still reads as the item type's default, not the map's, after a save.
     [Fact]
     public void RestoredMap_StillReadsAnUnsetKey()
     {

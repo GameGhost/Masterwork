@@ -21,6 +21,7 @@ It also adds declared types (§2):
 - `array` needs an `itemType`, which replaces `items`. The v0.5 names `string_array`, `int_array`,
   `bool_array` and `record_array` still load; a bare `array` doesn't.
 - `map` is new.
+- Records nest one level only (§2 *How Deep Values Nest*), where v0.5 let a record hold another.
 - An invalid variable declaration, such as an unknown type or a `default:` of the wrong type, stops the
   module from loading. In v0.5 the variable was skipped, or started at its type's own default.
 
@@ -155,7 +156,7 @@ The engine doesn't check what is stored in a choice or compared with it: `values
 
 ### Records
 
-A record has a fixed set of named, typed fields. A field is declared like a variable, `default:` included, and a record starts with its fields' defaults. Records are flat: a field can't be a record, or an array or map of records. A record variable takes no `default:` of its own.
+A record has a fixed set of named, typed fields. A field is declared like a variable, `default:` included, and a record starts with its fields' defaults. Records are flat: a field can be an array or a map, but not a record, or an array or map of records. A record variable takes no `default:` of its own.
 
 **Creating one:** record literal syntax in expressions.
 
@@ -195,10 +196,26 @@ An entry starts at the item type's own default, or at the map's `default:`, a si
 | Key | Result |
 |---|---|
 | One of the key type's words | Its entry |
-| `""`, an unset choice | The item type's empty value (`""`, `0`, `false`, or a record whose fields are all empty, whatever defaults they declare), and a warning in the log |
+| `""`, an unset choice | The item type's own default (`""`, `0`, `false`, or a record with its fields' defaults), and a warning in the log. The map's own `default:` isn't used |
 | Anything else | An error |
 
 A map has no positions, so `harvest[^1]` and `harvest[0..2]` are errors, and it can't be a `foreach` source. `==` and `!=` compare every entry.
+
+### How Deep Values Nest
+
+There is one level of fields, with an index allowed on each side of the dot:
+
+```
+harvest[currentSeason]            # an entry of a map
+champion[currentSeason].name      # a field of a record in a map
+champion[currentSeason].wins[0]   # an item of an array in that record
+```
+
+Nothing goes deeper: a record never holds another record, and an array or map never holds an array or map. This is enforced at each stage:
+
+- A declaration that nests deeper stops the module from loading, and the module checks report it.
+- An expression that is too deep as written, such as `a.b.c`, `{ a: { b: 1 } }` or `[[1], [2]]`, doesn't parse. The module checks report it, and it is an error if it runs.
+- A record or array literal that nests through a variable, such as `{ a: someRecord }`, is an error when it runs.
 
 ---
 

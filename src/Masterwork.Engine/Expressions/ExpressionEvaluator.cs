@@ -121,7 +121,7 @@ public sealed class ExpressionEvaluator : IExpressionEvaluator
         };
     }
 
-    // An unset choice ('') reads as the item type's empty value, so a role nobody holds yet doesn't stop a
+    // An unset choice ('') reads as the item type's default, so a role nobody holds yet doesn't stop a
     // game. Any other unknown key is a mistake in the module.
     private StoryValue EvalMapEntry(StoryValue.MapVal map, Expr.IndexAccess ix, IStoryEvalContext ctx)
     {
@@ -142,8 +142,8 @@ public sealed class ExpressionEvaluator : IExpressionEvaluator
             throw new StoryEvalException($"{name} has no entry '{key}'; its keys are {string.Join(", ", map.Entries.Keys)}");
         }
 
-        _logger.LogWarning("{Map} was read with an unset key, giving its item type's empty value", name);
-        return map.Empty;
+        _logger.LogWarning("{Map} was read with an unset key, giving its item type's default", name);
+        return map.ItemDefault;
     }
 
     private StoryValue EvalArrayIndex(IReadOnlyList<StoryValue> items, IndexArg arg, IStoryEvalContext ctx)
@@ -399,7 +399,13 @@ public sealed class ExpressionEvaluator : IExpressionEvaluator
             }
             else if (el is ArrayElement.Item it)
             {
-                items.Add(Evaluate(it.Value, ctx));
+                var item = Evaluate(it.Value, ctx);
+                if (item is StoryValue.ArrayVal or StoryValue.MapVal)
+                {
+                    throw new StoryEvalException($"An array can't hold {(item is StoryValue.MapVal ? "a map" : "another array")}");
+                }
+
+                items.Add(item);
             }
         }
         return StoryValue.Of(items);
@@ -408,6 +414,11 @@ public sealed class ExpressionEvaluator : IExpressionEvaluator
     private StoryValue EvalRecordLiteral(Expr.RecordLiteral r, IStoryEvalContext ctx)
     {
         var props = r.Properties.ToDictionary(kv => kv.Key, kv => Evaluate(kv.Value, ctx));
+        if (props.FirstOrDefault(p => p.Value.HoldsRecord) is { Key: { } nested })
+        {
+            throw new StoryEvalException($"Field '{nested}' holds a record, but a record can't hold another record");
+        }
+
         return new StoryValue.RecordVal(props);
     }
 }

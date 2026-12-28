@@ -34,8 +34,8 @@ public abstract record StoryValue
 
     /// <summary>A map value: one entry for every key of its declared key type.</summary>
     /// <param name="Entries">The entries by key. No key is ever added or removed.</param>
-    /// <param name="Empty">The item type's empty value, which reading with an unset key gives.</param>
-    public sealed record MapVal(IReadOnlyDictionary<string, StoryValue> Entries, StoryValue Empty) : StoryValue;
+    /// <param name="ItemDefault">The item type's default, which reading with an unset key gives.</param>
+    public sealed record MapVal(IReadOnlyDictionary<string, StoryValue> Entries, StoryValue ItemDefault) : StoryValue;
 
     /// <summary>Wraps a <see cref="long"/> as an <see cref="IntVal"/>.</summary>
     public static StoryValue Of(long v) => new IntVal(v);
@@ -142,6 +142,15 @@ public abstract record StoryValue
         }
         return a.AsString() == b.AsString();
     }
+
+    /// <summary>Whether this is a record, or an array or map with a record in it.</summary>
+    internal bool HoldsRecord => this switch
+    {
+        RecordVal => true,
+        ArrayVal a => a.Items.Any(i => i is RecordVal),
+        MapVal m => m.ItemDefault is RecordVal,
+        _ => false,
+    };
 
     private static bool EntriesEqual(IReadOnlyDictionary<string, StoryValue> a, IReadOnlyDictionary<string, StoryValue> b) =>
         a.Count == b.Count && a.All(kv => b.TryGetValue(kv.Key, out var v) && ValueEquals(kv.Value, v));

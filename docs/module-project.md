@@ -76,7 +76,7 @@ configure them and a passage can't suppress them:
 |---|---|---|
 | `project-file` | as above | A problem with the project file. |
 | `suppress` | warning | A passage's `suppress:` that names no check, or isn't a list. |
-| `source` | error | A passage, layout, variables file or manifest that isn't valid YAML, or whose document isn't a mapping. |
+| `source` | error | A passage, layout, variables file or manifest that isn't valid YAML, or whose document isn't a mapping; or an invalid type or variable declaration, which stops the module from loading. |
 
 ### `undeclared-variable`
 
@@ -107,7 +107,8 @@ property after a `.` never does.
   placeholders are read in the scope of the place that references it. Such a finding is reported at
   the module's restext entry, or where the module references the key when the value comes from an
   asset pack, and the referencing passage's `suppress:` covers it.
-- An expression or placeholder that doesn't parse is a finding: the engine can't evaluate it either.
+- An expression or placeholder that doesn't parse is a finding: the engine can't evaluate it either. That
+  includes one that nests deeper than the format allows, such as `a.b.c`.
 - A `type: 'unknown'` node, which holds Cradle source the extractor couldn't convert, is skipped, as
   the engine skips it.
 

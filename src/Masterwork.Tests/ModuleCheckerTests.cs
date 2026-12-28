@@ -233,6 +233,19 @@ public sealed class ModuleCheckerTests
         Assert.Equal([new RestextEntry("Start_Title", "Début", "fr.restext", 1)], seen.Restext["fr"]);
     }
 
+    [Theory]
+    [InlineData("types: { a: { fields: { x: 'int' } }, b: { fields: { y: 'a' } } }", "'b.y'")]
+    [InlineData("variables: { mood: 'moood' }", "'mood'")]
+    public void AnInvalidDeclaration_IsASourceError(string variables, string named)
+    {
+        var module = Module(("variables/extra.yaml", variables));
+
+        var finding = Assert.Single(ModuleChecker.Run(module, [], []).Findings);
+
+        Assert.Equal((ModuleChecker.SourceCheck, CheckSeverity.Error), (finding.Check, finding.Severity));
+        Assert.Contains(named, finding.Message);
+    }
+
     [Fact]
     public void AFileThatIsntValidYaml_IsASourceError_AndTheChecksStillRun()
     {
