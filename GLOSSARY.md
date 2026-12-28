@@ -44,6 +44,10 @@ _Avoid_: branch, track (that's a board track)
 Passages played one after another for a single event.
 _Avoid_: sequence, flow
 
+**One-time popup**:
+A popup that shows itself the first time players reach a passage, and not when they come back to it. Stepping back to that first arrival shows it again.
+_Avoid_: setup popup (that's a layout), auto popup, first-visit popup
+
 ### Module text
 
 **Passage key**:
