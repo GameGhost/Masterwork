@@ -70,6 +70,12 @@ _Avoid_: rename event, rename list, alias table
 The word choices every rename map follows: how each game noun is spelled in a name, and recurring choices such as which suffix marks a count. It grows as names are drafted.
 _Avoid_: term base (that's translation's), dictionary, style guide
 
+### Module values
+
+**Choice value**:
+One of a fixed set of words a variable can hold, such as which faction won. It is the same in every language and players never see it: a passage chooses the text to show for it.
+_Avoid_: enum (that's code's), option, key, label
+
 ### Playthrough
 
 **Timeline entry**:
