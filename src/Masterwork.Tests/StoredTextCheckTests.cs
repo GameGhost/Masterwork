@@ -53,6 +53,7 @@ public sealed class StoredTextCheckTests
     [InlineData("{duel}")]
     [InlineData("{elder.born}")]
     [InlineData("{seasons[0]}")]
+    [InlineData("{seasons}")]
     [InlineData("{duel == \"won\" ? \"You won\" : duel}")]
     public void AChoiceValue_MustNotBeShown(string text) =>
         Assert.Contains("shows players a choice value", Assert.Single(Run(Check, Text(text))).Message);

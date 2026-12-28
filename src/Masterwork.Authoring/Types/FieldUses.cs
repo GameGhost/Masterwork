@@ -29,11 +29,45 @@ internal sealed class FieldUses
     private readonly List<RecordLiteralUse> _literals = [];
 
     /// <summary>
-    /// Every use found, a record literal's under each type it's stored as. A literal that's never stored
-    /// as a declared type has fields of its own, which aren't uses of any type's.
+    /// Every use found, a record literal's under each type it's stored as. A literal that never meets a
+    /// declared type has fields of its own, which aren't uses of any type's.
     /// </summary>
-    public IEnumerable<FieldUse> All =>
-        _uses.Concat(_literals.SelectMany(l => l.Types.SelectMany(t => l.Fields.Select(f => new FieldUse(t, f.Field, f.Place))))).Distinct();
+    public IEnumerable<FieldUse> All
+    {
+        get
+        {
+            Settle();
+            return _uses.Concat(_literals.SelectMany(l => l.Types.SelectMany(t => l.Fields.Select(f => new FieldUse(t, f.Field, f.Place))))).Distinct();
+        }
+    }
+
+    // One place can read a field of several values, such as a let that is a declared record or a literal. They
+    // have to keep the same field name, so a literal read there counts as each of the others' types.
+    private void Settle()
+    {
+        var types = _uses.Where(u => u.Type is not null).GroupBy(u => u.Place).ToDictionary(g => g.Key, g => g.Select(u => u.Type!).ToHashSet(StringComparer.Ordinal));
+        bool changed;
+        do
+        {
+            changed = false;
+            foreach (var literal in _literals)
+            {
+                foreach (var (_, place) in literal.Fields)
+                {
+                    if (!types.TryGetValue(place, out var there))
+                    {
+                        types[place] = there = new(StringComparer.Ordinal);
+                    }
+
+                    var known = literal.Types.Count + there.Count;
+                    literal.Types.UnionWith(there);
+                    there.UnionWith(literal.Types);
+                    changed |= literal.Types.Count + there.Count != known;
+                }
+            }
+        }
+        while (changed);
+    }
 
     public void Add(FieldUse use) => _uses.Add(use);
 

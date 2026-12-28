@@ -264,13 +264,16 @@ public sealed class UndeclaredVariableCheckTests
             - type: 'switch'
               on: 'players[0]'
               default: []
+            - type: 'switch'
+              on: 'round + 1'
+              default: []
             - type: 'foreach'
               var: 'player'
               in: 'players.shuffled()'
               do: []
             """));
 
-        Assert.Equal([6, 10], findings.Select(f => f.Line));
+        Assert.Equal([6, 9, 13], findings.Select(f => f.Line));
     }
 
     private static string Fragment(string message, params string[] fragments) => fragments.First(message.Contains);

@@ -78,8 +78,8 @@ internal sealed class ExpressionTyper(
         {
             References(text[last..placeholder.Start]);
             last = placeholder.End;
-            var values = Expression(placeholder.Content, site.Part(i => i + placeholder.ContentStart)).OfType<Shape.Text>().ToList();
-            fromRestext |= values.Any(v => v.FromRestext);
+            var values = Expression(placeholder.Content, site.Part(i => i + placeholder.ContentStart));
+            fromRestext |= values.Any(v => v.HoldsRestext);
             if (values.Any(v => v.HoldsChoice))
             {
                 showsChoice = true;
@@ -278,18 +278,42 @@ internal sealed class ExpressionTyper(
                 "This compares text from restext, which differs by language. Compare a choice value, a number or a bool instead.");
         }
 
-        CompareRecords(left, right);
-        CompareRecords(right, left);
+        CompareRecords(left, right, site);
+        CompareRecords(right, left, site);
         CompareWords(left, right, site);
         CompareWords(right, left, site, reversed: true);
     }
 
-    // A record literal compared with a declared record names that type's fields.
-    private static void CompareRecords(IReadOnlyList<Shape> records, IReadOnlyList<Shape> others)
+    // A record literal compared with a declared record names that type's fields, and equals it only when it
+    // has all of them.
+    private static void CompareRecords(IReadOnlyList<Shape> records, IReadOnlyList<Shape> others, ValueSite site)
     {
-        foreach (var literal in others.OfType<Shape.Record>().Select(r => r.Literal).OfType<RecordLiteralUse>())
+        foreach (var record in records.OfType<Shape.Record>())
         {
-            literal.Types.UnionWith(records.OfType<Shape.Record>().Select(r => r.Type).OfType<string>());
+            foreach (var literal in others.OfType<Shape.Record>())
+            {
+                if (record is not { Type: { } type, Fields: { } fields } || literal is not { Literal: { } use, Fields: { } values })
+                {
+                    continue;
+                }
+
+                use.Types.Add(type);
+                if (fields.Keys.Except(values.Keys, StringComparer.Ordinal).ToList() is { Count: > 0 } missing)
+                {
+                    site.Report(ValueRule.VariableType, $"This compares a '{type}' with a record that leaves out its {FieldList(missing)}, so they can never be equal.");
+                }
+
+                if (values.Keys.Except(fields.Keys, StringComparer.Ordinal).ToList() is { Count: > 0 } unknown)
+                {
+                    site.Report(ValueRule.VariableType,
+                        $"This compares a '{type}' with a record, but '{type}' has no {FieldList(unknown)}. Its fields are {Shape.WordList([.. fields.Keys])}.");
+                }
+
+                foreach (var (name, value) in values.Where(v => fields.ContainsKey(v.Key)))
+                {
+                    CompareWords(fields[name], value, site);
+                }
+            }
         }
     }
 
@@ -302,9 +326,9 @@ internal sealed class ExpressionTyper(
             return;
         }
 
-        if (known.All(k => k is Shape.Text { Choice: not null }))
+        if (ChoiceWords(known) is { Count: > 0 } words)
         {
-            var words = known.Cast<Shape.Text>().SelectMany(t => t.Words!).Distinct(StringComparer.Ordinal).ToList();
+            var choice = known.First(k => k is Shape.Text { Choice: not null });
             foreach (var other in others)
             {
                 var never = other switch
@@ -319,18 +343,18 @@ internal sealed class ExpressionTyper(
                 if (never is not null)
                 {
                     site.Report(ValueRule.VariableType,
-                        $"This compares {known[0].Describe()} with {never}, which it can never be. " +
+                        $"This compares {choice.Describe()} with {never}, which it can never be. " +
                         $"Its values are {Shape.WordList(words)}{(other is Shape.Number { Value: 0 } ? ", or \"\" when it's unset" : "")}.");
                 }
             }
         }
         else if (known.All(k => k is Shape.Number) || known.All(k => k is Shape.Flag))
         {
-            foreach (var words in others.OfType<Shape.Text>().Where(t => t.Choice is null).Select(t => t.Words).OfType<IReadOnlyList<string>>())
+            foreach (var literals in others.OfType<Shape.Text>().Where(t => t.Choice is null).Select(t => t.Words).OfType<IReadOnlyList<string>>())
             {
-                if (words.Count > 0 && words.All(w => !long.TryParse(w, out _)) && !(words is [""] && known.Any(k => k is Shape.Number { DeclaredAsText: true })))
+                if (literals.Count > 0 && literals.All(w => !long.TryParse(w, out _)) && !(literals is [""] && known.Any(k => k is Shape.Number { DeclaredAsText: true })))
                 {
-                    site.Report(ValueRule.VariableType, $"This compares {known[0].Describe()} with {Quoted(words)}, which it can never be.");
+                    site.Report(ValueRule.VariableType, $"This compares {known[0].Describe()} with {Quoted(literals)}, which it can never be.");
                 }
             }
         }
@@ -357,6 +381,11 @@ internal sealed class ExpressionTyper(
         }
 
         operand = operand[op.Length..].Trim();
+        if (operand.Contains('{'))
+        {
+            return; // Only known in play.
+        }
+
         operand = operand is ['"', .. var inner, '"'] ? inner : operand;
         Shape tested = operand.Contains("restext://", StringComparison.Ordinal) ? new Shape.Text(FromRestext: true)
             : long.TryParse(operand, out var number) ? new Shape.Number(number)
@@ -369,15 +398,15 @@ internal sealed class ExpressionTyper(
     /// <summary>The words of a choice no pattern matches, or none when the values aren't all choices.</summary>
     public static IReadOnlyList<string> Unmatched(IReadOnlyList<Shape> values, IReadOnlyList<string> patterns)
     {
-        if (values.Count == 0 || !values.All(v => v is Shape.Text { Choice: not null }))
-        {
-            return [];
-        }
-
-        return values.Cast<Shape.Text>().SelectMany(t => t.Words!).Distinct(StringComparer.Ordinal)
-            .Where(word => !patterns.Any(p => Matches(word, p)))
-            .ToList();
+        return [.. ChoiceWords(values).Where(word => !patterns.Any(p => Matches(word, p)))];
     }
+
+    // Every word a value can be, when it's known to be a choice's or one of some literals: none when it can be
+    // anything else. "" is an unset choice, so it's never listed.
+    private static List<string> ChoiceWords(IReadOnlyList<Shape> values) =>
+        values.All(v => v is Shape.Text { Words: not null }) && values.Any(v => v is Shape.Text { Choice: not null })
+            ? [.. values.Cast<Shape.Text>().SelectMany(t => t.Words!).Where(w => w.Length > 0).Distinct(StringComparer.Ordinal)]
+            : [];
 
     private static bool Matches(string word, string pattern)
     {
@@ -610,9 +639,9 @@ internal sealed class ExpressionTyper(
                 return [new Shape.Number()];
 
             case "countif":
-                if (call.Args is [Expr.StringLiteral pattern] && items.Count > 0)
+                if (call.Args is [var pattern] && items.Count > 0)
                 {
-                    Match(items, pattern.Value, Inside(pattern, source));
+                    Named(pattern, args[0], source, (text, site) => Match(items, text, site), text => text.Contains(':') ? text[..text.IndexOf(':')].Trim() : null);
                 }
 
                 return [new Shape.Number()];
@@ -636,9 +665,9 @@ internal sealed class ExpressionTyper(
                 return target;
 
             case "toSorted":
-                if (call.Args is [_, Expr.StringLiteral field])
+                if (call.Args is [_, var field])
                 {
-                    Field(items, field.Value, Inside(field, source).Locate(0), source.Site);
+                    Named(field, args[1], source, (text, site) => Field(items, text, site.Locate(0), site), text => text);
                 }
 
                 return target;
@@ -653,6 +682,48 @@ internal sealed class ExpressionTyper(
                 return NotKnown;
         }
     }
+
+    // Reads an argument whose text names a field, wherever that text is written in it. Text that comes from a
+    // variable is written elsewhere, where nothing says it names a field, so it's a use of unknown type.
+    private void Named(Expr arg, IReadOnlyList<Shape> values, Source source, Action<string, ValueSite> read, Func<string, string?> field)
+    {
+        switch (arg)
+        {
+            case Expr.StringLiteral literal:
+                read(literal.Value, Inside(literal, source));
+                break;
+
+            case Expr.Ternary ternary:
+                Named(ternary.WhenTrue, values, source, read, field);
+                Named(ternary.WhenFalse, values, source, read, field);
+                break;
+
+            // The start of joined text can name the field; what follows is only known in play, as a placeholder is.
+            case Expr.Binary { Op: "+" } joined when Start(joined) is { } start && field(start.Value) is { } name && name != start.Value:
+                read(start.Value + "{}", Inside(start, source));
+                break;
+
+            default:
+                foreach (var word in values.OfType<Shape.Text>().SelectMany(t => t.Words ?? []))
+                {
+                    read(word, source.Site with { Locate = _ => null });
+                    if (field(word) is { } named && source.Site.Locate(0) is { } place)
+                    {
+                        uses?.Add(new FieldUse(null, named, place));
+                    }
+                }
+
+                break;
+        }
+    }
+
+    // The literal joined text starts with, if it starts with one.
+    private static Expr.StringLiteral? Start(Expr expr) => expr switch
+    {
+        Expr.StringLiteral literal => literal,
+        Expr.Binary { Op: "+" } joined => Start(joined.Left),
+        _ => null,
+    };
 
     private IReadOnlyList<Shape> Array(Expr.ArrayLiteral array, Source source)
     {

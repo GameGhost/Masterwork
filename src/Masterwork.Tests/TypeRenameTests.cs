@@ -189,6 +189,62 @@ public class TypeRenameTests
     }
 
     [Fact]
+    public void ARecordLiteralReadAlongsideADeclaredRecord_IsRenamedWithIt()
+    {
+        var plan = Apply("fields:\n  villager.name: fullName\n", Village(("passages/Start.mws.yaml", """
+            passage_id: 'Start'
+            nodes:
+            - type: 'let'
+              var: 'guest'
+              expr: '{ name: "Ana", born: "", sheep: 0 }'
+            - type: 'let'
+              var: 'mix'
+              expr: 'now == "" ? guest : { name: "Bob", born: "", sheep: 0 }'
+            - type: 'text'
+              value: '{mix.name}'
+            - type: 'foreach'
+              var: 'each'
+              in: 'villagers'
+              do:
+              - type: 'let'
+                var: 'guest'
+                expr: 'now == "" ? each : guest'
+              - type: 'text'
+                value: '{guest.name}'
+            """)));
+        var passage = NewText(plan, "passages/Start.mws.yaml", Id);
+
+        Assert.DoesNotContain("name:", passage);
+        Assert.DoesNotContain(".name}", passage);
+    }
+
+    [Fact]
+    public void AFieldInAComputedPattern_IsRenamed_OrListedWhenItsTextIsElsewhere()
+    {
+        var plan = Apply("fields:\n  villager.sheep: flock\n", Village(("passages/Start.mws.yaml", """
+            passage_id: 'Start'
+            nodes:
+            - type: 'let'
+              var: 'pattern'
+              expr: '"sheep: >1"'
+            - type: 'text'
+              value: '{villagers.countif("sheep: >" + elder.sheep + "")} {villagers.countif(now == "" ? "sheep: >2" : "sheep: >3")} {villagers.toSorted("asc", now == "" ? "sheep" : "name")[0].name}'
+            - type: 'text'
+              value: '{villagers.countif(pattern)}'
+            """)));
+
+        Assert.Contains(
+            """{villagers.countif("flock: >" + elder.flock + "")} {villagers.countif(now == "" ? "flock: >2" : "flock: >3")} {villagers.toSorted("asc", now == "" ? "flock" : "name")[0].name}""",
+            NewText(plan, "passages/Start.mws.yaml", Id));
+        var listed = Assert.Single(plan.Unparsed);
+        Assert.Equal(("sheep", 9), (listed.Text, listed.Where.Line));
+    }
+
+    [Fact]
+    public void AKeyNamedLikeAField_IsRejected() =>
+        Assert.Contains("also a type or field name", Assert.Single(Renamer.Plan(Map("keys:\n  sheep: Animal_Sheep\n"), [Village()]).Problems));
+
+    [Fact]
     public void AMapWithTypes_NeedsValidDeclarations()
     {
         var plan = Renamer.Plan(Map("fields:\n  villager.name: fullName\n"), [Village(("_variables.yaml", "variables:\n  elder: 'nobody'\n"))]);

@@ -109,6 +109,8 @@ following lets and loop variables. `villager.name: fullName` renames `elder.name
 - An expression or placeholder the engine can't parse is never edited (for example the `global:name`
   Cradle leftovers). It's listed so a person can deal with it.
 - A field with an old name, read from a value whose type isn't known, such as a bare `record`, is listed.
+  So is one named by a `countif()` or `toSorted()` argument that comes from a variable, since its text is
+  written somewhere else.
 - Hand-written comments that mention an old variable name are listed, not rewritten, since a word
   like "round" in prose may not mean the variable. The generated restext previews
   (`# ../en-US.restext:108 | "…{tracker}…"`) are copies of restext values, so their placeholders are

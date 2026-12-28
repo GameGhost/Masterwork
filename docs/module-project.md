@@ -128,7 +128,7 @@ expression can give, following lets, loop variables and both branches of a terna
 - **A word outside `values:`**, assigned, compared or matched. `""`, an unset choice, is always allowed.
 - **A choice stored in another** that lacks some of its values, and text not known to be one of the
   values, such as a plain `string` variable. A choice whose values are all among the other's fits.
-- **A record** with an unknown field, or a record literal that leaves one out.
+- **A record** with an unknown field, or a record literal that leaves one out, stored or compared.
 - **Too much nesting** through a variable: `{ a: someRecord }`, `[someArray]`.
 - **A `switch` on a choice** with no `default:` that misses a value. An empty `default: []` says the
   rest do nothing.
@@ -160,9 +160,10 @@ in it at the restext entry.
 
 ### `compare-by-key`
 
-The logic lint: a value that comes from restext and feeds logic must be compared by its
-`restext://Key`, never by its text written inline . The check reads the `expr`, `if`, `target` and `match` fields of every
-passage and layout the module loads, and reports:
+The logic lint, which catches text from restext written inline in logic: `"yes"` where the module's
+restext has a value `yes`. `stored-text` bans such text from logic altogether, by key as well, so this
+check matters only to a module that isn't converted yet. It reads the `expr`, `if`, `target` and `match`
+fields of every passage and layout the module loads, and reports:
 
 1. A quoted literal in one of those fields, or a plain `target` or non-numeric `match` value, that
    equals a restext value of the module or its asset packs, in any locale. Reported where it's used.

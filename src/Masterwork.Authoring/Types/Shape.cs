@@ -26,11 +26,7 @@ internal abstract record Shape
     /// <param name="FromRestext">Whether it may hold text from restext, which differs by language.</param>
     /// <param name="ShowsChoice">Whether a choice value was spliced into it.</param>
     public sealed record Text(
-        IReadOnlyList<string>? Words = null, string? Choice = null, bool FromRestext = false, bool ShowsChoice = false) : Shape
-    {
-        /// <summary>Whether showing it would show players a choice value.</summary>
-        public bool HoldsChoice => Choice is not null || ShowsChoice;
-    }
+        IReadOnlyList<string>? Words = null, string? Choice = null, bool FromRestext = false, bool ShowsChoice = false) : Shape;
 
     /// <summary>An array.</summary>
     /// <param name="Items">What its items can be; none for an empty array.</param>
@@ -67,6 +63,15 @@ internal abstract record Shape
         Record => true,
         List list => list.Items.Any(i => i is Record),
         Map map => map.Items.Any(i => i is Record),
+        _ => false,
+    };
+
+    /// <summary>Whether showing this would show players a choice value.</summary>
+    public bool HoldsChoice => this switch
+    {
+        Text text => text.Choice is not null || text.ShowsChoice,
+        List list => list.Items.Any(i => i.HoldsChoice),
+        Map map => map.Items.Any(i => i.HoldsChoice),
         _ => false,
     };
 

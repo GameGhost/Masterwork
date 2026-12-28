@@ -173,10 +173,10 @@ public sealed class UndeclaredVariableCheck : IModuleCheck
             }
         }
 
-        // on: and in: are looked up as a variable's name, so a path there names nothing.
+        // on: and in: are looked up as a variable's name, so a path or any other expression there names nothing.
         private bool CheckVariableName(string field, YamlScalarNode? scalar)
         {
-            if (scalar?.Value is { } value && value.AsSpan().IndexOfAny('.', '[', '(') >= 0)
+            if (scalar?.Value is { } value && !value.All(c => char.IsLetterOrDigit(c) || c == '_'))
             {
                 Report(scalar, $"'{value}' in {field} isn't a variable's name. Set a let to it first, and name the let.");
                 return true;

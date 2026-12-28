@@ -117,6 +117,11 @@ public static partial class Renamer
             {
                 yield return $"Key '{old}' is also a variable name in {scan.ModuleId}, and a key is replaced as a whole token everywhere.";
             }
+
+            if (scan.TypeAndFieldNames.Contains(old))
+            {
+                yield return $"Key '{old}' is also a type or field name in {scan.ModuleId}, and a key is replaced as a whole token everywhere.";
+            }
         }
     }
 
@@ -187,11 +192,6 @@ public static partial class Renamer
             yield return $"{Location(module, type.Place)}: the type '{type.Name}' couldn't be located in the file, so it can't be renamed in place.";
         }
 
-        var typeNames = types.Concat(names.Fields.Select(f => f.Field)).ToHashSet(StringComparer.Ordinal);
-        foreach (var key in map.Keys.Keys.Where(typeNames.Contains).Order(StringComparer.Ordinal))
-        {
-            yield return $"Key '{key}' is also a type or field name in {module.Id}, and a key is replaced as a whole token everywhere.";
-        }
     }
 
     private static bool IsAt(ModuleSource module, SourcePlace place, string name) =>

@@ -64,6 +64,13 @@ public sealed class VariableTypeCheckTests
     [InlineData("seasons.contains(\"monsoon\")", "\"monsoon\"")]
     [InlineData("villagers.countif(\"born: monday\") > 0", "\"monday\"")]
     [InlineData("villagers.countif(\"age: >3\") > 0", "no field 'age'")]
+    [InlineData("seasons.countif(round > 1 ? \"monsoon\" : \"spring\") > 0", "\"monsoon\"")]
+    [InlineData("villagers.countif(\"age: >\" + round) > 0", "no field 'age'")]
+    [InlineData("(round > 1 ? currentSeason : \"\") == \"monsoon\"", "\"monsoon\"")]
+    [InlineData("[..seasons, \"\"].contains(\"monsoon\")", "\"monsoon\"")]
+    [InlineData("elder == { name: \"Ana\", born: \"spring\", sheep: 1, age: 3 }", "no field 'age'")]
+    [InlineData("elder == { name: \"Ana\", born: \"spring\" }", "leaves out its field 'sheep'")]
+    [InlineData("elder == { name: \"Ana\", born: \"monday\", sheep: 1 }", "\"monday\"")]
     [InlineData("round == \"three\"", "This compares a number with \"three\"")]
     public void AWordAChoiceNeverHolds_IsReportedWhereItIsCompared(string condition, string message) =>
         Assert.Contains(message, Assert.Single(Run(Check, When(condition))).Message);
@@ -73,6 +80,9 @@ public sealed class VariableTypeCheckTests
     [InlineData("currentSeason == visitSeason")]
     [InlineData("seasons.contains(currentSeason) && seasons.countif(\"!=spring\") > 0")]
     [InlineData("townName == \"anything\"")]
+    [InlineData("elder == { name: \"Ana\", born: \"spring\", sheep: 1 }")]
+    [InlineData("villagers.countif(\"born: {currentSeason}\") > 0")]
+    [InlineData("(round > 1 ? currentSeason : \"\") == \"spring\"")]
     public void AWordAChoiceCanHold_IsNotReported(string condition) => Assert.Empty(Run(Check, When(condition)));
 
     [Theory]
@@ -149,6 +159,19 @@ public sealed class VariableTypeCheckTests
         Assert.Contains(findings, f => f.Message.Contains("\"fled\""));
         Assert.Single(Run(Check, Cases + "  default: []\n"));
     }
+
+    [Fact]
+    public void ASwitchOnALetThatMayBeUnset_MustStillCoverEveryValue() =>
+        Assert.Contains("no case for guilty", Assert.Single(Run(Check, """
+            - type: 'let'
+              var: 'outcome'
+              expr: 'round > 1 ? trial : ""'
+            - type: 'switch'
+              on: 'outcome'
+              cases:
+              - match: 'innocent'
+                do: []
+            """)).Message);
 
     [Fact]
     public void AnInputsOptions_MustFitItsVariable()

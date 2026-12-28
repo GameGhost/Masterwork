@@ -115,6 +115,15 @@ internal sealed class CanonicalForm
         return _anyField.ContainsKey(name) ? Field(name) + pattern[colon..] : pattern;
     }
 
+    // An argument whose text names a field: the same shapes the field uses are read from.
+    private string Naming(Expr arg, Func<string, string> field) => arg switch
+    {
+        Expr.StringLiteral s => "Str(" + Template(field(s.Value)) + ")",
+        Expr.Ternary t => "(" + Print(t.Condition) + " ? " + Naming(t.WhenTrue, field) + " : " + Naming(t.WhenFalse, field) + ")",
+        Expr.Binary { Op: "+" } b => "(" + Naming(b.Left, field) + " + " + Print(b.Right) + ")",
+        _ => Print(arg),
+    };
+
     private string Print(Expr expr) => expr switch
     {
         Expr.IntLiteral n => n.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),
@@ -127,8 +136,8 @@ internal sealed class CanonicalForm
         Expr.Binary b => "(" + Print(b.Left) + " " + b.Op + " " + Print(b.Right) + ")",
         Expr.Ternary t => "(" + Print(t.Condition) + " ? " + Print(t.WhenTrue) + " : " + Print(t.WhenFalse) + ")",
         // Two methods take a string that names a field.
-        Expr.MethodCall { Method: "countif", Args: [Expr.StringLiteral pattern] } m => Print(m.Target) + ".countif(Str(" + Template(FieldPattern(pattern.Value)) + "))",
-        Expr.MethodCall { Method: "toSorted", Args: [var order, Expr.StringLiteral field] } m => Print(m.Target) + ".toSorted(" + Print(order) + ", Str(" + Field(field.Value) + "))",
+        Expr.MethodCall { Method: "countif", Args: [var pattern] } m => Print(m.Target) + ".countif(" + Naming(pattern, FieldPattern) + ")",
+        Expr.MethodCall { Method: "toSorted", Args: [var order, var field] } m => Print(m.Target) + ".toSorted(" + Print(order) + ", " + Naming(field, Field) + ")",
         Expr.MethodCall m => Print(m.Target) + "." + m.Method + "(" + string.Join(", ", m.Args.Select(Print)) + ")",
         Expr.FunctionCall f => f.Name + "(" + string.Join(", ", f.Args.Select(Print)) + ")",
         Expr.ArrayLiteral a => "[" + string.Join(", ", a.Elements.Select(e => e switch

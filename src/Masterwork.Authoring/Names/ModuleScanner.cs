@@ -33,6 +33,9 @@ internal sealed class ModuleScan(string moduleId)
     /// <summary>Restext keys named in a <c>restext://</c> reference.</summary>
     public HashSet<string> ReferencedKeys { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>The names of the types and record fields the module declares or uses as a type.</summary>
+    public HashSet<string> TypeAndFieldNames { get; } = new(StringComparer.Ordinal);
+
     /// <summary>The variable names the module's content uses, previews aside.</summary>
     public HashSet<string> VariableNames() =>
         Variables.Where(v => !v.InPreview).Select(v => v.Name).ToHashSet(StringComparer.Ordinal);
@@ -124,6 +127,11 @@ internal static partial class ModuleScanner
         var seen = new HashSet<long>();
         foreach (var (node, scalarRole) in documents.SelectMany(d => YamlValues.Walk(d, role)))
         {
+            if (scalarRole is ScalarRole.TypeName or ScalarRole.FieldDeclaration)
+            {
+                scan.TypeAndFieldNames.Add(node.Value ?? "");
+            }
+
             if (!YamlValues.HoldsNames(scalarRole) || !seen.Add(node.Start.Index))
             {
                 continue;

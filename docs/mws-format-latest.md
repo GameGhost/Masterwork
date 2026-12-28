@@ -317,8 +317,8 @@ The `# "..."` comment is an inline preview for human readers; the engine ignores
 ```yaml
 # After load-time substitution: round > 3 ? "Late" : "Early"
 expr: 'round > 3 ? "restext://Harvest_Late" : "restext://Harvest_Early"'
-# If Common_099 resolved to: She said "hello"
-# the substituted expression becomes: notice == "She said \"hello\""
+# If Harvest_Late were: The "late" harvest
+# the substituted expression would be: round > 3 ? "The \"late\" harvest" : "Early"
 ```
 
 #### Locale Resource File (`.restext`)
