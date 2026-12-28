@@ -118,6 +118,10 @@ _Avoid_: analyzer, lint, rule
 A module's design-time configuration, such as which module checks it runs, kept with its source and never packed.
 _Avoid_: module config, settings file
 
+**Module note**:
+A markdown file kept with a module's source for its designers, about the module or about one passage, and not packed unless asked for.
+_Avoid_: authors' note (that's an original passage in the Cradle scripts), comment, documentation
+
 ### Translation
 
 **Reconciliation**:
