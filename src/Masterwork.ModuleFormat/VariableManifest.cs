@@ -38,7 +38,7 @@ public sealed class VariableManifest : IVariableManifest
     /// <inheritdoc/>
     public IReadOnlyDictionary<string, VarDef> Parse(IReadOnlyList<string> yamlTexts, ModuleWarnings? warnings = null)
     {
-        var ctx = new YamlParseContext(warnings, "_variables.yaml", _logger);
+        var ctx = new YamlParseContext(warnings, "variable declarations", _logger);
         var roots = yamlTexts.Select(LoadRoot).ToList();
         var types = ParseTypes(roots, ctx);
         var result = new Dictionary<string, VarDef>(StringComparer.Ordinal);
@@ -64,7 +64,7 @@ public sealed class VariableManifest : IVariableManifest
                 result[name] = ParseDeclaration(name, $"variable '{name}'", node, types, ctx);
             }
 
-            root.WarnUnmatchedFields(ctx, "_variables.yaml", "standard_variables", "types", "variables");
+            root.WarnUnmatchedFields(ctx, "variable file", "standard_variables", "types", "variables");
         }
 
         _logger.LogDebug("Parsed variable manifest: {Count} variables, {TypeCount} types", result.Count, types.Count);
@@ -88,6 +88,11 @@ public sealed class VariableManifest : IVariableManifest
     private static Dictionary<string, VarDef> ParseTypes(List<YamlMappingNode> roots, YamlParseContext ctx)
     {
         var declared = new Dictionary<string, YamlMappingNode>(StringComparer.Ordinal);
+        if (roots.Select(r => r.TryGet("types")).FirstOrDefault(t => t is not (null or YamlMappingNode)) is { } misshapen)
+        {
+            throw Invalid(ctx, "'types'", $"expected a mapping but found a {YamlNodeExtensions.DescribeKind(misshapen)}");
+        }
+
         foreach (var (name, node) in roots.SelectMany(r => Entries(r.GetMapping("types", ctx))))
         {
             var label = $"type '{name}'";
@@ -150,7 +155,7 @@ public sealed class VariableManifest : IVariableManifest
         {
             var label = $"field '{typeName}.{name}'";
             var field = ParseDeclaration(name, label, fieldNode, types, ctx);
-            if ((field.ItemType ?? field).VarType is VarKind.Record or VarKind.RecordArray)
+            if ((field.ItemType ?? field).VarType == VarKind.Record)
             {
                 throw Invalid(ctx, label, "a record can't hold another record");
             }
@@ -174,7 +179,7 @@ public sealed class VariableManifest : IVariableManifest
         }
 
         var type = map is null ? ResolveType(label, "type", node, types, ctx) : TypeField(label, map, "type", types, ctx);
-        var def = new VarDef { Name = name, VarType = type.VarType, Values = type.Values, Fields = type.Fields };
+        var def = new VarDef { Name = name, VarType = type.VarType, Values = type.Values, Fields = type.Fields, ItemType = type.ItemType };
 
         if (map?.TryGet("values") is { } values)
         {
@@ -189,7 +194,7 @@ public sealed class VariableManifest : IVariableManifest
         if (def.VarType is VarKind.Array or VarKind.Map)
         {
             def.ItemType = TypeField(label, map, "itemType", types, ctx);
-            if (IsContainer(def.ItemType.VarType))
+            if (def.ItemType.ItemType is not null || def.ItemType.VarType is VarKind.Array or VarKind.Map)
             {
                 throw Invalid(ctx, label, $"'itemType' can't be an array or a map, but is '{def.ItemType.Name}'");
             }
@@ -221,9 +226,6 @@ public sealed class VariableManifest : IVariableManifest
         return def;
     }
 
-    private static bool IsContainer(VarKind kind) =>
-        kind is VarKind.Array or VarKind.Map or VarKind.StringArray or VarKind.IntArray or VarKind.BooleanArray or VarKind.RecordArray;
-
     private static VarDef TypeField(
         string label, YamlMappingNode? map, string field, Dictionary<string, VarDef> types, YamlParseContext ctx) =>
         map?.TryGet(field) is { } node
@@ -240,7 +242,7 @@ public sealed class VariableManifest : IVariableManifest
 
         if (VarKindText.TryParse(typeName, out var kind))
         {
-            return new VarDef { Name = typeName, VarType = kind };
+            return new VarDef { Name = typeName, VarType = kind, ItemType = OldArrayItemType(kind) };
         }
 
         return types.TryGetValue(typeName, out var type)
@@ -248,18 +250,22 @@ public sealed class VariableManifest : IVariableManifest
             : throw Invalid(ctx, label, $"'{field}' names an unknown type '{typeName}'");
     }
 
+    // The old array names say their item type in the name.
+    private static VarDef? OldArrayItemType(VarKind kind) => kind switch
+    {
+        VarKind.StringArray => new VarDef { Name = "string", VarType = VarKind.String },
+        VarKind.IntArray => new VarDef { Name = "int", VarType = VarKind.Integer },
+        VarKind.BooleanArray => new VarDef { Name = "bool", VarType = VarKind.Boolean },
+        VarKind.RecordArray => new VarDef { Name = "record", VarType = VarKind.Record },
+        _ => null,
+    };
+
     // ── default: ─────────────────────────────────────────────────────────────
 
-    private static object ParseDefault(string label, YamlNode node, VarDef def, YamlParseContext ctx) => def.VarType switch
-    {
-        VarKind.Array => ParseListDefault(label, node, def.ItemType!, ctx),
-        VarKind.StringArray => ParseListDefault(label, node, new VarDef { VarType = VarKind.String }, ctx),
-        VarKind.IntArray => ParseListDefault(label, node, new VarDef { VarType = VarKind.Integer }, ctx),
-        VarKind.BooleanArray => ParseListDefault(label, node, new VarDef { VarType = VarKind.Boolean }, ctx),
-        VarKind.RecordArray => ParseListDefault(label, node, new VarDef { VarType = VarKind.Record }, ctx),
-        VarKind.Map => ParseScalarDefault(label, node, def.ItemType!, ctx),
-        _ => ParseScalarDefault(label, node, def, ctx),
-    };
+    private static object ParseDefault(string label, YamlNode node, VarDef def, YamlParseContext ctx) =>
+        def.ItemType is not { } itemType ? ParseScalarDefault(label, node, def, ctx)
+        : def.VarType == VarKind.Map ? ParseScalarDefault(label, node, itemType, ctx)
+        : ParseListDefault(label, node, itemType, ctx);
 
     private static List<object> ParseListDefault(string label, YamlNode node, VarDef itemType, YamlParseContext ctx) =>
         node is YamlSequenceNode list

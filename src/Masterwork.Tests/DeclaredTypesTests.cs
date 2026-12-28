@@ -105,6 +105,14 @@ public class DeclaredTypesTests
     public void OldArrayNames_StillLoad(string type) =>
         Assert.Equal("0", Show($"variables: {{ old: '{type}' }}", "{old.count()}"));
 
+    [Fact]
+    public void OldArrayNames_StartAtTheirDefault() =>
+        Assert.Equal("7", Show("variables: { old: { type: 'int_array', default: [3, 4] } }", "{old[0] + old[1]}"));
+
+    [Fact]
+    public void TypesThatIsNotAMapping_Fails() =>
+        Assert.Contains("'types'", Assert.Throws<MwsParseException>(() => Load("types: ['suit']")).Message);
+
     [Theory]
     [InlineData("'suits'", "suits")]
     [InlineData("['hearts']", "list")]

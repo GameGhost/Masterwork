@@ -14,8 +14,15 @@ v0.6 changes where narration comes from. A v0.5 module still loads, but its narr
   instead of choosing between files with an expression on a module variable.
 - Every `format:` field reads `mws/0.6`.
 
-It also adds declared types: `types:` in the variable files (choices and records), `array` with an
-`itemType`, and `map` (§2). The v0.5 `*_array` type names still load.
+It also adds declared types (§2):
+
+- `types:` in the variable files declares choices and records. The `types:`/`properties:` block v0.5
+  described for the module manifest was never read, and is gone.
+- `array` needs an `itemType`, which replaces `items`. The v0.5 names `string_array`, `int_array`,
+  `bool_array` and `record_array` still load; a bare `array` doesn't.
+- `map` is new.
+- An invalid variable declaration, such as an unknown type or a `default:` of the wrong type, stops the
+  module from loading. In v0.5 the variable was skipped, or started at its type's own default.
 
 ---
 

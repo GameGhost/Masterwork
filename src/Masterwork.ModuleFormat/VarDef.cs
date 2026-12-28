@@ -92,7 +92,7 @@ public class VarDef
     /// <summary>A declared record type's fields by name. <see langword="null"/> for the bare <c>record</c> type.</summary>
     public IReadOnlyDictionary<string, VarDef>? Fields { get; set; }
 
-    /// <summary>The type of an <see cref="VarKind.Array"/>'s or <see cref="VarKind.Map"/>'s items.</summary>
+    /// <summary>The type of an array's (the old <c>*_array</c> kinds included) or <see cref="VarKind.Map"/>'s items.</summary>
     public VarDef? ItemType { get; set; }
 
     /// <summary>The choice type a <see cref="VarKind.Map"/> is keyed by; its <see cref="Values"/> are the keys.</summary>

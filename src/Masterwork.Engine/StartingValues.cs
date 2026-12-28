@@ -8,7 +8,7 @@ internal static class StartingValues
     /// <summary>What a variable, field or item of this type starts as: its declared default, else its type's.</summary>
     public static StoryValue Default(VarDef def) => def.VarType switch
     {
-        VarKind.Array when def.Default is IEnumerable<object> items => StoryValue.Of(items.Select(Scalar).ToList()),
+        _ when def.Default is IReadOnlyList<object> items => StoryValue.Of(items.Select(Scalar).ToList()),
         VarKind.Map => Map(def, def.Default is { } value ? Scalar(value) : Default(def.ItemType!)),
         VarKind.Record => Record(def, Default),
         VarKind.String or VarKind.Integer or VarKind.Boolean when def.Default is { } value => Scalar(value),
