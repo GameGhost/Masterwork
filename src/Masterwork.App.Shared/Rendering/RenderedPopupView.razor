@@ -103,9 +103,23 @@ else
     private bool IsOpen => Session.ViewState.ExpandedPopups.Contains(Node.Id);
     private string? _firstFocusableInputId;
 
-    protected override async Task OnInitializedAsync()
+    // Set once this popup has had its automatic opening, so one the player then closed stays closed after a
+    // plain pause and resume. Stepping through the timeline re-renders the passage, which creates a
+    // new component, so there it opens again.
+    private bool _hasAutoOpened;
+
+    // On every parameter change, not only on creation: a popup created while the timeline is under
+    // review is held back until IsRewound clears, and has no trigger button to open it by hand.
+    protected override async Task OnParametersSetAsync()
     {
-        if (Node.AutoDisplay && !IsRewound && !IsOpen)
+        if (!Node.AutoDisplay || IsRewound || _hasAutoOpened)
+        {
+            return;
+        }
+
+        // Before the first await, so a re-render while opening can't open it twice.
+        _hasAutoOpened = true;
+        if (!IsOpen)
         {
             await Open();
         }

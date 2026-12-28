@@ -218,10 +218,10 @@ else
         }
 
         var render = State.Session.CurrentRender;
-        // A passage whose first content is an auto-displaying popup gets that popup's own `open`
-        // sound as its arrival sound instead of on_display — RenderedPopupView.OnInitializedAsync
-        // already fires it unconditionally as soon as the popup mounts, so playing on_display too
-        // would audibly overlap it (reported during Milestone C manual testing).
+        // A passage with an auto-displaying popup gets that popup's own `open` sound as its arrival
+        // sound instead of on_display. RenderedPopupView plays it when the popup opens itself (on
+        // arrival, or on resume if a pause held it back), so playing on_display too would audibly
+        // overlap it.
         var hasAutoShowPopup = render.Actions.OfType<RenderedPopup>().Any(p => p.AutoDisplay);
         if (!hasAutoShowPopup)
         {
