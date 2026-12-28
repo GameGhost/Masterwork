@@ -158,7 +158,10 @@ public sealed class PassageRenderer : IPassageRenderer
                 ctx.Store.SetLetVariable(let.Var, _evaluator.Evaluate(let.Expr, ctx.Store));
                 break;
             case AssignNode assign:
-                ctx.Store.Write(_evaluator.ResolvePath(assign.Var, ctx.Store), _evaluator.Evaluate(assign.Expr, ctx.Store));
+                var path = _evaluator.ResolvePath(assign.Var, ctx.Store);
+                // Checked first, because an expression that reads the same path would fail without naming it.
+                ctx.Store.RequireExists(path);
+                ctx.Store.Write(path, _evaluator.Evaluate(assign.Expr, ctx.Store));
                 break;
             case LinkNode link:
                 RenderLink(link, ctx, output);
@@ -320,7 +323,7 @@ public sealed class PassageRenderer : IPassageRenderer
     {
         if (path.DeclaredType(ctx.Module.Variables) is not { } type)
         {
-            _logger.LogWarning("input node binds to undeclared variable '{Path}'; defaulting to string input", path);
+            _logger.LogWarning("input node binds to undeclared variable or field '{Path}'; defaulting to string input", path);
             return InputValueType.String;
         }
 

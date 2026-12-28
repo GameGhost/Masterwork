@@ -310,4 +310,32 @@ public class PathWriteTests
 
         Assert.Equal("9 8 Queen", Shown(session));
     }
+
+    // A popup that stays on its passage can be opened again, and its second answer may be the value the
+    // passage started with.
+    [Theory]
+    [InlineData("points[\"hearts\"]", "5")]
+    [InlineData("best[\"hearts\"].rank", "2")]
+    [InlineData("top.rank", "2")]
+    public async Task APopupAcceptedAgain_CanPutTheFirstValueBack(string path, string original)
+    {
+        var session = Play(Popup(Input(path)) + GoLink, Text($"{{{path}}}"));
+        var popup = session.CurrentRender.Actions.OfType<RenderedPopup>().Single();
+        foreach (var draft in new[] { "9", original })
+        {
+            session.UpdateInputDraft(popup.Actions.Single().Id, draft);
+            await session.ClosePopupAsync(popup.Id, accept: true);
+        }
+
+        await Go(session);
+
+        Assert.Equal(original, Shown(session));
+    }
+
+    [Theory]
+    [InlineData("hand[5].rank")]
+    [InlineData("top.suit")]
+    [InlineData("points[\"clubs\"]")]
+    public void Assign_ThatReadsItsOwnMissingPath_FailsWithThePath(string path) =>
+        Assert.Contains($"'{path}'", Assert.Throws<StoryEvalException>(() => Play(DealHand + Assign(path, path + " + 1"))).Message);
 }

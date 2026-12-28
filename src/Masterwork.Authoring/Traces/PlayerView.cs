@@ -105,7 +105,13 @@ internal static class PlayerView
         Line(output, depth, prefix + type.Name);
         foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance).OrderBy(p => p.Name, StringComparer.Ordinal))
         {
-            if (property.Name == "EqualityContract" || property.PropertyType == typeof(VariablePath) || property.GetIndexParameters().Length > 0 || IsDeferredLogic(property.PropertyType))
+            // An input's Var shows its path already.
+            if (property.PropertyType == typeof(VariablePath))
+            {
+                continue;
+            }
+
+            if (property.Name == "EqualityContract" || property.GetIndexParameters().Length > 0 || IsDeferredLogic(property.PropertyType))
             {
                 continue;
             }

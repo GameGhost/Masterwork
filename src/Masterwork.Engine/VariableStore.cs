@@ -21,6 +21,10 @@ public sealed class VariableStore : IStoryEvalContext
     // have picked up independently after the clone point — see that method's own remarks.
     private IReadOnlyDictionary<string, StoryValue>? _cloneBaseline;
 
+    // Session state as of this sandbox's last commit. A popup that stays on its passage can be accepted
+    // again, and an answer changed back to the baseline's value is still a change from the last one.
+    private IReadOnlyDictionary<string, StoryValue>? _lastCommit;
+
     /// <summary>Creates a store with session variables initialized from the manifest's declared defaults.</summary>
     /// <param name="manifest">Variable declarations used to seed session defaults.</param>
     /// <param name="prng">Seeded PRNG backing <see cref="RandBetween"/>/<see cref="Shuffled"/>.</param>
@@ -58,6 +62,10 @@ public sealed class VariableStore : IStoryEvalContext
     /// <exception cref="StoryEvalException">The path names nothing that exists; the message holds the path.</exception>
     public void Write(VariablePath path, StoryValue value) =>
         _session[path.Variable] = path.WriteTo(_session.GetValueOrDefault(path.Variable), value);
+
+    /// <summary>Checks that <paramref name="path"/> can be written, for reporting a wrong path before anything else about the write fails.</summary>
+    /// <exception cref="StoryEvalException">The path names nothing that exists; the message holds the path.</exception>
+    public void RequireExists(VariablePath path) => path.RequireExists(_session.GetValueOrDefault(path.Variable));
 
     /// <summary>Sets a passage-scoped let variable.</summary>
     public void SetLetVariable(string name, StoryValue value) => _let[name] = value;
@@ -147,13 +155,16 @@ public sealed class VariableStore : IStoryEvalContext
         {
             if (_cloneBaseline.TryGetValue(key, out var baselineValue) && live._session.TryGetValue(key, out var liveValue))
             {
-                live.SetSessionVariable(key, ValueMerge.Merge(baselineValue, value, liveValue));
+                var merged = ValueMerge.Merge(baselineValue, value, liveValue);
+                live.SetSessionVariable(key, _lastCommit?.TryGetValue(key, out var committed) is true ? ValueMerge.Merge(committed, value, merged) : merged);
             }
             else
             {
                 live.SetSessionVariable(key, value);
             }
         }
+
+        _lastCommit = SessionSnapshot();
     }
 
     /// <summary>

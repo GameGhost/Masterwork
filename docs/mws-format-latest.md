@@ -220,7 +220,7 @@ Nothing goes deeper: a record never holds another record, and an array or map ne
 
 ### Writing Part of a Value
 
-The `var:` of an `assign` or `input` (§6) names a session variable, or a **path** to one field, item or entry inside it. Paths are written the way the value is read:
+The `var:` of an `assign` or `input` (§6) names a session variable, or a **variable path** to one field, item or entry inside it. Paths are written the way the value is read:
 
 ```yaml
 - type: 'assign'
@@ -233,7 +233,7 @@ The `var:` of an `assign` or `input` (§6) names a session variable, or a **path
 ```
 
 - **Brackets** hold any expression: a key for a map, a position for an array (`scores[0]`, `scores[^1]`). A range can't be written.
-- **A write never adds anything.** The path must name an item, entry or field that is already there. A position outside the array, a key that isn't in the map, an unset key (`""`) and an undeclared field are all errors, with the path in the message. To add an item to an array, assign the whole array.
+- **A write never adds anything.** The path must name an item, entry or field that is already there. A position outside the array, a key that isn't in the map, an unset key (`""`) and a field the record doesn't have are all errors, with the path in the message. To add an item to an array, assign the whole array.
 - **Only what the path names changes.** Everything beside it keeps its value, and so do earlier timeline entries and copies of the variable.
 - The limits of *How Deep Values Nest* apply to the value written.
 
@@ -962,7 +962,7 @@ Okay/Cancel dismissal mirrors `link`'s own `target`/`onclick` shape: `onclose` r
 | `snapshot` | bool or string | no | Whether closing this popup via Okay creates a timeline snapshot. Defaults to `false` if absent. A string value means `true` *and* sets the timeline scrubber's label to that string in one step — overriding the destination passage's own `title` (the default label when `snapshot` is a bare `true`). A preempting `goto` inside `onclose` takes priority over this label — see `goto` above |
 | `audio` | object | no | Background-music override while this popup is open, plus open/okay/cancel sound overrides — see §6 "Audio" below. A popup's `audio.music` only takes effect once it's actually open — an unopened popup never affects background music, matching how showing/hiding a popup is otherwise a pure display toggle |
 
-**Popup transaction model:** the popup's `content` is rendered against a sandboxed copy of the variable store as soon as the passage renders — nothing is committed to the live store yet, and showing/hiding the popup is a pure display toggle that needs no further evaluation. Clicking Okay commits the sandbox's pending `input` values, runs `onclose` against it, merges its changes onto the live store, and navigates to the resolved destination, all as one transaction. Clicking Cancel discards the sandbox untouched. The merge works field by field in a record, entry by entry in a map, and item by item in an array of records, so two popups in one passage that write different players' entries both keep their writes. Any other array is replaced whole. One trade-off: a popup's content is evaluated even if the player never opens or accepts it, so a seeded random draw inside `content` is "spent" regardless — this is safe because nothing else can mutate the live store while a popup sits unopened on an already-rendered passage.
+**Popup transaction model:** the popup's `content` is rendered against a sandboxed copy of the variable store as soon as the passage renders — nothing is committed to the live store yet, and showing/hiding the popup is a pure display toggle that needs no further evaluation. Clicking Okay commits the sandbox's pending `input` values, runs `onclose` against it, merges its changes onto the live store, and navigates to the resolved destination, all as one transaction. Clicking Cancel discards the sandbox untouched. The merge works field by field in a record, entry by entry in a map, and item by item in an array of records, so two popups in one passage that write different players' entries both keep their writes. An array whose length changed, or that doesn't hold records, is replaced whole; don't reorder an array of records in one popup and write to it in another, since items are matched by position. Writing the value that was already there when the passage rendered counts as no change. One trade-off: a popup's content is evaluated even if the player never opens or accepts it, so a seeded random draw inside `content` is "spent" regardless — this is safe because nothing else can mutate the live store while a popup sits unopened on an already-rendered passage.
 
 Standard popup with body content and an Okay button:
 ```yaml

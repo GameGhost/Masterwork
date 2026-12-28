@@ -48,6 +48,12 @@ _Avoid_: sequence, flow
 A popup that shows itself the first time players reach a passage, and not when they come back to it. Stepping back to that first arrival shows it again.
 _Avoid_: setup popup (that's a layout), auto popup, first-visit popup
 
+### Module data
+
+**Variable path**:
+What an `assign` or `input` writes to when it isn't a whole variable: one field, item or entry inside a session variable, such as `harvest[currentSeason]`.
+_Avoid_: path (on its own, where a scenario's paths could be meant), field path
+
 ### Module text
 
 **Passage key**:

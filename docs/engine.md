@@ -163,6 +163,11 @@ takes only the parts the sandbox changed:
 
 Anything else (a single value, another kind of array, an array of records whose length changed) is
 taken whole from the sandbox. When two popups write the same part, the last one accepted wins.
+Array items are matched by position, so a reordered array mixes with another popup's write.
+
+A part counts as changed when it differs from the baseline, or from what this sandbox last committed. The
+second matters for a popup that stays on its passage and is accepted again: changing an answer back to
+the value the passage started with is still a change. A popup's first commit of an unchanged value is not.
 
 ### Nested popups: baseline propagates from the outermost ancestor
 

@@ -65,14 +65,27 @@ public sealed record VariablePath(string Variable, IReadOnlyList<VariablePath.St
     /// <exception cref="StoryEvalException">The path names nothing in <paramref name="current"/>, or the value would nest too deep there.</exception>
     public StoryValue WriteTo(StoryValue? current, StoryValue value)
     {
-        if (Steps.Count == 0)
-        {
-            return value;
-        }
+        return Steps.Count == 0 ? value : NamingThis(() => Replace(Existing(current), 0, value));
+    }
 
+    /// <summary>Checks that the path names something in <paramref name="current"/>. The whole variable always passes, since a write creates it.</summary>
+    /// <param name="current">The variable's value now, or <see langword="null"/> if there's no such variable.</param>
+    /// <exception cref="StoryEvalException">The path names nothing in <paramref name="current"/>.</exception>
+    public void RequireExists(StoryValue? current)
+    {
+        if (Steps.Count > 0)
+        {
+            NamingThis(() => Steps.Aggregate(Existing(current), Child));
+        }
+    }
+
+    private StoryValue Existing(StoryValue? current) => current ?? throw new StoryEvalException($"unknown variable '{Variable}'");
+
+    private StoryValue NamingThis(Func<StoryValue> write)
+    {
         try
         {
-            return Replace(current ?? throw new StoryEvalException($"unknown variable '{Variable}'"), 0, value);
+            return write();
         }
         catch (StoryEvalException ex)
         {
