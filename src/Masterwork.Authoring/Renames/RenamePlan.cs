@@ -14,7 +14,7 @@ public sealed record SourceLocation(string ModuleId, string Path, int Line)
 /// <summary>The edits a rename makes to one file, and the file's text after them.</summary>
 public sealed record FileChange(string ModuleId, string Path, IReadOnlyList<TextEdit> Edits, string NewText);
 
-/// <summary>A value that may hold variable names but couldn't be parsed or located, so it was left as it is.</summary>
+/// <summary>A value that may hold a name to change but was left as it is: it couldn't be parsed or located, or it reads a field of a value whose type isn't known.</summary>
 public sealed record UnparsedValue(SourceLocation Where, string Text, string Error);
 
 /// <summary>A hand-written comment that mentions an old variable name, left for a person to reword.</summary>
@@ -33,7 +33,9 @@ public sealed class RenamePlan
         IReadOnlyList<UnparsedValue> unparsed,
         IReadOnlyList<CommentMention> commentMentions,
         int variableReferences,
-        int keyReferences)
+        int keyReferences,
+        int typeReferences,
+        int fieldReferences)
     {
         Problems = problems;
         Changes = changes;
@@ -42,6 +44,8 @@ public sealed class RenamePlan
         CommentMentions = commentMentions;
         VariableReferences = variableReferences;
         KeyReferences = keyReferences;
+        TypeReferences = typeReferences;
+        FieldReferences = fieldReferences;
     }
 
     /// <summary>Why the map was rejected; empty when it wasn't.</summary>
@@ -56,7 +60,7 @@ public sealed class RenamePlan
     /// <summary>The modules as they'd be after the rename (unchanged when rejected).</summary>
     public IReadOnlyList<ModuleSource> Result { get; }
 
-    /// <summary>Values that couldn't be parsed or located, so weren't edited.</summary>
+    /// <summary>Values that may hold a name to change but weren't edited.</summary>
     public IReadOnlyList<UnparsedValue> Unparsed { get; }
 
     /// <summary>Hand-written comments that mention an old variable name, which aren't rewritten.</summary>
@@ -67,4 +71,10 @@ public sealed class RenamePlan
 
     /// <summary>How many restext keys were replaced.</summary>
     public int KeyReferences { get; }
+
+    /// <summary>How many type names were replaced.</summary>
+    public int TypeReferences { get; }
+
+    /// <summary>How many field names were replaced, generated previews' aside.</summary>
+    public int FieldReferences { get; }
 }

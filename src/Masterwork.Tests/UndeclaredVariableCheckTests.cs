@@ -242,6 +242,37 @@ public sealed class UndeclaredVariableCheckTests
         Assert.Equal(14, Assert.Single(findings).Line);
     }
 
+    [Theory]
+    [InlineData("scores[townName]", null)]
+    [InlineData("scores[\"north\"].best", null)]
+    [InlineData("totals[townName]", "'totals'")]
+    [InlineData("scores[place]", "'place'")]
+    public void APathInVar_NamesADeclaredVariable_AndUsesOnlyNamesInScopeInItsBrackets(string path, string? undeclared)
+    {
+        var findings = Run(
+            ("_variables.yaml", "variables:\n  townName: 'string'\n  scores: 'record'\n"),
+            Passage("Start", $"- type: 'assign'\n  var: '{path}'\n  expr: '1'\n- type: 'input'\n  var: '{path}'\n"));
+
+        Assert.Equal(undeclared is null ? 0 : 2, findings.Count);
+        Assert.All(findings, f => Assert.Contains(undeclared!, f.Message));
+    }
+
+    [Fact]
+    public void ASwitchOrForeachSource_MustBeAName()
+    {
+        var findings = Run(Passage("Start", """
+            - type: 'switch'
+              on: 'players[0]'
+              default: []
+            - type: 'foreach'
+              var: 'player'
+              in: 'players.shuffled()'
+              do: []
+            """));
+
+        Assert.Equal([6, 10], findings.Select(f => f.Line));
+    }
+
     private static string Fragment(string message, params string[] fragments) => fragments.First(message.Contains);
 
     private static IReadOnlyList<CheckFinding> Run(params (string Path, string Text)[] files) =>

@@ -168,8 +168,9 @@ public static class TraceReplayer
     }
 
     // A replay in progress: entries arrive in recorded order.
-    private sealed class ReplayRun(PlayableModule module, NameTranslation names, ExpectedDifference? isExpected)
+    private sealed class ReplayRun(PlayableModule module, NameTranslation translation, ExpectedDifference? isExpected)
     {
+        private NameTranslation _names = NameTranslation.None;
         private readonly List<string> _locales = [];
         private readonly List<TraceDifference> _differences = [];
         private string _locale = "";
@@ -196,15 +197,15 @@ public static class TraceReplayer
                 case TraceEntry.Step when _loaded is not null && !_walkFailed && _walk is not null:
                     _steps++;
                     var render = _walk.Session.CurrentRender;
-                    _ = Compare(TraceAspect.Output, entry.Output ?? "", PlayerView.Output(render, names), render.PassageId) &&
-                        Compare(TraceAspect.State, entry.State ?? "", PlayerView.State(_walk.Session.Variables, names), render.PassageId);
+                    _ = Compare(TraceAspect.Output, entry.Output ?? "", PlayerView.Output(render, _names), render.PassageId) &&
+                        Compare(TraceAspect.State, entry.State ?? "", PlayerView.State(_walk.Session.Variables, _names), render.PassageId);
                     break;
                 case TraceEntry.Choice when _loaded is not null && !_walkFailed && _walk is not null:
                     TakeChoice(entry);
                     break;
                 case TraceEntry.Passage when _loaded is not null:
                     _passages++;
-                    var replayed = TraceRecorder.RenderAlone(_loaded, entry.PassageId ?? throw Malformed(entry), names);
+                    var replayed = TraceRecorder.RenderAlone(_loaded, entry.PassageId ?? throw Malformed(entry), _names);
                     _ = Compare(TraceAspect.Output, Text(entry), Text(replayed), entry.PassageId, alone: true) &&
                         Compare(TraceAspect.State, entry.State ?? "", replayed.State ?? "", entry.PassageId, alone: true);
                     break;
@@ -230,6 +231,7 @@ public static class TraceReplayer
             }
 
             _loaded = module.Load(locale);
+            _names = translation.For(_loaded);
         }
 
         private void StartWalk(TraceEntry entry)
@@ -246,7 +248,7 @@ public static class TraceReplayer
             catch (Exception ex)
             {
                 _walk = null;
-                error = PlayerView.Error(ex, names);
+                error = PlayerView.Error(ex, _names);
             }
 
             if (Compare(TraceAspect.Start, entry.Error ?? "", error ?? "", null) && _walk is null)
@@ -270,7 +272,7 @@ public static class TraceReplayer
 
             var error = _walk.Choose(choice);
             _step++;
-            var errorText = error is null ? null : PlayerView.Error(error, names);
+            var errorText = error is null ? null : PlayerView.Error(error, _names);
             if (Compare(TraceAspect.Choice, entry.Error ?? "", errorText ?? "", passageId) && errorText is not null)
             {
                 _walkFailed = true; // threw as recorded: the recording stopped here too

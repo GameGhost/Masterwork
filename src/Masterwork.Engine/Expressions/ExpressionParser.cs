@@ -23,7 +23,7 @@ public sealed class ExpressionParser : IExpressionParser
     public Expr Parse(string source)
     {
         _logger.LogDebug("Parsing expression: {Source}", source);
-        return ParseTokens(source, references: null);
+        return ParseWithTokens(source, out _);
     }
 
     /// <summary>
@@ -34,20 +34,22 @@ public sealed class ExpressionParser : IExpressionParser
     /// <exception cref="ExprParseException">The expression text is syntactically invalid.</exception>
     public IReadOnlyList<ExpressionToken> FindVariableReferences(string source)
     {
-        var references = new List<ExpressionToken>();
-        ParseTokens(source, references);
-        return references;
+        ParseWithTokens(source, out var tokens);
+        return tokens.Variables;
     }
 
-    private static Expr ParseTokens(string source, List<ExpressionToken>? references)
+    /// <summary>Parses <paramref name="source"/> and says where its names and string literals are.</summary>
+    /// <exception cref="ExprParseException">The expression text is syntactically invalid.</exception>
+    public Expr ParseWithTokens(string source, out ExpressionTokens tokens)
     {
-        var parser = new Parser(ExpressionTokenizer.Tokenize(source), references);
+        tokens = new ExpressionTokens();
+        var parser = new Parser(ExpressionTokenizer.Tokenize(source), tokens);
         var expr = parser.ParseTernary();
         parser.ExpectEof();
         return expr;
     }
 
-    private sealed class Parser(IReadOnlyList<ExpressionToken> tokens, List<ExpressionToken>? references)
+    private sealed class Parser(IReadOnlyList<ExpressionToken> tokens, ExpressionTokens positions)
     {
         private int _pos;
 
@@ -179,7 +181,8 @@ public sealed class ExpressionParser : IExpressionParser
                 if (IsPunct("."))
                 {
                     Advance();
-                    var name = ExpectIdent();
+                    var nameToken = ExpectIdent();
+                    var name = nameToken.Text;
                     if (IsPunct("("))
                     {
                         var args = ParseArgList();
@@ -192,7 +195,7 @@ public sealed class ExpressionParser : IExpressionParser
                             throw new ExprParseException($"'.{name}' reads a field of a field, but there's only one level of fields: a record can't hold another record");
                         }
 
-                        expr = new Expr.PropertyAccess(expr, name);
+                        expr = positions.Add(new Expr.PropertyAccess(expr, name), nameToken);
                     }
                 }
                 else if (IsPunct("["))
@@ -276,14 +279,14 @@ public sealed class ExpressionParser : IExpressionParser
             return args;
         }
 
-        private string ExpectIdent()
+        private ExpressionToken ExpectIdent()
         {
             if (Current.Kind != ExpressionTokenKind.Identifier)
             {
                 throw new ExprParseException($"Expected identifier but found '{Current.Text}'");
             }
 
-            return Advance().Text;
+            return Advance();
         }
 
         private Expr ParsePrimary()
@@ -296,7 +299,7 @@ public sealed class ExpressionParser : IExpressionParser
                     return new Expr.IntLiteral(long.Parse(tok.Text));
                 case ExpressionTokenKind.String:
                     Advance();
-                    return new Expr.StringLiteral(tok.Value);
+                    return positions.Add(new Expr.StringLiteral(tok.Value), tok);
                 case ExpressionTokenKind.Identifier:
                     if (tok.Text == "true") { Advance(); return new Expr.BoolLiteral(true); }
                     if (tok.Text == "false") { Advance(); return new Expr.BoolLiteral(false); }
@@ -306,8 +309,7 @@ public sealed class ExpressionParser : IExpressionParser
                         return new Expr.FunctionCall(tok.Text, ParseArgList());
                     }
 
-                    references?.Add(tok);
-                    return new Expr.VarRef(tok.Text);
+                    return positions.Add(new Expr.VarRef(tok.Text), tok);
                 case ExpressionTokenKind.Punctuation when tok.Text == "(":
                     Advance();
                     var inner = ParseTernary();
@@ -356,22 +358,25 @@ public sealed class ExpressionParser : IExpressionParser
         {
             Expect("{");
             var props = new Dictionary<string, Expr>(StringComparer.Ordinal);
+            var names = new List<ExpressionToken>();
             if (!IsPunct("}"))
             {
-                ParseRecordProperty(props);
+                ParseRecordProperty(props, names);
                 while (IsPunct(","))
                 {
                     Advance();
-                    ParseRecordProperty(props);
+                    ParseRecordProperty(props, names);
                 }
             }
             Expect("}");
-            return new Expr.RecordLiteral(props);
+            return positions.Add(new Expr.RecordLiteral(props), names);
         }
 
-        private void ParseRecordProperty(Dictionary<string, Expr> props)
+        private void ParseRecordProperty(Dictionary<string, Expr> props, List<ExpressionToken> names)
         {
-            var name = ExpectIdent();
+            var nameToken = ExpectIdent();
+            var name = nameToken.Text;
+            names.Add(nameToken);
             Expect(":");
             var value = ParseTernary();
             if (value is Expr.RecordLiteral || value is Expr.ArrayLiteral array && array.Elements.Any(e => e is ArrayElement.Item { Value: Expr.RecordLiteral }))

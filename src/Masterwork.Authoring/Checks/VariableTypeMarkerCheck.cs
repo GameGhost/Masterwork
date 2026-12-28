@@ -3,7 +3,7 @@ using YamlDotNet.RepresentationModel;
 namespace Masterwork.Authoring.Checks;
 
 /// <summary>
-/// The <c>variable-type-marker</c> naming check: a declared session variable doesn't end in a type marker
+/// The <c>variable-type-marker</c> naming check: a declared session variable, type or field doesn't end in a type marker
 /// (<c>txt</c>, <c>Str</c>, <c>Arr</c> and others), before any <c>_next</c>/<c>_submitted</c> suffix, slot digits and player
 /// letter. A name that is only a marker (<c>strA</c>, a stat) isn't one. Reserved names (starting with
 /// <c>_</c>) aren't checked. Reported at the declaration. Specified in <c>docs/module-project.md</c>.
@@ -29,19 +29,29 @@ public sealed class VariableTypeMarkerCheck : IModuleCheck
     public IEnumerable<CheckIssue> Run(ModuleCheckContext module, YamlMappingNode options)
     {
         var passageIds = NamingConvention.PassageIds(module);
-        foreach (var variable in NamingConvention.Variables(module))
+        foreach (var declared in NamingConvention.Names(module).Where(n => n.Kind != DeclaredNameKind.Value))
         {
-            var (name, suffix) = NamingConvention.SplitSuffix(variable.Name);
-            if (NamingConvention.IsNextPassageVariable(name, suffix, passageIds))
+            var name = declared.Name;
+            if (declared.Kind == DeclaredNameKind.Variable)
             {
-                // A next-passage variable's base is a passage ID, not a description of the value.
-                continue;
+                (name, var suffix) = NamingConvention.SplitSuffix(name);
+                if (NamingConvention.IsNextPassageVariable(name, suffix, passageIds))
+                {
+                    // A next-passage variable's base is a passage ID, not a description of the value.
+                    continue;
+                }
             }
 
             if (MarkerAtEnd(name) is { } marker)
             {
-                yield return new CheckIssue(variable.File, variable.Line,
-                    $"'{variable.Name}' ends in the type marker '{marker}'. A variable's name says what the value means, " +
+                var (what, whose) = declared.Kind switch
+                {
+                    DeclaredNameKind.Type => ($"The type '{declared.Name}'", "A type's"),
+                    DeclaredNameKind.Field => ($"The field '{declared.Name}' of '{declared.Owner}'", "A field's"),
+                    _ => ($"'{declared.Name}'", "A variable's"),
+                };
+                yield return new CheckIssue(declared.File, declared.Line,
+                    $"{what} ends in the type marker '{marker}'. {whose} name says what the value means, " +
                     "not how it's stored: an array is a plural noun, a count ends in Count." +
                     NamingConvention.SeeSection("meaning-not-type"));
             }

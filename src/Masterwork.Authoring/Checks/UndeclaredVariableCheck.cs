@@ -7,20 +7,13 @@ namespace Masterwork.Authoring.Checks;
 
 /// <summary>
 /// The <c>undeclared-variable</c> check: every variable reference is a declared session variable or a
-/// let or loop variable in scope. An <c>assign</c> or <c>input</c> <c>var:</c> must name a declared
-/// session variable, a <c>lets:</c> entry a let in scope, and an expression, a <c>{…}</c> placeholder
-/// (in the module's text, in the restext of every locale it references, and in a double-quoted string
-/// literal) and a manifest <c>save_metadata</c> value only names either. An expression that doesn't
-/// parse is a finding too.
+/// let or loop variable in scope. An <c>assign</c> or <c>input</c> <c>var:</c>, or the variable its path
+/// starts with, must be a declared session variable, a <c>lets:</c> entry a let in scope, and an
+/// expression, a path's brackets, a <c>{…}</c> placeholder (in the module's text, in the restext of every
+/// locale it references, and in a double-quoted string literal) and a manifest <c>save_metadata</c> value
+/// only names either. An expression that doesn't parse is a finding too. The scope rules are
+/// <see cref="ScopeWalker{T}"/>'s. Specified in <c>docs/module-project.md</c>.
 /// </summary>
-/// <remarks>
-/// A let is in scope from its <c>let</c> node to the end of the passage, out of the branch that sets it
-/// too, as the spec hoists it; a loop variable only inside its <c>foreach</c>'s <c>do:</c>. A link's or
-/// popup's own fields are read in the passage's scope, then its <c>header</c>, <c>content</c>,
-/// <c>onclick</c> and <c>onclose</c>, and its <c>target</c> last; a let they set stays inside it. A
-/// passage's <c>title</c>, <c>subtitle</c> and <c>audio</c> are evaluated after its nodes, so they see
-/// every let. Specified in <c>docs/module-project.md</c>.
-/// </remarks>
 public sealed class UndeclaredVariableCheck : IModuleCheck
 {
     /// <summary>The check's id.</summary>
@@ -28,12 +21,6 @@ public sealed class UndeclaredVariableCheck : IModuleCheck
 
     /// <summary>The reserved <c>_</c> variables the modules and the shared asset pack's layouts read, which count as declared.</summary>
     public static IReadOnlySet<string> ReservedNames { get; } = new HashSet<string>(StringComparer.Ordinal) { "_ProgressRound" };
-
-    // A document's node lists render before the fields beside them, and a layout's regions in this order.
-    private static readonly string[] NodeLists = ["nodes", "header", "footer", "before_content", "after_content"];
-
-    // The fields of a link or popup the engine evaluates apart from the passage, in the order it does.
-    private static readonly string[] DeferredFields = ["header", "content", "onclick", "onclose", "target"];
 
     /// <inheritdoc/>
     public string Id => CheckId;
@@ -45,32 +32,14 @@ public sealed class UndeclaredVariableCheck : IModuleCheck
     public IEnumerable<CheckIssue> Run(ModuleCheckContext module, YamlMappingNode options)
     {
         var declared = Declared(module);
-        var restext = module.Restext.ToDictionary(
-            l => l.Key,
-            l => l.Value.ToDictionary(e => e.Key, StringComparer.Ordinal),
-            StringComparer.Ordinal);
-
-        // A key the module doesn't have resolves from its asset packs, a later pack winning.
-        var packRestext = new Dictionary<string, Dictionary<string, PackText>>(StringComparer.Ordinal);
-        foreach (var (pack, packEntries) in module.AssetPacks.Zip(module.AssetPackRestext))
-        {
-            foreach (var (locale, entries) in packEntries)
-            {
-                var texts = packRestext.TryGetValue(locale, out var existing) ? existing : packRestext[locale] = new(StringComparer.Ordinal);
-                foreach (var entry in entries)
-                {
-                    texts[entry.Key] = new PackText(pack.Id, entry.Value);
-                }
-            }
-        }
-
+        var texts = new ReferencedTexts(module);
         var issues = new Issues();
         foreach (var document in module.Documents)
         {
             switch (document.Kind)
             {
                 case DocumentKind.Passage or DocumentKind.Layout:
-                    new DocumentWalker(document, declared, restext, packRestext, issues).Walk();
+                    new DocumentWalker(document, declared, texts, issues).Walk();
                     break;
                 case DocumentKind.Manifest:
                     CheckManifest(document, declared, issues);
@@ -145,173 +114,89 @@ public sealed class UndeclaredVariableCheck : IModuleCheck
     private static YamlNode? Child(YamlMappingNode map, string key) =>
         map.Children.TryGetValue(new YamlScalarNode(key), out var value) ? value : null;
 
-    // The issues found so far, each once: a restext entry used from several places in one scope is reported once.
-    // An asset pack's restext value, with the pack it comes from.
-    private sealed record PackText(string PackId, string Value);
-
-    private sealed class Issues
+    private sealed class DocumentWalker(ModuleDocument document, HashSet<string> declared, ReferencedTexts texts, Issues issues)
+        : ScopeWalker<bool>(document.Root)
     {
-        private readonly HashSet<CheckIssue> _seen = [];
-
-        public List<CheckIssue> All { get; } = [];
-
-        public void Add(CheckIssue issue)
-        {
-            if (_seen.Add(issue))
-            {
-                All.Add(issue);
-            }
-        }
-    }
-
-    // Walks one passage or layout in the order it renders, keeping the lets and loop variables in scope.
-    private sealed class DocumentWalker(
-        ModuleDocument document,
-        HashSet<string> declared,
-        Dictionary<string, Dictionary<string, RestextEntry>> restext,
-        Dictionary<string, Dictionary<string, PackText>> packRestext,
-        Issues issues)
-    {
-        private readonly HashSet<string> _lets = new(StringComparer.Ordinal);
-
         private string? Passage => document.Kind == DocumentKind.Passage ? document.Id : null;
 
         private string Where => document.Id ?? document.File;
 
-        public void Walk()
-        {
-            foreach (var field in NodeLists)
-            {
-                if (Child(document.Root, field) is { } nodes)
-                {
-                    Walk(field, nodes);
-                }
-            }
+        // Only whether a name is in scope matters here, not what it holds.
+        protected override bool Merge(bool first, bool second) => true;
 
-            WalkFields(document.Root, [.. NodeLists, "suppress"]);
+        protected override bool LetValue(YamlScalarNode? expr) => Check("expr", expr);
+
+        protected override bool LoopValue(YamlScalarNode? source) => CheckVariableName("in", source);
+
+        protected override void VisitSwitch(YamlScalarNode? on, YamlMappingNode node) => CheckVariableName("on", on);
+
+        protected override void VisitAssign(YamlScalarNode? variable, YamlScalarNode? expr)
+        {
+            CheckTarget("assign", variable);
+            Check("expr", expr);
         }
 
-        private void Walk(string? field, YamlNode node)
+        protected override void VisitInput(YamlScalarNode? variable, IReadOnlyList<YamlScalarNode> optionValues) => CheckTarget("input", variable);
+
+        protected override void VisitLetsEntry(YamlScalarNode entry)
         {
-            switch (node)
+            if (entry.Value is { } name && !Lets.ContainsKey(name))
             {
-                case YamlMappingNode map:
-                    WalkMapping(map);
-                    break;
-                case YamlSequenceNode list when field == "lets":
-                    foreach (var entry in list.Children.OfType<YamlScalarNode>().Where(e => e.Value is { } name && !_lets.Contains(name)))
-                    {
-                        Report(entry, $"lets: names '{entry.Value}', which isn't a let or loop variable in scope here.");
-                    }
-
-                    break;
-                case YamlSequenceNode list:
-                    foreach (var child in list.Children)
-                    {
-                        Walk(field, child);
-                    }
-
-                    break;
-                case YamlScalarNode scalar:
-                    CheckValue(field, scalar);
-                    break;
+                Report(entry, $"lets: names '{name}', which isn't a let or loop variable in scope here.");
             }
         }
 
-        private void WalkMapping(YamlMappingNode map)
+        protected override void VisitValue(string? field, YamlScalarNode scalar) => Check(field, scalar);
+
+        // The engine writes the session, so a let of the same name doesn't count. A path's brackets are
+        // read in the passage's scope.
+        private void CheckTarget(string type, YamlScalarNode? variable)
         {
-            var type = (Child(map, "type") as YamlScalarNode)?.Value;
-            var variable = Child(map, "var") as YamlScalarNode;
-            switch (type)
-            {
-                case "let":
-                    WalkFields(map, ["var"]);
-                    if (variable?.Value is { } let)
-                    {
-                        _lets.Add(let);
-                    }
-
-                    break;
-
-                case "assign" or "input":
-                    if (variable?.Value is { } name && !declared.Contains(name))
-                    {
-                        Report(variable, $"The {type} sets '{name}', which isn't a declared session variable.");
-                    }
-
-                    WalkFields(map, ["var"]);
-                    break;
-
-                case "foreach":
-                    WalkFields(map, ["var", "do"]);
-                    var added = variable?.Value is { } item && _lets.Add(item);
-                    if (Child(map, "do") is { } body)
-                    {
-                        Walk("do", body);
-                    }
-
-                    if (added)
-                    {
-                        _lets.Remove(variable!.Value!);
-                    }
-
-                    break;
-
-                // A link's or popup's own fields (label, okay, cancel) are expanded in the passage's
-                // scope. Its content, onclick and onclose run in order apart from the passage, and its
-                // target is resolved last, so their lets reach the target only.
-                case "link" or "popup":
-                    WalkFields(map, DeferredFields);
-                    var outer = _lets.ToList();
-                    foreach (var field in DeferredFields)
-                    {
-                        if (Child(map, field) is { } value)
-                        {
-                            Walk(field, value);
-                        }
-                    }
-
-                    _lets.Clear();
-                    _lets.UnionWith(outer);
-                    break;
-
-                // Cradle source the extractor couldn't convert, which the engine skips.
-                case "unknown":
-                    break;
-
-                default:
-                    WalkFields(map, []);
-                    break;
-            }
-        }
-
-        private void WalkFields(YamlMappingNode map, string[] skipped)
-        {
-            foreach (var (key, value) in map.Children)
-            {
-                var field = (key as YamlScalarNode)?.Value;
-                if (field is null || !skipped.Contains(field))
-                {
-                    Walk(field, value);
-                }
-            }
-        }
-
-        private void CheckValue(string? field, YamlScalarNode scalar)
-        {
-            var value = scalar.Value ?? "";
-            var role = YamlValues.PassageRole(field, value);
-            if (role is not (ScalarRole.Expression or ScalarRole.WrappedExpression or ScalarRole.Template))
+            if (variable?.Value is not { } target)
             {
                 return;
             }
 
             try
             {
-                foreach (var name in ModuleScanner.NamesIn(role, value).Select(n => n.Name).Where(n => !InScope(n)))
+                var names = ModuleScanner.NamesIn(ScalarRole.VariableName, target);
+                if (names is [var written, ..] && !declared.Contains(written.Name))
                 {
-                    Report(scalar, $"'{name}' in {field} isn't a declared session variable, or a let or loop variable in scope here.");
+                    Report(variable, $"The {type} sets '{written.Name}', which isn't a declared session variable.");
                 }
+
+                ReportOutOfScope("var", variable, names.Skip(1));
+            }
+            catch (ExprParseException ex)
+            {
+                Report(variable, $"'{target}' in var isn't a variable or a path into one: {ex.Message}");
+            }
+        }
+
+        // on: and in: are looked up as a variable's name, so a path there names nothing.
+        private bool CheckVariableName(string field, YamlScalarNode? scalar)
+        {
+            if (scalar?.Value is { } value && value.AsSpan().IndexOfAny('.', '[', '(') >= 0)
+            {
+                Report(scalar, $"'{value}' in {field} isn't a variable's name. Set a let to it first, and name the let.");
+                return true;
+            }
+
+            return Check(field, scalar);
+        }
+
+        private bool Check(string? field, YamlScalarNode? scalar)
+        {
+            var value = scalar?.Value ?? "";
+            var role = YamlValues.PassageRole(field, value);
+            if (scalar is null || role is not (ScalarRole.Expression or ScalarRole.WrappedExpression or ScalarRole.Template))
+            {
+                return true;
+            }
+
+            try
+            {
+                ReportOutOfScope(field!, scalar, ModuleScanner.NamesIn(role, value));
             }
             catch (ExprParseException ex)
             {
@@ -322,6 +207,16 @@ public sealed class UndeclaredVariableCheck : IModuleCheck
             {
                 CheckRestext(key, scalar);
             }
+
+            return true;
+        }
+
+        private void ReportOutOfScope(string field, YamlScalarNode scalar, IEnumerable<NameAt> names)
+        {
+            foreach (var name in names.Select(n => n.Name).Where(n => !InScope(n)))
+            {
+                Report(scalar, $"'{name}' in {field} isn't a declared session variable, or a let or loop variable in scope here.");
+            }
         }
 
         // A referenced restext value is substituted where it's referenced, so its placeholders are read
@@ -329,40 +224,27 @@ public sealed class UndeclaredVariableCheck : IModuleCheck
         // an asset pack's, which isn't the module's file, where the module references it.
         private void CheckRestext(string key, YamlScalarNode reference)
         {
-            foreach (var locale in restext.Keys.Union(packRestext.Keys).Order(StringComparer.Ordinal))
+            foreach (var text in texts.Of(key))
             {
-                string text, source;
-                Action<string> report;
-                if (restext.GetValueOrDefault(locale)?.GetValueOrDefault(key) is { } entry)
-                {
-                    (text, source) = (entry.Value, "");
-                    report = message => issues.Add(new CheckIssue(entry.File, entry.Line, message, Passage));
-                }
-                else if (packRestext.GetValueOrDefault(locale)?.GetValueOrDefault(key) is { } packText)
-                {
-                    (text, source) = (packText.Value, $" (from {packText.PackId})");
-                    report = message => Report(reference, message);
-                }
-                else
-                {
-                    continue;
-                }
-
+                var source = text.PackId is null ? "" : $" (from {text.PackId})";
+                Action<string> report = text.Entry is { } entry
+                    ? message => issues.Add(new CheckIssue(entry.File, entry.Line, message, Passage))
+                    : message => Report(reference, message);
                 try
                 {
-                    foreach (var name in ValueNames.InTemplate(text).Select(n => n.Name).Where(n => !InScope(n)))
+                    foreach (var name in ValueNames.InTemplate(text.Text).Select(n => n.Name).Where(n => !InScope(n)))
                     {
-                        report($"'{name}' in {key}'s {locale} text{source} isn't a declared session variable, or a let or loop variable in scope where {Where} uses it.");
+                        report($"'{name}' in {key}'s {text.Locale} text{source} isn't a declared session variable, or a let or loop variable in scope where {Where} uses it.");
                     }
                 }
                 catch (ExprParseException ex)
                 {
-                    report($"A placeholder in {key}'s {locale} text{source} doesn't parse: {ex.Message}");
+                    report($"A placeholder in {key}'s {text.Locale} text{source} doesn't parse: {ex.Message}");
                 }
             }
         }
 
-        private bool InScope(string name) => declared.Contains(name) || _lets.Contains(name);
+        private bool InScope(string name) => declared.Contains(name) || Lets.ContainsKey(name);
 
         private void Report(YamlNode at, string message) =>
             issues.Add(new CheckIssue(document.File, (int)at.Start.Line, $"{Where}: {message}", Passage));

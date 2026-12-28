@@ -97,12 +97,16 @@ internal static partial class ModuleScanner
     /// <exception cref="ExprParseException">The value, or a placeholder in it, doesn't parse.</exception>
     public static List<NameAt> NamesIn(ScalarRole role, string value) => role switch
     {
+        ScalarRole.VariableName when IsPath(value) => ValueNames.InExpression(value),
         ScalarRole.VariableName or ScalarRole.Declaration => [new NameAt(0, value)],
         ScalarRole.Expression => ValueNames.InExpression(value),
         ScalarRole.WrappedExpression => ValueNames.InExpression(value[2..^1]).Select(n => n with { Start = n.Start + 2 }).ToList(),
         ScalarRole.Template => ValueNames.InTemplate(value),
         _ => [],
     };
+
+    /// <summary>Whether a <c>var:</c> value is a path to part of a variable rather than a whole one.</summary>
+    public static bool IsPath(string value) => value.AsSpan().IndexOfAny('.', '[') >= 0;
 
     private static void ScanYaml(ModuleScan scan, SourceFile file, FileRole role)
     {

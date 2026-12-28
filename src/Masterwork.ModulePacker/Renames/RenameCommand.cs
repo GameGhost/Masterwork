@@ -74,7 +74,8 @@ public static class RenameCommand
                 return ExitFailed;
             }
 
-            stdout.WriteLine($"{map.Source}: {plan.Changes.Count} files, {plan.VariableReferences} variable references, {plan.KeyReferences} key references.");
+            stdout.WriteLine($"{map.Source}: {plan.Changes.Count} files, {plan.VariableReferences} variable references, {plan.KeyReferences} key references" +
+                (map.Types.Count + map.Fields.Count > 0 ? $", {plan.TypeReferences} type names, {plan.FieldReferences} field names." : "."));
             var verification = RenameVerifier.Verify(map, modules, plan.Result);
             if (!verification.Passed)
             {
@@ -87,7 +88,7 @@ public static class RenameCommand
             stdout.WriteLine($"  Verified: {verification.ValuesCompared} values parse to the same tree, no old name remains, restext references and locale keys hold.");
             if (plan.Unparsed.Count > 0)
             {
-                stdout.WriteLine($"  {plan.Unparsed.Count} values couldn't be parsed and were left as they are:");
+                stdout.WriteLine($"  {plan.Unparsed.Count} values couldn't be read, so any old name in them was left:");
                 WriteList(stdout, plan.Unparsed.Select(u => $"{u.Where}: {u.Error}: {u.Text}"));
             }
 

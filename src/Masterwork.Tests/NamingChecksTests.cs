@@ -300,6 +300,37 @@ public sealed class NamingChecksTests
         Assert.Contains("docs/naming-convention.md#meaning-not-type", findings[0].Message);
     }
 
+    [Fact]
+    public void TypesFieldsAndValues_FollowTheConventionToo()
+    {
+        var declarations = ("_variables.yaml", """
+            types:
+              Season:
+                values: ['spring', 'late summer', 'A', 'AB']
+              villager:
+                fields:
+                  full_name: 'string'
+                  nameStr: 'string'
+                  mood: { type: 'string', values: ['Happy', 'sad'] }
+              hallArr:
+                values: ['open']
+            variables:
+              duel: { type: 'string', values: ['won', 'lost_badly'] }
+
+            """);
+
+        var camelCase = Run(new VariableCamelCaseCheck(), declarations);
+        Assert.Equal([2, 3, 3, 6, 8, 12], camelCase.Select(f => f.Line));
+        Assert.Contains("The type 'Season'", camelCase[0].Message);
+        Assert.Contains("The value 'late summer' of 'Season'", camelCase[1].Message);
+        Assert.Contains("The field 'full_name' of 'villager'", camelCase[3].Message);
+
+        var markers = Run(new VariableTypeMarkerCheck(), declarations);
+        Assert.Equal([7, 9], markers.Select(f => f.Line));
+        Assert.Contains("The field 'nameStr' of 'villager'", markers[0].Message);
+        Assert.Contains("The type 'hallArr'", markers[1].Message);
+    }
+
     private static IReadOnlyList<CheckFinding> Run(IModuleCheck check, params (string Path, string Text)[] files) =>
         ModuleChecker.Run(Module(files), [], [check]).Findings;
 

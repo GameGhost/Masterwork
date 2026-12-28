@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Masterwork.ModuleFormat;
 using YamlDotNet.Core;
 using YamlDotNet.RepresentationModel;
 
@@ -8,22 +9,28 @@ namespace Masterwork.Authoring.Renames;
 public sealed class RenameMapFormatException(string message) : Exception(message);
 
 /// <summary>
-/// One batch of renames from old restext keys and variable names to new ones (see <c>docs/renames.md</c>).
-/// Keys are renamed the same way in every module. A variable is either renamed the same way
+/// One batch of renames from old restext keys, variables, declared types and their fields to new names (see <c>docs/renames.md</c>).
+/// Keys, types and fields are renamed the same way in every module. A variable is either renamed the same way
 /// everywhere or given a new name per module id, never both.
 /// </summary>
 public sealed partial class RenameMap
 {
+    private const string FieldList = "'keys:', 'variables:', 'types:' and 'fields:'";
+
     private RenameMap(
         string source,
         IReadOnlyDictionary<string, string> keys,
         IReadOnlyDictionary<string, string> variables,
-        IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> moduleVariables)
+        IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> moduleVariables,
+        IReadOnlyDictionary<string, string> types,
+        IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> fields)
     {
         Source = source;
         Keys = keys;
         Variables = variables;
         ModuleVariables = moduleVariables;
+        Types = types;
+        Fields = fields;
     }
 
     /// <summary>Where the map came from, for messages.</summary>
@@ -37,6 +44,18 @@ public sealed partial class RenameMap
 
     /// <summary>Old variable name to its new name in each module, by module id.</summary>
     public IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> ModuleVariables { get; }
+
+    /// <summary>Old type name to new, in every module.</summary>
+    public IReadOnlyDictionary<string, string> Types { get; }
+
+    /// <summary>Old field name to new for each record type, by the type's old name.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> Fields { get; }
+
+    /// <summary>The new name of a type.</summary>
+    internal string Type(string name) => Types.GetValueOrDefault(name, name);
+
+    /// <summary>The new name of a field of the type <paramref name="type"/>, given by its old name.</summary>
+    internal string Field(string type, string field) => Fields.TryGetValue(type, out var fields) ? fields.GetValueOrDefault(field, field) : field;
 
     /// <summary>Reads the map file at <paramref name="path"/>.</summary>
     /// <exception cref="RenameMapFormatException">The file isn't shaped like a rename map.</exception>
@@ -71,23 +90,25 @@ public sealed partial class RenameMap
 
         if (stream.Documents.Count == 0)
         {
-            return new RenameMap(source, Empty(), Empty(), new Dictionary<string, IReadOnlyDictionary<string, string>>());
+            return new RenameMap(source, Empty(), Empty(), Nested([]), Empty(), Nested([]));
         }
 
         if (stream.Documents[0].RootNode is not YamlMappingNode root)
         {
-            throw new RenameMapFormatException($"{source}: expected a mapping with 'keys:' and 'variables:'.");
+            throw new RenameMapFormatException($"{source}: expected a mapping with {FieldList}.");
         }
 
         var keys = new Dictionary<string, string>(StringComparer.Ordinal);
         var variables = new Dictionary<string, string>(StringComparer.Ordinal);
         var moduleVariables = new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal);
+        var types = new Dictionary<string, string>(StringComparer.Ordinal);
+        var fields = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
         foreach (var (fieldNode, value) in root.Children)
         {
             var field = Scalar(fieldNode, source);
-            if (field is not ("keys" or "variables"))
+            if (field is not ("keys" or "variables" or "types" or "fields"))
             {
-                throw new RenameMapFormatException($"{source}:{fieldNode.Start.Line}: unknown field '{field}'; a rename map has 'keys:' and 'variables:'.");
+                throw new RenameMapFormatException($"{source}:{fieldNode.Start.Line}: unknown field '{field}'; a rename map has {FieldList}.");
             }
 
             if (value is YamlScalarNode { Value: null or "" })
@@ -102,6 +123,13 @@ public sealed partial class RenameMap
 
             foreach (var (oldNode, newNode) in entries.Children)
             {
+                if (field == "fields")
+                {
+                    var (type, name) = FieldName(oldNode, source);
+                    Entry(fields, type)[name] = Name(newNode, source);
+                    continue;
+                }
+
                 var old = Name(oldNode, source);
                 switch (field, newNode)
                 {
@@ -110,6 +138,9 @@ public sealed partial class RenameMap
                         break;
                     case ("variables", YamlScalarNode):
                         variables[old] = Name(newNode, source);
+                        break;
+                    case ("types", YamlScalarNode):
+                        types[old] = Name(newNode, source);
                         break;
                     case ("variables", YamlMappingNode perModule):
                         moduleVariables[old] = perModule.Children.ToDictionary(
@@ -123,7 +154,7 @@ public sealed partial class RenameMap
             }
         }
 
-        return new RenameMap(source, keys, variables, moduleVariables);
+        return new RenameMap(source, keys, variables, moduleVariables, types, Nested(fields));
     }
 
     /// <summary>
@@ -158,25 +189,22 @@ public sealed partial class RenameMap
         {
             foreach (var (moduleId, name) in byModule)
             {
-                if (!moduleVariables.TryGetValue(name, out var inverse))
-                {
-                    moduleVariables[name] = inverse = new Dictionary<string, string>(StringComparer.Ordinal);
-                }
-
-                inverse[moduleId] = old;
+                Entry(moduleVariables, name)[moduleId] = old;
             }
         }
 
         return new RenameMap(
             $"{Source} (inverted)",
-            Keys.ToDictionary(kv => kv.Value, kv => kv.Key, StringComparer.Ordinal),
-            Variables.ToDictionary(kv => kv.Value, kv => kv.Key, StringComparer.Ordinal),
-            moduleVariables.ToDictionary(kv => kv.Key, kv => (IReadOnlyDictionary<string, string>)kv.Value, StringComparer.Ordinal));
+            Swap(Keys),
+            Swap(Variables),
+            Nested(moduleVariables),
+            Swap(Types),
+            Fields.ToDictionary(kv => Type(kv.Key), kv => (IReadOnlyDictionary<string, string>)Swap(kv.Value), StringComparer.Ordinal));
     }
 
     /// <summary>
     /// The problems that reject the map whatever modules it's applied to: two old names sharing a new
-    /// one, and a renamed variable that starts with <c>_</c>. (Collisions with names a module already
+    /// one, a renamed variable that starts with <c>_</c>, and a built-in type's name. (Collisions with names a module already
     /// uses, and per-module entries missing a module, are found by <see cref="Renamer.Plan"/>.)
     /// </summary>
     public IReadOnlyList<string> Validate()
@@ -184,6 +212,14 @@ public sealed partial class RenameMap
         var problems = new List<string>();
         problems.AddRange(SharedNewNames(Keys, "keys"));
         problems.AddRange(SharedNewNames(Variables, "variables"));
+        problems.AddRange(SharedNewNames(Types, "types"));
+        foreach (var (type, fields) in Fields)
+        {
+            problems.AddRange(SharedNewNames(fields, $"fields of {type}"));
+        }
+
+        problems.AddRange(Types.SelectMany(t => new[] { t.Key, t.Value }).Where(n => VarKindText.TryParse(n, out _)).Distinct(StringComparer.Ordinal)
+            .Select(n => $"'{n}' is a built-in type, whose name can't change or be given to another."));
 
         var flatNewNames = Variables.Values.ToHashSet(StringComparer.Ordinal);
         foreach (var moduleId in ModuleVariables.Values.SelectMany(m => m.Keys).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))
@@ -234,6 +270,31 @@ public sealed partial class RenameMap
             ? name
             : throw new RenameMapFormatException($"{source}:{node.Start.Line}: '{name}' isn't a name (letters, digits and '_', not starting with a digit).");
     }
+
+    // A field's old name, given with its type's: villager.name.
+    private static (string Type, string Field) FieldName(YamlNode node, string source)
+    {
+        var name = Scalar(node, source);
+        return name.Split('.') is [var type, var field] && NamePattern().IsMatch(type) && NamePattern().IsMatch(field)
+            ? (type, field)
+            : throw new RenameMapFormatException($"{source}:{node.Start.Line}: '{name}' isn't a field's name, which is given as type.field.");
+    }
+
+    private static Dictionary<string, string> Entry(Dictionary<string, Dictionary<string, string>> map, string key)
+    {
+        if (!map.TryGetValue(key, out var entry))
+        {
+            map[key] = entry = Empty();
+        }
+
+        return entry;
+    }
+
+    private static Dictionary<string, IReadOnlyDictionary<string, string>> Nested(Dictionary<string, Dictionary<string, string>> map) =>
+        map.ToDictionary(kv => kv.Key, kv => (IReadOnlyDictionary<string, string>)kv.Value, StringComparer.Ordinal);
+
+    private static Dictionary<string, string> Swap(IReadOnlyDictionary<string, string> map) =>
+        map.ToDictionary(kv => kv.Value, kv => kv.Key, StringComparer.Ordinal);
 
     private static Dictionary<string, string> Empty() => new(StringComparer.Ordinal);
 

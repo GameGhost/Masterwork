@@ -6,6 +6,8 @@ public static class ModuleChecks
     /// <summary>Every module check, in the order they run.</summary>
     public static IReadOnlyList<IModuleCheck> All { get; } = [
         new UndeclaredVariableCheck(),
+        new VariableTypeCheck(),
+        new StoredTextCheck(),
         new CompareByKeyCheck(),
         new PassageKeyRoleCheck(),
         new NumberedKeyCheck(),

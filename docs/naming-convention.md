@@ -1,6 +1,6 @@
-# Naming convention for variables and restext keys
+# Naming convention for variables, types and restext keys
 
-How to name a module's restext keys and variables, so an editor or translator can tell what a string
+How to name a module's restext keys, variables, types and logic values, so an editor or translator can tell what a string
 or value is for without tracing the logic. The naming checks (`docs/module-project.md`) enforce the
 mechanical parts of it. The rest is left to review: see
 [What the checks enforce](#what-the-checks-enforce).
@@ -10,8 +10,8 @@ mechanical parts of it. The rest is left to review: see
 A key has one of two shapes:
 
 - A **passage key** belongs to one passage and starts with that passage's ID, written as a key.
-- A **shared key** isn't tied to one passage: it's used by several, or it's a logic value. It
-  starts with the string's role or the game noun it names.
+- A **shared key** isn't tied to one passage: it's used by several, or it names something that is.
+  It starts with the string's role or the game noun it names.
 
 ### Passage keys
 
@@ -100,19 +100,6 @@ without padding:
 `RumorD_TownHallScene_1` to `_4` feed `{_rnd_townHallScene}`. The pool name is a word that isn't a
 role word, written in PascalCase.
 
-### Logic values
-
-A string that logic assigns or compares (a faction, a crest, a choice remembered for later) is a value
-of something, so its key is a shared key named after what it's a value of, even when only one passage
-defines it:
-
-```text
-<WhatItIsAValueOf>_<Value>
-```
-
-`Crest_Sickle`, `Faction_Separatists`. Logic compares such values by key, never by their text (see
-"Comparing by key" in `docs/mws-format-latest.md`).
-
 ## Variables
 
 ### camelCase, whole words
@@ -137,6 +124,26 @@ A name says what the value means, not how it's stored:
 - The player letter always comes last: `confirmedA`, `agilityA`, `playerNameA`.
 - Slot digits come last too: `bar1` to `bar5`.
 - An input guard is its base variable followed by `_submitted`: `agilityA_submitted`.
+
+### Types and fields
+
+A type's name and a record's field names follow the same rules as a variable's: camelCase, whole words,
+and meaning rather than type. A type is a singular noun for one value of it: `season`, `villager`, not
+`seasons` or `seasonType`.
+
+### Logic values
+
+A string that logic assigns or compares (a faction, an outcome, a choice remembered for later) is a word
+from a declared set, listed under its type's or variable's `values:`. It isn't restext: players never see
+it, and it's the same in every language (see "Text in logic" in `docs/mws-format-latest.md`).
+
+- A value is a camelCase word for what it means, not the text shown for it: `separatists`, `witchKilled`,
+  not `The Separatists`.
+- One capital letter is fine where the value is a letter players know something by: `A`.
+- A set used by one variable is declared on that variable. A set used by several is a type.
+
+The text shown for a value is an ordinary restext key, and each passage chooses it where it shows the
+value.
 
 ### Next-passage variables
 
@@ -164,8 +171,8 @@ apart. A module raises them to `error` in its project file once its names follow
 | `passage-key-role` | A key that starts with a passage ID's key form (the longest one that matches) follows it with a role word, unless it has a random-pool member's shape. |
 | `numbered-key` | A key that ends in digits is a run member (`<PassageId>_<Role>_<NN>`) or a random-pool member (`<PassageId>_<Pool>_<N>`, unpadded). |
 | `run-numbering` | A run's numbers have two digits, start at `01`, have no gaps or repeats, and follow the order its passage reads them. |
-| `variable-camel-case` | A declared variable is camelCase, apart from the `_next`, `_next2` and `_submitted` suffixes and reserved `_` names. |
-| `variable-type-marker` | A declared variable doesn't end in a type marker. |
+| `variable-camel-case` | A declared variable, type or field is camelCase, apart from a variable's `_next`, `_next2` and `_submitted` suffixes and reserved `_` names. A choice's value is camelCase or one capital letter. |
+| `variable-type-marker` | A declared variable, type or field doesn't end in a type marker. |
 
 These parts are left to review, because a tool can't tell them apart:
 
@@ -179,8 +186,8 @@ These parts are left to review, because a tool can't tell them apart:
 - **A run of one string**, which should have no number.
 - **Lets and loop variables**, generated lets included. The variable checks read only the
   declarations in `_variables.yaml` and `variables/`.
-- **Logic values and near-identical shared keys**, which are shared keys like any other to a tool.
+- **Near-identical shared keys**, which are shared keys like any other to a tool.
 
 A key finding names the passage its stem is the key form of, by the passage's real ID, so that
-passage's `suppress:` can exempt it, for example in a passage that's never shown in play. A variable
-finding is reported at the variable's declaration, and no passage can suppress it.
+passage's `suppress:` can exempt it, for example in a passage that's never shown in play. A variable,
+type or value finding is reported at its declaration, and no passage can suppress it.

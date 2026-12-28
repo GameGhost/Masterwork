@@ -57,12 +57,14 @@ What's wrong with the project file is reported as a `project-file` finding:
 | Id | Default | Options | Finds |
 |---|---|---|---|
 | `undeclared-variable` | error | none | A variable reference that isn't a declared session variable, or a let or loop variable in scope, and an expression that doesn't parse. |
+| `variable-type` | error | none | A value that doesn't fit its declared type, a word outside a choice's values, a `switch` that misses one, or a map key that may not be one of the map's. |
+| `stored-text` | error | none | Text from restext in a session variable or a comparison, and a choice value shown to players. |
 | `compare-by-key` | error | `literals`, `shared_keys` | Logic that compares a restext-sourced value by its text in one language rather than by key (the logic lint). |
 | `passage-key-role` | warning | none | A passage key whose passage ID isn't followed by a role word. |
 | `numbered-key` | warning | none | A numbered key that isn't a run member or a random-pool member. |
 | `run-numbering` | warning | none | A run whose numbers aren't two digits from `01`, have gaps or repeats, or aren't in reading order. |
-| `variable-camel-case` | warning | none | A declared variable that isn't camelCase. |
-| `variable-type-marker` | warning | none | A declared variable that ends in a type marker. |
+| `variable-camel-case` | warning | none | A declared variable, type or field that isn't camelCase, or a choice value that is neither camelCase nor one capital letter. |
+| `variable-type-marker` | warning | none | A declared variable, type or field that ends in a type marker. |
 
 The last five are the **naming checks**, which enforce the naming convention in
 [`docs/naming-convention.md`](naming-convention.md). They default to `warning`, so a new module gets
@@ -89,7 +91,10 @@ property after a `.` never does.
   reserved `_` variables the system shares, today only `_ProgressRound`, count as declared even where
   a module doesn't declare them.
 - An `assign` or `input` `var:` must name a declared session variable. A let of the same name
-  doesn't count: the engine writes the session.
+  doesn't count: the engine writes the session. A path (`harvest[currentSeason]`) starts with the
+  variable's name, and the names in its brackets are read like any others.
+- A `switch`'s `on:` and a `foreach`'s `in:` must be a plain variable name, since the engine looks
+  them up as one: a path or a longer expression there is a finding.
 - A `lets:` entry must name a let or loop variable in scope.
 - **Scope** follows the spec: a let is in scope from its `let` node to the end of the passage or
   layout, outside the branch that sets it too. A loop variable is in scope only inside its
@@ -112,11 +117,51 @@ property after a `.` never does.
 - A `type: 'unknown'` node, which holds Cradle source the extractor couldn't convert, is skipped, as
   the engine skips it.
 
+### `variable-type`
+
+Every value has to fit the declared type of the variable it's stored in, and every word compared with a
+choice has to be one of its values (`docs/mws-format-latest.md` §2). The check works out what each
+expression can give, following lets, loop variables and both branches of a ternary, and reports:
+
+- **A value that doesn't fit** its variable, field, item or entry: text in an `int`, a number in a
+  `string`, `1` or `"yes"` in a `bool`. Input options count too.
+- **A word outside `values:`**, assigned, compared or matched. `""`, an unset choice, is always allowed.
+- **A choice stored in another** that lacks some of its values, and text not known to be one of the
+  values, such as a plain `string` variable. A choice whose values are all among the other's fits.
+- **A record** with an unknown field, or a record literal that leaves one out.
+- **Too much nesting** through a variable: `{ a: someRecord }`, `[someArray]`.
+- **A `switch` on a choice** with no `default:` that misses a value. An empty `default: []` says the
+  rest do nothing.
+- **A map key** that can't be shown to be of the key type. A value of that type can, or of a type whose
+  values it includes, and so can a literal word. A plain `string` and `""` can't.
+- **The v0.5 array names** (`string_array` and the others) in a v0.6 module. Those of a module whose
+  `format` is older are left alone.
+
+A `default:` outside `values:` stops the module from loading, so it's a `source` error instead.
+
+A `string` that is only ever given numbers is read as a number, whatever its declaration says. So is a
+variable it's copied to, and both are reported. A value the check can't follow, such as one read from a
+bare `record`, is never reported.
+
+### `stored-text`
+
+Session variables and logic never hold text from restext, and players never see a choice value ("Text in
+logic" in `docs/mws-format-latest.md`; `docs/adr/0010-session-variables-hold-no-localized-text.md` says
+why). The check reports:
+
+- **Text stored**: a `restext://` reference, or a let that may hold one, assigned to a session variable
+  or part of one, or used as an input option's `value:`.
+- **Text compared**: the same with `==`, `!=`, `match:`, `countif()`, `contains()` or `except()`.
+- **A choice value shown**: a variable with `values:` in a `{…}` placeholder of display text or
+  `save_metadata`, directly or through a let or loop variable.
+
+Both this check and `variable-type` read restext the way `undeclared-variable` does, and report a problem
+in it at the restext entry.
+
 ### `compare-by-key`
 
 The logic lint: a value that comes from restext and feeds logic must be compared by its
-`restext://Key`, never by its text written inline (see "Comparing by key" in
-`docs/mws-format-latest.md`). The check reads the `expr`, `if`, `target` and `match` fields of every
+`restext://Key`, never by its text written inline . The check reads the `expr`, `if`, `target` and `match` fields of every
 passage and layout the module loads, and reports:
 
 1. A quoted literal in one of those fields, or a plain `target` or non-numeric `match` value, that
@@ -180,15 +225,17 @@ Only the owner's `suppress:` covers them, and the collision itself isn't reporte
   and the keys the stem's passage references, taken in document order with each key at its first
   reference, have rising numbers. A key the passage doesn't reference is left out of the order.
 
-**Variables.** The two variable checks read the session variables the module declares in
-`_variables.yaml` and `variables/` (under `variables:` or the legacy `standard_variables:`), and
-report each at its declaration, so no passage can suppress them. Reserved names, which start with `_`,
-aren't checked. Neither are lets and loop variables.
+**Variables.** The two variable checks read the session variables and types the module declares in
+`_variables.yaml` and `variables/` (under `variables:`, `types:` or the legacy `standard_variables:`),
+and report each at its declaration, so no passage can suppress them. Reserved variable names, which
+start with `_`, aren't checked. Neither are lets and loop variables.
 
 - **`variable-camel-case`**: a name is a lower-case ASCII letter followed by ASCII letters and
   digits. It may end in `_next`, `_next2`, `_next3` and so on, after a camelCase name or the ID of a
   passage the module loads (case kept), or in `_submitted` after a camelCase name.
-- **`variable-type-marker`**: a name doesn't end in one of `txt`, `Txt`, `str`, `Str`, `String`,
+  A type's or field's name has no such suffix. A choice's value, listed under `values:`, may also be one
+  capital letter (`A`).
+- **`variable-type-marker`**: a variable's, type's or field's name doesn't end in one of `txt`, `Txt`, `str`, `Str`, `String`,
   `arr`, `Arr`, `Array`, `Int`, `bool` or `Bool`, matched case-sensitively. The check looks past a
   `_next` or `_submitted` suffix, and past slot digits and a player letter in either order:
   `nameStrA`, `votesArray2` and `nameStr2A` are findings. A name that's only a marker followed by
@@ -223,7 +270,7 @@ suppress:
 - It applies to the whole passage, never to a single node.
 - It covers findings in that passage's nodes, plus findings for restext keys whose stem is that
   passage's ID written as a key (`ATOW-Preparations` covers `ATOW_Preparations_Title`).
-- Findings about a variable are reported at its declaration in `_variables.yaml`, so no passage can
+- Findings about a variable's or type's declaration are reported there, in `_variables.yaml`, so no passage can
   suppress them.
 - Only the passage as it loads counts: `suppress:` in a base passage an override replaces does
   nothing.

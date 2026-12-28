@@ -74,6 +74,12 @@ public class VarDef
     /// <summary>The variable or field name; for an <see cref="ItemType"/> or <see cref="KeyType"/>, the type's name.</summary>
     public string Name { get; set; } = "";
 
+    /// <summary>
+    /// The type's name as the declaration gives it: a built-in one (<c>int</c>, <c>string_array</c>) or one
+    /// the module declares. <see langword="null"/> for a legacy <c>standard_variables:</c> entry.
+    /// </summary>
+    public string? TypeName { get; set; }
+
     /// <summary>The declared kind of value.</summary>
     public VarKind VarType { get; set; } = VarKind.String;
 

@@ -114,8 +114,8 @@ public sealed class VariableManifest : IVariableManifest
         foreach (var (name, map) in declared)
         {
             types[name] = map.TryGet("values") is { } values
-                ? new VarDef { Name = name, VarType = VarKind.String, Values = ParseValues($"type '{name}'", values, ctx) }
-                : new VarDef { Name = name, VarType = VarKind.Record };
+                ? new VarDef { Name = name, TypeName = name, VarType = VarKind.String, Values = ParseValues($"type '{name}'", values, ctx) }
+                : new VarDef { Name = name, TypeName = name, VarType = VarKind.Record };
         }
 
         foreach (var (name, map) in declared.Where(d => types[d.Key].VarType == VarKind.Record))
@@ -179,7 +179,10 @@ public sealed class VariableManifest : IVariableManifest
         }
 
         var type = map is null ? ResolveType(label, "type", node, types, ctx) : TypeField(label, map, "type", types, ctx);
-        var def = new VarDef { Name = name, VarType = type.VarType, Values = type.Values, Fields = type.Fields, ItemType = type.ItemType };
+        var def = new VarDef
+        {
+            Name = name, TypeName = type.TypeName, VarType = type.VarType, Values = type.Values, Fields = type.Fields, ItemType = type.ItemType,
+        };
 
         if (map?.TryGet("values") is { } values)
         {
@@ -242,7 +245,7 @@ public sealed class VariableManifest : IVariableManifest
 
         if (VarKindText.TryParse(typeName, out var kind))
         {
-            return new VarDef { Name = typeName, VarType = kind, ItemType = OldArrayItemType(kind) };
+            return new VarDef { Name = typeName, TypeName = typeName, VarType = kind, ItemType = OldArrayItemType(kind) };
         }
 
         return types.TryGetValue(typeName, out var type)
@@ -253,10 +256,10 @@ public sealed class VariableManifest : IVariableManifest
     // The old array names say their item type in the name.
     private static VarDef? OldArrayItemType(VarKind kind) => kind switch
     {
-        VarKind.StringArray => new VarDef { Name = "string", VarType = VarKind.String },
-        VarKind.IntArray => new VarDef { Name = "int", VarType = VarKind.Integer },
-        VarKind.BooleanArray => new VarDef { Name = "bool", VarType = VarKind.Boolean },
-        VarKind.RecordArray => new VarDef { Name = "record", VarType = VarKind.Record },
+        VarKind.StringArray => new VarDef { Name = "string", TypeName = "string", VarType = VarKind.String },
+        VarKind.IntArray => new VarDef { Name = "int", TypeName = "int", VarType = VarKind.Integer },
+        VarKind.BooleanArray => new VarDef { Name = "bool", TypeName = "bool", VarType = VarKind.Boolean },
+        VarKind.RecordArray => new VarDef { Name = "record", TypeName = "record", VarType = VarKind.Record },
         _ => null,
     };
 

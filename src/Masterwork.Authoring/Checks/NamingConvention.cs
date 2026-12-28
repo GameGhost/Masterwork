@@ -1,6 +1,5 @@
 using System.Text.RegularExpressions;
 using Masterwork.ModuleFormat;
-using YamlDotNet.RepresentationModel;
 
 namespace Masterwork.Authoring.Checks;
 
@@ -108,26 +107,11 @@ internal static partial class NamingConvention
         module.Passages.Select(p => p.Id).OfType<string>().ToHashSet(StringComparer.Ordinal);
 
     /// <summary>
-    /// The module's own declared session variables, where each is declared: the keys under
-    /// <c>variables:</c> and the legacy <c>standard_variables:</c> entries, in <c>_variables.yaml</c> and
-    /// <c>variables/</c>. Reserved names (starting with <c>_</c>) are left out.
+    /// The names the module's own variable files declare that the convention covers: reserved variable names
+    /// (starting with <c>_</c>) are left out.
     /// </summary>
-    public static IEnumerable<DeclaredVariable> Variables(ModuleCheckContext module)
-    {
-        foreach (var document in module.Documents.Where(d => d.Kind == DocumentKind.Variables))
-        {
-            var names =
-                (Child(document.Root, "variables") as YamlMappingNode)?.Children.Keys.OfType<YamlScalarNode>()
-                ?? [];
-            var standard =
-                (Child(document.Root, "standard_variables") as YamlSequenceNode)?.Children.OfType<YamlScalarNode>()
-                ?? [];
-            foreach (var name in names.Concat(standard).Where(n => n.Value is { Length: > 0 } v && v[0] != '_'))
-            {
-                yield return new DeclaredVariable(name.Value!, document.File, (int)name.Start.Line);
-            }
-        }
-    }
+    public static IEnumerable<DeclaredName> Names(ModuleCheckContext module) =>
+        DeclaredNames.Of(module).Where(n => n.Kind != DeclaredNameKind.Variable || n.Name[0] != '_');
 
     /// <summary>
     /// Splits off a variable's allowed suffix: <c>_next</c>, <c>_next2</c> and on (<paramref name="Base"/>
@@ -152,18 +136,15 @@ internal static partial class NamingConvention
     /// <summary>Whether a name is camelCase: a lower-case ASCII letter, then ASCII letters and digits.</summary>
     public static bool IsCamelCase(string name) => CamelCasePattern().IsMatch(name);
 
+    /// <summary>Whether a name is one capital letter, as a choice's value may be when the value is a letter players see.</summary>
+    public static bool IsCapitalLetter(string name) => name is [var letter] && char.IsAsciiLetterUpper(letter);
+
     [GeneratedRegex(@"^(?<base>.+?)(?<suffix>_next(?:[2-9]|[1-9][0-9]+)?|_submitted)$")]
     private static partial Regex SuffixPattern();
 
     [GeneratedRegex(@"^[a-z][A-Za-z0-9]*$")]
     private static partial Regex CamelCasePattern();
 
-    private static YamlNode? Child(YamlMappingNode map, string key) =>
-        map.Children.TryGetValue(new YamlScalarNode(key), out var value) ? value : null;
-
     /// <summary>A message's closing pointer to one section of the convention.</summary>
     public static string SeeSection(string anchor) => $" See {Doc}#{anchor}.";
 }
-
-/// <summary>A session variable the module declares, and where.</summary>
-internal sealed record DeclaredVariable(string Name, string File, int Line);

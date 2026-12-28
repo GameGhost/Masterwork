@@ -42,7 +42,7 @@ internal static class ValueNames
 
     // For each offset into a string literal's decoded value, the offset in the expression of the
     // character that produced it: an escape's second character.
-    private static int[] LiteralOffsets(ExpressionToken literal)
+    public static int[] LiteralOffsets(ExpressionToken literal)
     {
         var offsets = new int[literal.Value.Length + 1];
         var r = literal.Start + 1;

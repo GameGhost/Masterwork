@@ -48,11 +48,11 @@ internal static class PlayerView
     private static void WriteState(StringBuilder output, int depth, IReadOnlyDictionary<string, StoryValue> variables, NameTranslation names)
     {
         var lines = variables
-            .Select(kv => (Recorded: names.Variable(kv.Key), Current: kv.Key, kv.Value))
+            .Select(kv => (Recorded: names.Variable(kv.Key), Current: kv.Key, Value: Value(kv.Value, names.TypeOf(kv.Key), names)))
             .GroupBy(v => v.Recorded, StringComparer.Ordinal)
             .SelectMany(g => g.Count() == 1
-                ? g.Select(v => $"{v.Recorded} = {Value(v.Value)}")
-                : g.Select(v => $"{v.Recorded} (now {v.Current}) = {Value(v.Value)}"))
+                ? g.Select(v => $"{v.Recorded} = {v.Value}")
+                : g.Select(v => $"{v.Recorded} (now {v.Current}) = {v.Value}"))
             .Order(StringComparer.Ordinal);
         foreach (var line in lines)
         {
@@ -84,7 +84,7 @@ internal static class PlayerView
                 Line(output, depth, prefix + Convert.ToString(value, CultureInfo.InvariantCulture));
                 return;
             case StoryValue story:
-                Line(output, depth, prefix + Value(story));
+                Line(output, depth, prefix + Value(story, null, names));
                 return;
             case VariableStore store:
                 Line(output, depth, prefix + "state");
@@ -119,7 +119,7 @@ internal static class PlayerView
             var propertyValue = property.GetValue(value);
             if (propertyValue is string name && value is RenderedInput && property.Name == nameof(RenderedInput.Var))
             {
-                propertyValue = names.Variable(name);
+                propertyValue = names.InExpression(name);
             }
             else if (propertyValue is string target && property.Name is nameof(RenderedLink.Target) or nameof(PassageRenderResult.PendingGoto) &&
                      target.StartsWith("${", StringComparison.Ordinal) && target.EndsWith('}'))
@@ -134,19 +134,20 @@ internal static class PlayerView
     private static bool IsDeferredLogic(Type type) =>
         typeof(Node).IsAssignableFrom(type) || typeof(IEnumerable<Node>).IsAssignableFrom(type);
 
-    private static string Value(StoryValue value) => value switch
+    // The declared type says which type's fields a record has, when it's known.
+    private static string Value(StoryValue value, VarDef? type, NameTranslation names) => value switch
     {
         StoryValue.IntVal i => i.Value.ToString(CultureInfo.InvariantCulture),
         StoryValue.StringVal s => Quote(s.Value),
         StoryValue.BoolVal b => b.Value ? "true" : "false",
-        StoryValue.ArrayVal a => "[" + string.Join(", ", a.Items.Select(Value)) + "]",
-        StoryValue.RecordVal r => Members(r.Properties),
-        StoryValue.MapVal m => Members(m.Entries),
+        StoryValue.ArrayVal a => "[" + string.Join(", ", a.Items.Select(i => Value(i, type?.ItemType, names))) + "]",
+        StoryValue.RecordVal r => Members(r.Properties.Select(p => (type?.Fields is null ? p.Key : names.Field(type.TypeName!, p.Key), Value(p.Value, type?.Fields?.GetValueOrDefault(p.Key), names)))),
+        StoryValue.MapVal m => Members(m.Entries.Select(e => (e.Key, Value(e.Value, type?.ItemType, names)))),
         _ => value.ToString() ?? "",
     };
 
-    private static string Members(IReadOnlyDictionary<string, StoryValue> members) =>
-        "{" + string.Join(", ", members.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => $"{p.Key}: {Value(p.Value)}")) + "}";
+    private static string Members(IEnumerable<(string Name, string Value)> members) =>
+        "{" + string.Join(", ", members.OrderBy(m => m.Name, StringComparer.Ordinal).Select(m => $"{m.Name}: {m.Value}")) + "}";
 
     private static string Quote(string text) => JsonSerializer.Serialize(text, Json);
 

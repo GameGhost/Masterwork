@@ -23,6 +23,7 @@ It also adds declared types (§2):
 - `map` is new.
 - `assign` and `input` can write one field, item or entry (`var: 'harvest[currentSeason]'`, §2 *Writing Part of a Value*).
 - Records nest one level only (§2 *How Deep Values Nest*), where v0.5 let a record hold another.
+- Session variables and logic hold no text from restext (§3 *Text in logic*), which v0.5 compared by its key.
 - An invalid variable declaration, such as an unknown type or a `default:` of the wrong type, stops the
   module from loading. In v0.5 the variable was skipped, or started at its type's own default.
 
@@ -153,7 +154,9 @@ A choice is a `string` that holds one word from a declared set. A set used by on
 
 It starts unset, as `""`, unless it declares a `default:`, which must be one of its values. `values:` lists at least one word, with no repeats and no `""`.
 
-The engine doesn't check what is stored in a choice or compared with it: `values:` is there for authors and tools, and to give a map its keys. Players never see the word itself, so a passage that shows a choice turns it into text where it's shown.
+The engine doesn't check what is stored in a choice or compared with it: `values:` is there for authors and tools, and to give a map its keys. The `variable-type` module check does (`docs/module-project.md`). Players never see the word itself, so a passage that shows a choice turns it into text where it's shown (§3 *Text in logic*).
+
+One choice may be stored in another when every one of its values is also a value of the other, but not the other way round.
 
 ### Records
 
@@ -216,7 +219,7 @@ Nothing goes deeper: a record never holds another record, and an array or map ne
 
 - A declaration that nests deeper stops the module from loading, and the module checks report it.
 - An expression that is too deep as written, such as `a.b.c`, `{ a: { b: 1 } }` or `[[1], [2]]`, doesn't parse. The module checks report it, and it is an error if it runs.
-- A record or array literal that nests through a variable, such as `{ a: someRecord }`, is an error when it runs.
+- A record or array literal that nests through a variable, such as `{ a: someRecord }`, is an error when it runs. The `variable-type` module check reports it when the variable's declared type shows it.
 
 ### Writing Part of a Value
 
@@ -312,10 +315,8 @@ The `# "..."` comment is an inline preview for human readers; the engine ignores
 `restext://` URIs can appear within expression strings. The URI token is replaced in-place; surrounding expression quotes are untouched. Because the substituted value is spliced into a double-quoted string literal, any `"` character in the resolved value must be escaped as `\"` so the containing expression remains syntactically valid:
 
 ```yaml
-# After load-time substitution: warwinner == "Separatists"
-- if: warwinner == "restext://Common_026"  # en-US.restext:33
-# After load-time substitution: Separatists
-- match: restext://Common_026              # en-US.restext:33
+# After load-time substitution: round > 3 ? "Late" : "Early"
+expr: 'round > 3 ? "restext://Harvest_Late" : "restext://Harvest_Early"'
 # If Common_099 resolved to: She said "hello"
 # the substituted expression becomes: notice == "She said \"hello\""
 ```
@@ -377,38 +378,34 @@ The value is one of `official | official, revised | unity, revised | agent`:
 `docs/extractor.md`) and the agent pass. It marks official text the agent still has to revise. The
 loader ignores origin comments like any other comment. The default-locale file carries none.
 
-#### Comparing by key
+#### Text in logic
 
-A value that comes from restext and feeds logic must be assigned and compared through the same
-`restext://Key`, never through its text written inline: `seedy == "restext://Choice_Yes_Lower"`, not
-`seedy == "yes"`. Inline text matches in one language only, so a translated module would silently
-take the wrong branch. Use one key per logic value, too. Two keys that share their default-locale
-text can be translated differently, and then a value stored through one no longer equals the other.
-Values that are never displayed (`'male'`/`'female'`) may stay literal.
+A session variable holds only values that mean the same in every language: numbers, booleans, words
+from a declared set (§2 *Choices*), and text the players typed. It never holds text from restext.
+Such text is in the language the player was reading when it was stored, so a comparison with it can
+only match in one language. So:
 
-The `compare-by-key` module check enforces this, by default as an error, so packing (`module` and
-`standalone` modes) stops on it (see `docs/module-project.md`). It reads the `expr`, `if`, `target`
-and `match` fields of every passage and layout the module loads, skipping base passages that
-`passages-override/` replaces, and reports either of these:
-
-1. A quoted literal in one of those fields, or a plain `target`/non-numeric `match` value, equals a
-   restext value of the module or its asset packs, in any locale.
-2. Two distinct keys referenced from those fields share a default-locale value and differ in another
-   locale.
-
-Legitimate hits, such as a free-input comparison (`townname == "Transylvania"`) or a passage id that
-happens to equal a restext value, are listed in the check's options in the module's project file.
-Each finding names the entry to add:
+- **Don't store it.** An `assign` stores a choice value, `expr: '"separatists"'`, never
+  `expr: '"restext://Faction_Separatists"'`. The same goes for an input option's `value:`, whose
+  `label:` holds the text.
+- **Don't compare it.** Logic compares choice values, numbers and booleans, never a `restext://`
+  reference or a `let` that holds one.
+- **Don't show a choice value.** `separatists` is the same word in every language, and isn't written for
+  players. Turn it into text where it's shown, in the passage that shows it, usually through a `let`:
 
 ```yaml
-checks:
-  compare-by-key:
-    options:
-      literals:
-      - 'Transylvania'
-      shared_keys:
-      - ['Number_Two_Lower', 'Setup_Number_Two']
+- type: 'let'
+  var: 'winnerName'
+  expr: 'warWinner == "separatists" ? "restext://Faction_Separatists" : "restext://Faction_Monarchists"'
+- type: 'text'
+  value: '{winnerName} won the war.'
 ```
+
+A `let` may hold restext because it lasts only as long as the passage, which is always shown in one
+language.
+
+The engine doesn't enforce this. The `stored-text` module check does, by default as an error, so
+packing stops on it (see `docs/module-project.md`).
 
 ### Timestamps
 
@@ -500,13 +497,7 @@ Expressions appear in `let / expr`, `assign / expr`, conditional `if` fields, an
 | Array | `[item, ...]` | `[1, 2, 3]`, `["a", "b"]` |
 | Record | `{ prop: value, ... }` | `{ name: nameA, hearts: 3, vp: 0 }` |
 
-String literals in condition expressions may be `restext://` URIs when the string matches a locale resource value. After load-time substitution the URI is replaced with the locale string before evaluation:
-
-```yaml
-# warwinner holds "Separatists" (assigned from a shuffled restext array)
-# load-time substitution: warwinner == "restext://Common_026" → warwinner == "Separatists"
-- if: warwinner == "restext://Common_026"  # en-US.restext:33
-```
+A string literal may be a `restext://` URI, which load-time substitution replaces with the player's text before the expression is evaluated. Use one only to choose text to show, through a `let`, and never in a comparison or a session variable (§3 *Text in logic*).
 
 #### String Literal Interpolation
 
@@ -518,11 +509,10 @@ resolution happens later, at text-render time, not during expression evaluation)
 about the two mechanisms is identical, including that indexing/property-access chains and even
 arithmetic are valid inside the braces, not just a bare variable name.
 
-This is what makes a combining assign — building one variable's value out of several pieces —
-directly expressible as a template, instead of a hand-built `+` concatenation:
+This is what makes combining several pieces into one variable's value directly expressible as a template, instead of a hand-built `+` concatenation:
 
 ```yaml
-- type: 'assign'
+- type: 'let'
   var: 'newspaper'
   expr: '"The {townname} {newspapername}"'
 ```
@@ -533,7 +523,7 @@ word order, drop/add an article, etc., since the template is resolved from `.res
 `{townname}`/`{newspapername}` are interpolated:
 
 ```yaml
-- type: 'assign'
+- type: 'let'
   var: 'newspaper'
   expr: '"restext://Common_012"'  # en-US.restext: The {townname} {newspapername}
 ```

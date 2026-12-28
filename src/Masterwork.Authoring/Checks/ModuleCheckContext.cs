@@ -1,3 +1,4 @@
+using Masterwork.Authoring.Types;
 using Masterwork.ModuleFormat;
 using YamlDotNet.Core;
 using YamlDotNet.RepresentationModel;
@@ -42,13 +43,15 @@ public sealed class ModuleCheckContext
     private const string OverridesSuffix = ".overrides.restext";
 
     private readonly List<CheckFinding> _problems = [];
+    private readonly Lazy<IReadOnlyList<(ValueRule Rule, CheckIssue Issue)>> _values;
 
     internal ModuleCheckContext(ModuleSource source, IReadOnlyList<ModuleSource> assetPacks)
     {
+        _values = new(() => ValueProblems.Of(this));
         Source = source;
         AssetPacks = assetPacks;
         Documents = LoadDocuments();
-        CheckDeclarations();
+        LoadDeclarations();
         Restext = LoadRestext(source);
         AssetPackRestext = assetPacks.Select(LoadRestext).ToList();
         DefaultLocale = Documents.FirstOrDefault(d => d.Kind == DocumentKind.Manifest) is { } manifest
@@ -77,11 +80,34 @@ public sealed class ModuleCheckContext
     /// <summary>The manifest's <c>default_locale</c>, or the engine's default when it gives none.</summary>
     public string DefaultLocale { get; }
 
+    /// <summary>
+    /// The declared session variables, the asset packs' included, as the app reads them; null when a
+    /// declaration is invalid, which stops the module from loading.
+    /// </summary>
+    public IReadOnlyDictionary<string, VarDef>? Variables { get; private set; }
+
+    /// <summary>
+    /// Whether the module was written for a format older than v0.6, which added declared types: going by its
+    /// manifest's <c>format</c>, or its passages' when the manifest gives none.
+    /// </summary>
+    public bool IsBeforeDeclaredTypes
+    {
+        get
+        {
+            var manifest = Documents.Where(d => d.Kind == DocumentKind.Manifest).Select(d => Scalar(d.Root, "format")).FirstOrDefault();
+            var formats = manifest is not null ? [manifest] : Passages.Select(p => Scalar(p.Root, "format")).OfType<string>().ToList();
+            return formats.Count > 0 && formats.All(f => f.StartsWith("mws/", StringComparison.Ordinal) && System.Version.TryParse(f[4..], out var v) && v < new System.Version(0, 6));
+        }
+    }
+
     /// <summary>The module's passages as it loads them.</summary>
     public IEnumerable<ModuleDocument> Passages => Documents.Where(d => d.Kind == DocumentKind.Passage);
 
     /// <summary>Files that couldn't be read and invalid declarations, as <see cref="ModuleChecker.SourceCheck"/> errors.</summary>
     internal IReadOnlyList<CheckFinding> Problems => _problems;
+
+    /// <summary>The values that break a rule about them. Worked out once for every check that asks.</summary>
+    internal IEnumerable<CheckIssue> ValuesBreaking(ValueRule rule) => _values.Value.Where(p => p.Rule == rule).Select(p => p.Issue);
 
     private List<ModuleDocument> LoadDocuments()
     {
@@ -136,7 +162,7 @@ public sealed class ModuleCheckContext
 
     // An invalid type or variable stops the module from loading. The declarations are read together, as the
     // app does: the module's own file, its asset packs', then variables/.
-    private void CheckDeclarations()
+    private void LoadDeclarations()
     {
         var own = Documents.Where(d => d.Kind == DocumentKind.Variables).Select(d => d.File).Distinct().ToList();
         var texts = own.Where(f => f == "_variables.yaml").Select(f => Source.Files[f].Text)
@@ -144,7 +170,7 @@ public sealed class ModuleCheckContext
             .Concat(own.Where(f => f != "_variables.yaml").Select(f => Source.Files[f].Text));
         try
         {
-            new VariableManifest().Parse(texts.ToList());
+            Variables = new VariableManifest().Parse(texts.ToList());
         }
         catch (MwsParseException ex)
         {
