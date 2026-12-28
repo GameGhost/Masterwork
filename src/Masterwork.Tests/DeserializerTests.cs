@@ -674,17 +674,17 @@ public class DeserializerTests
     }
 
     [Fact]
-    public void VariableManifest_UnrecognizedType_WarnsAndSkipsVariable()
+    public void VariableManifest_UnrecognizedType_FailsNamingTheVariable()
     {
-        var module = new ModuleLoader().LoadFromSources(
+        var ex = Assert.Throws<MwsParseException>(() => new ModuleLoader().LoadFromSources(
             passageYamls: [],
             variablesYaml: """
                 variables:
                   bogus: 'not_a_real_type'
-                """);
+                """));
 
-        Assert.False(module.Variables.ContainsKey("bogus"));
-        Assert.Contains(module.Warnings.Items, w => w.Kind == "wrong_field_type");
+        Assert.Contains("'bogus'", ex.Message);
+        Assert.Contains("'not_a_real_type'", ex.Message);
     }
 
     [Fact]

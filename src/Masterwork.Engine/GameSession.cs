@@ -125,7 +125,7 @@ public sealed class GameSession
         _module = module;
         _masterSeed = masterSeed;
         _logger = logger ?? NullLogger<GameSession>.Instance;
-        _expressionEvaluator = expressionEvaluator ?? new ExpressionEvaluator();
+        _expressionEvaluator = expressionEvaluator ?? new ExpressionEvaluator(new ExpressionParser(), _logger);
         _passageRenderer = passageRenderer ?? new PassageRenderer(_expressionEvaluator);
         _prng = new SessionPrng(masterSeed);
         _store = new VariableStore(module.Variables, _prng, _expressionEvaluator);
@@ -153,7 +153,7 @@ public sealed class GameSession
         _module = module;
         _masterSeed = save.MasterSeed;
         _logger = logger ?? NullLogger<GameSession>.Instance;
-        _expressionEvaluator = expressionEvaluator ?? new ExpressionEvaluator();
+        _expressionEvaluator = expressionEvaluator ?? new ExpressionEvaluator(new ExpressionParser(), _logger);
         _passageRenderer = passageRenderer ?? new PassageRenderer(_expressionEvaluator);
         _prng = new SessionPrng(_masterSeed);
         _store = new VariableStore(module.Variables, _prng, _expressionEvaluator);

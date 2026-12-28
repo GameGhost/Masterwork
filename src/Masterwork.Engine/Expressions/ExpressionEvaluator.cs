@@ -11,7 +11,7 @@ namespace Masterwork.Engine.Expressions;
 public sealed class ExpressionEvaluator : IExpressionEvaluator
 {
     private readonly IExpressionParser _parser;
-    private readonly ILogger<ExpressionEvaluator> _logger;
+    private readonly ILogger _logger;
     private readonly Dictionary<string, Expr> _cache = new(StringComparer.Ordinal);
     private readonly Lock _cacheLock = new();
 
@@ -21,7 +21,7 @@ public sealed class ExpressionEvaluator : IExpressionEvaluator
     }
 
     /// <summary>Creates an evaluator with an explicit parser dependency, e.g. for testing with mocks.</summary>
-    public ExpressionEvaluator(IExpressionParser parser, ILogger<ExpressionEvaluator>? logger = null)
+    public ExpressionEvaluator(IExpressionParser parser, ILogger? logger = null)
     {
         _parser = parser;
         _logger = logger ?? NullLogger<ExpressionEvaluator>.Instance;
@@ -115,9 +115,35 @@ public sealed class ExpressionEvaluator : IExpressionEvaluator
         return target switch
         {
             StoryValue.ArrayVal arr => EvalArrayIndex(arr.Items, ix.Arg, ctx),
+            StoryValue.MapVal map => EvalMapEntry(map, ix, ctx),
             StoryValue.StringVal str => EvalStringIndex(str.Value, ix.Arg, ctx),
-            _ => throw new StoryEvalException("Indexing requires an array or string target"),
+            _ => throw new StoryEvalException("Indexing requires an array, map or string target"),
         };
+    }
+
+    // An unset choice ('') reads as the item type's empty value, so a role nobody holds yet doesn't stop a
+    // game. Any other unknown key is a mistake in the module.
+    private StoryValue EvalMapEntry(StoryValue.MapVal map, Expr.IndexAccess ix, IStoryEvalContext ctx)
+    {
+        var name = ix.Target is Expr.VarRef v ? $"Map '{v.Name}'" : "A map";
+        if (ix.Arg is not IndexArg.Single { FromEnd: false } single)
+        {
+            throw new StoryEvalException($"{name} is read by one key, not by position");
+        }
+
+        var key = Evaluate(single.Value, ctx).AsString();
+        if (map.Entries.TryGetValue(key, out var entry))
+        {
+            return entry;
+        }
+
+        if (key.Length > 0)
+        {
+            throw new StoryEvalException($"{name} has no entry '{key}'; its keys are {string.Join(", ", map.Entries.Keys)}");
+        }
+
+        _logger.LogWarning("{Map} was read with an unset key, giving its item type's empty value", name);
+        return map.Empty;
     }
 
     private StoryValue EvalArrayIndex(IReadOnlyList<StoryValue> items, IndexArg arg, IStoryEvalContext ctx)

@@ -14,6 +14,9 @@ v0.6 changes where narration comes from. A v0.5 module still loads, but its narr
   instead of choosing between files with an expression on a module variable.
 - Every `format:` field reads `mws/0.6`.
 
+It also adds declared types: `types:` in the variable files (choices and records), `array` with an
+`itemType`, and `map` (§2). The v0.5 `*_array` type names still load.
+
 ---
 
 ## 1. File Structure
@@ -91,59 +94,104 @@ The passage `layout` is a CSS/structural hook, not a manifest-declared chrome de
 
 ## 2. Variable Types
 
-Variables exist at two scopes: **session variables** are module-global and persist across passages; **let variables** are passage-scoped and discarded after each render. Both scopes use the same type system.
+Variables exist at two scopes: **session variables** are module-global and persist across passages; **let variables** are passage-scoped and discarded after each render. Both scopes hold the same kinds of value. Session variables declare their type (§9 *Module Variables*); a let variable takes whatever its expression gives.
+
+Every value is immutable: an operation on an array, record or map gives a new value and never changes the one it read.
 
 ### Built-in Types
 
-| Type | Description |
-|---|---|
-| `int` | Integer |
-| `string` | Text string |
-| `array` | Ordered list of a single element type |
+| Type | Description | Starts as |
+|---|---|---|
+| `int` | Integer | `0` |
+| `string` | Text string | `""` |
+| `bool` | `true` or `false` | `false` |
+| `array` | Ordered list of items of one type, the required `itemType` | empty |
+| `map` | One entry of the required `itemType` for each value of the required `keyType` | every entry at the item type's own start |
+| `record` | Named properties, with none declared. Prefer a declared record type | no properties |
 
-### Custom Types
+`string_array`, `int_array`, `bool_array` and `record_array` are the v0.5 names for arrays. They still load, but use `array` with an `itemType` instead.
 
-Modules define additional immutable record types in the module manifest. Each type has a fixed set of named, typed properties. Custom types are value types with member equality: two instances are equal if and only if all their properties are equal.
+### Declared Types
+
+`types:` sits beside `variables:` in `_variables.yaml` or any `variables/*.yaml` file (§9), and names two kinds of type: a **choice**, with `values:`, and a **record**, with `fields:`.
 
 ```yaml
-# In the module manifest
 types:
+  season:
+    values: ['spring', 'summer', 'autumn', 'winter']
   player:
-    properties:
-      name: string
-      hearts: int
-      vp: int
-  round_result:
-    properties:
-      winner: player
-      score: int
+    fields:
+      name: 'string'
+      hearts: { type: 'int', default: 3 }
+      vp: 'int'
+      favorite: 'season'
+variables:
+  currentSeason: 'season'
+  firstSeason: { type: 'season', default: 'spring' }
+  duelOutcome: { type: 'string', values: ['won', 'lost', 'drawn'] }
+  all_players: { type: 'array', itemType: 'player' }
+  harvest: { type: 'map', keyType: 'season', itemType: 'int' }
 ```
 
-Custom types can nest other custom types as property types.
+- A type has either `values:` or `fields:`, never both.
+- A type can be used in any of the module's variable files, whichever one declares it, and before or after its declaration.
+- A type can't be called `string`, `int`, `bool`, `array`, `map` or `record`, nor one of the old array names.
+- An invalid type or variable stops the module from loading, with an error that names it.
 
-**Creating instances** — record literal syntax in expressions:
+### Choices
+
+A choice is a `string` that holds one word from a declared set. A set used by only one variable can be declared inline, with `values:` on a `type: 'string'` variable.
+
+It starts unset, as `""`, unless it declares a `default:`, which must be one of its values. `values:` lists at least one word, with no repeats and no `""`.
+
+The engine doesn't check what is stored in a choice or compared with it: `values:` is there for authors and tools, and to give a map its keys. Players never see the word itself, so a passage that shows a choice turns it into text where it's shown.
+
+### Records
+
+A record has a fixed set of named, typed fields. A field is declared like a variable, `default:` included, and a record starts with its fields' defaults. Records are flat: a field can't be a record, or an array or map of records. A record variable takes no `default:` of its own.
+
+**Creating one:** record literal syntax in expressions.
 
 ```
-{ name: nameA, hearts: 3, vp: 0 }
+{ name: nameA, hearts: 3, vp: 0, favorite: "winter" }
 ```
 
-**Property access** — dot notation in both expressions and string formatting:
+**Reading a field:** dot notation, in both expressions and string formatting.
 
 ```
 current_player.hearts + 1
 all_players[0].name
 ```
 
-**Equality** — custom types support `==` and `!=` via member equality. All other comparison operators are not supported on custom types directly; compare individual properties instead.
+**Equality:** `==` and `!=` compare every field. No other comparison works on a whole record; compare its fields instead.
 
-**Arrays of custom types** are declared with an `items` qualifier:
+### Arrays
+
+`itemType` is any built-in or declared type except an array or a map. An array starts empty, or with the items its `default:` lists (`default: ['spring', 'autumn']`); records can't be listed there.
+
+Array operations (`shuffled`, `toSorted`, `except`, etc., §4.1) work with arrays of records. `toSorted` takes the field name to sort on; `except` compares every field.
+
+### Maps
+
+A map keeps one value for each word of a choice. `keyType` is a declared type with `values:`, and `itemType` is as for an array. Every word has an entry from the start and entries can't be added or removed, so a map isn't an open dictionary.
 
 ```yaml
 variables:
-  all_players: { type: array, items: player, default: [] }
+  harvest:  { type: 'map', keyType: 'season', itemType: 'int' }                 # every entry starts at 0
+  festival: { type: 'map', keyType: 'season', itemType: 'string', default: '-' }   # every entry starts at "-"
 ```
 
-Array operations (`shuffled`, `toSorted`, `except`, etc.) work with arrays of custom types. `toSorted` takes the property name to sort on; `except` uses member equality.
+An entry starts at the item type's own default, or at the map's `default:`, a single value for every entry. A map of records takes no `default:`, since its entries start with their fields' defaults.
+
+**Reading an entry:** the key in brackets, in both expressions and string formatting: `harvest[currentSeason]`, `{festival["spring"]}`. With a map of records, a field follows: `{champion[currentSeason].name}`.
+
+| Key | Result |
+|---|---|
+| One of the key type's words | Its entry |
+| `""`, an unset choice | The item type's empty value (`""`, `0`, `false`, or a record whose fields are all empty, whatever defaults they declare), and a warning in the log |
+| Anything else | An error |
+
+A map has no positions, so `harvest[^1]` and `harvest[0..2]` are errors, and it can't be a `foreach` source. `==` and `!=` compare every entry.
 
 ---
 
@@ -175,7 +223,9 @@ markdown parser and render as literal asterisks. Put the space outside instead: 
 
 `{varName}` — resolved from the current scope (session variables and let variables).
 
-`{varName.property}` — property access on a custom-typed variable.
+`{varName.property}` — a field of a record.
+
+`{mapName[key]}` — the entry of a map for a choice value (§2 *Maps*).
 
 ```yaml
 - type: 'text'
@@ -450,13 +500,14 @@ a display-text template re-resolves on every render.
 
 ### Variable References
 
-Plain identifiers refer to the current scope. Dot notation accesses properties on custom-typed values:
+Plain identifiers refer to the current scope. Dot notation reads a record's field, and brackets read an array's item or a map's entry:
 
 ```
 round
 wolves
 current_player.hearts
 all_players[0].vp
+harvest[currentSeason]
 ```
 
 ### Operators
@@ -473,7 +524,7 @@ a + b    a - b    a * b    a / b    a % b
 a == b    a != b    a < b    a <= b    a > b    a >= b
 ```
 
-Custom types support only `==` and `!=` (member equality). Compare individual properties for ordering.
+Records, arrays and maps support only `==` and `!=`, comparing every member. Compare individual fields for ordering.
 
 **Logic:**
 
@@ -514,6 +565,8 @@ Uses C# range semantics:
 | `str[2]` | Character at position 2 (returned as string) |
 | `str[1..4]` | Substring from index 1 to 3 |
 
+A map takes a key in the brackets instead of a position (§2 *Maps*).
+
 ### Array Operations
 
 All array operations are **immutable** — they return a new value and do not modify the source.
@@ -524,8 +577,8 @@ All array operations are **immutable** — they return a new value and do not mo
 | `arr[index-or-range]` | Element access or slice |
 | `arr.shuffled(seed_key)` | A new array with elements in random order |
 | `arr.toSorted(dir)` | A new sorted array; `dir` is `"ascending"` or `"descending"` |
-| `arr.toSorted(dir, property)` | Sort an array of custom types by a named property |
-| `arr.except(value)` | New array with all occurrences of `value` removed (member equality for custom types) |
+| `arr.toSorted(dir, property)` | Sort an array of records by a named field |
+| `arr.except(value)` | New array with all occurrences of `value` removed (records compare by every field) |
 | `arr.except(other_arr)` | New array with all elements in `other_arr` removed |
 | `arr.countif(pattern)` | Count of elements matching a pattern string |
 | `[item1, item2, ...]` | Array literal |
@@ -599,7 +652,7 @@ Patterns appear in `switch / cases[i] / match`, `arr.countif(pattern)`, and in t
 
 ### Property Patterns
 
-For arrays of custom types, patterns can test a named property:
+For arrays of records, patterns can test a named property:
 
 ```
 "property: pattern"
@@ -737,7 +790,7 @@ Defines a passage-scoped variable by evaluating an expression. Never persisted t
   var: 'ranked'
   expr: 'all_players.toSorted("descending", "vp")'
 
-# Record literal — create a custom type value
+# Record literal
 - type: 'let'
   var: 'snapshot'
   expr: '{ name: current_player.name, hearts: charitytotal, vp: current_player.vp }'
@@ -1551,7 +1604,7 @@ round N" would need `_ProgressRound + 1`, not the raw value.
 
 ## 9. Module Definitions
 
-A module is a package of passage files alongside a manifest that defines the types, variables, and achievements used across the module.
+A module is a package of passage files alongside a manifest and variable files, which define the types, variables, and achievements used across the module.
 
 ### Display metadata
 
@@ -1581,40 +1634,45 @@ locale matched as under *Matching a locale* (§ Locale Resource File). A
 plain string reads the same in every locale. It is resolved when shown, from the manifest the app
 stored at install, so changing the UI language applies at once with no reinstall.
 
-### Custom Types
-
-```yaml
-# In the module manifest
-types:
-  player:
-    properties:
-      name: string
-      hearts: int
-      vp: int
-```
-
-See §2 for how custom types are used in variables, expressions, and string formatting.
-
 ### Module Variables
 
-Session variables are declared with their type and default value. They are instantiated at the start of each playthrough.
+Session variables are declared with their type, and are set up at the start of each playthrough. A bare type name is enough unless the variable needs more:
 
 ```yaml
+types:
+  season: { values: ['spring', 'summer', 'autumn', 'winter'] }
+  player:
+    fields:
+      name: 'string'
+      hearts: 'int'
+      vp: 'int'
 variables:
-  round:         { type: int,    default: 0 }
-  wolves:        { type: string, default: "" }
-  build:         { type: array,  default: [] }
-  all_players:   { type: array,  items: player, default: [] }
-  current_player: { type: player }
+  round:          { type: 'int', default: 1 }
+  wolves:         'string'
+  currentSeason:  'season'
+  build:          { type: 'array', itemType: 'string' }
+  all_players:    { type: 'array', itemType: 'player' }
+  current_player: 'player'
+  harvest:        { type: 'map', keyType: 'season', itemType: 'int' }
 ```
+
+| Field | Used with | Description |
+|---|---|---|
+| `type` | every variable; required | A built-in type, or one declared under `types:` |
+| `default` | every type but a record | The starting value, when it isn't the type's own |
+| `values` | `string` | The words of a choice only this variable uses |
+| `itemType` | `array` and `map`; required | The type of the items |
+| `keyType` | `map`; required | The choice type whose words are the keys |
+
+§2 describes the types, their starting values, and how `types:` declares choices and records.
 
 For an extracted module, this block normally lives in the extractor-owned `_variables.yaml` at
 the module root — regenerated wholesale on every re-extraction, so hand edits there don't
-survive. A module can additionally declare variables of its own in a `variables/` folder
+survive. A module can additionally declare variables and types of its own in a `variables/` folder
 (sibling to `passages/`/`passages-override/`/`layouts/`): zero or more `.yaml` files, each using
-the exact same `variables:`/`default:` shape as `_variables.yaml`. Files load after
+the exact same shape as `_variables.yaml`. Files load after
 `_variables.yaml` and are applied with the same add-or-override-by-key semantics as
-`passages-override/` and `layouts/*.yaml`: a variable name already declared in `_variables.yaml`
+`passages-override/` and `layouts/*.yaml`: a variable or type name already declared in `_variables.yaml`
 is replaced, a new name is added. Splitting declarations across multiple files (e.g.
 `variables/scoring.yaml`, `variables/achievements.yaml`) is purely an authoring convenience —
 the loader doesn't care about file names or count, just that everything under `variables/` ends

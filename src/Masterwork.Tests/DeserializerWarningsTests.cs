@@ -345,16 +345,15 @@ public class DeserializerWarningsTests
     }
 
     [Fact]
-    public void WrongShapedVariableDef_LogsWarningAndSkips()
+    public void WrongShapedVariableDef_FailsNamingTheVariable()
     {
-        var module = new ModuleLoader().LoadFromSources([], variablesYaml: """
+        var ex = Assert.Throws<MwsParseException>(() => new ModuleLoader().LoadFromSources([], variablesYaml: """
             standard_variables: []
             variables:
               round: 'not a mapping'
-            """);
+            """));
 
-        Assert.DoesNotContain("round", module.Variables.Keys);
-        Assert.Contains(module.Warnings.Items, w => w.Kind == "wrong_field_type" && w.Message.Contains("round"));
+        Assert.Contains("'round'", ex.Message);
     }
 
     [Fact]

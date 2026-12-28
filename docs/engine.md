@@ -204,6 +204,11 @@ here). Runtime notes worth keeping separate from the format spec:
   metadata. It runs against a detached copy of the live session variables with its own copy of the
   draw counters, so it changes nothing: passage `let` variables aren't visible, and a
   `rand_between` there doesn't spend a draw from the session.
+- `StartingValues` builds what a declared type starts as. A map value (`StoryValue.MapVal`) carries its
+  item type's empty value along with its entries, because the evaluator sees values and not declarations:
+  reading with an unset key gives that value, and still does after a save or in a `let` copy. The warning
+  goes to the session's own logger.
+- Values are immutable, so timeline entries, popup sandboxes and a map's own entries may share one.
 - Variable type coercion between `bool`/`int`/`string` follows fixed hoisting rules (Cradle's own
   runtime stores everything as strings; the extractor's type-conflict warnings — see
   `docs/extractor.md` — are what happens when a variable was genuinely used as more than one type

@@ -134,9 +134,13 @@ internal static class PlayerView
         StoryValue.StringVal s => Quote(s.Value),
         StoryValue.BoolVal b => b.Value ? "true" : "false",
         StoryValue.ArrayVal a => "[" + string.Join(", ", a.Items.Select(Value)) + "]",
-        StoryValue.RecordVal r => "{" + string.Join(", ", r.Properties.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => $"{p.Key}: {Value(p.Value)}")) + "}",
+        StoryValue.RecordVal r => Members(r.Properties),
+        StoryValue.MapVal m => Members(m.Entries),
         _ => value.ToString() ?? "",
     };
+
+    private static string Members(IReadOnlyDictionary<string, StoryValue> members) =>
+        "{" + string.Join(", ", members.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => $"{p.Key}: {Value(p.Value)}")) + "}";
 
     private static string Quote(string text) => JsonSerializer.Serialize(text, Json);
 

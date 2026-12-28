@@ -56,6 +56,24 @@ public class TraceReplayTests
     }
 
     [Fact]
+    public void Replay_ComparesAMapsEntries()
+    {
+        const string Variables = """
+            types: { side: { values: ['left', 'right'] } }
+            variables:
+              round: 'int'
+              townname: 'string'
+              luck: 'int'
+              doors: { type: 'map', keyType: 'side', itemType: 'int', default: 1 }
+            """;
+        var trace = Record(Fixture(("_variables.yaml", Variables)));
+
+        var report = Replay(trace, Fixture(("_variables.yaml", Variables.Replace("default: 1", "default: 2"))));
+
+        Assert.Contains(report.Differences, d => d.RecordedLine.Trim() == "doors = {left: 1, right: 1}" && d.ReplayedLine.Trim() == "doors = {left: 2, right: 2}");
+    }
+
+    [Fact]
     public void Replay_CountsDifferencesTheCallerExpects_InsteadOfFailing()
     {
         var trace = Record(Fixture());
