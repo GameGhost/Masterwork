@@ -82,6 +82,7 @@ public sealed partial class RestextResolver : IRestextResolver
         LinkNode n => n with
         {
             Label = ResolveDisplay(n.Label, locale, warnings)!,
+            LabelSource = n.Label,
             Target = ResolveExpr(n.Target, locale, warnings),
             OnClick = ResolveNodeList(n.OnClick, locale, warnings),
             SnapshotLabel = ResolveDisplay(n.SnapshotLabel, locale, warnings),
@@ -89,9 +90,11 @@ public sealed partial class RestextResolver : IRestextResolver
         PopupNode p => p with
         {
             Label = ResolveDisplay(p.Label, locale, warnings),
+            LabelSource = p.Label,
             Header = ResolveNodeList(p.Header, locale, warnings),
             Content = ResolveNodeList(p.Content, locale, warnings),
             Okay = ResolveDisplay(p.Okay, locale, warnings),
+            OkaySource = p.Okay,
             Cancel = ResolveDisplay(p.Cancel, locale, warnings),
             Target = ResolveExpr(p.Target, locale, warnings),
             OnClose = ResolveNodeList(p.OnClose, locale, warnings),

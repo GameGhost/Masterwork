@@ -10,6 +10,9 @@ namespace Masterwork.Engine.Expressions;
 /// </summary>
 public sealed class ExpressionEvaluator : IExpressionEvaluator
 {
+    /// <summary>Marks the warning logged when a map is read with an unset key.</summary>
+    public static readonly EventId UnsetMapKey = new(1, nameof(UnsetMapKey));
+
     private readonly IExpressionParser _parser;
     private readonly ILogger _logger;
     private readonly Dictionary<string, Expr> _cache = new(StringComparer.Ordinal);
@@ -168,7 +171,7 @@ public sealed class ExpressionEvaluator : IExpressionEvaluator
             throw new StoryEvalException($"{name} has no entry '{key}'; its keys are {string.Join(", ", map.Entries.Keys)}");
         }
 
-        _logger.LogWarning("{Map} was read with an unset key, giving its item type's default", name);
+        _logger.LogWarning(UnsetMapKey, "{Map} was read with an unset key, giving its item type's default", name);
         return map.ItemDefault;
     }
 

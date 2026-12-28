@@ -70,6 +70,9 @@ public sealed class VariableStore : IStoryEvalContext
     /// <summary>Sets a passage-scoped let variable.</summary>
     public void SetLetVariable(string name, StoryValue value) => _let[name] = value;
 
+    /// <summary>Copy of the let variables set so far.</summary>
+    public IReadOnlyDictionary<string, StoryValue> LetSnapshot() => new Dictionary<string, StoryValue>(_let, StringComparer.Ordinal);
+
     /// <summary>Clears all let variables, e.g. before rendering a new passage.</summary>
     public void ClearLetScope() => _let.Clear();
 

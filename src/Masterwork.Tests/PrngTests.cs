@@ -56,4 +56,54 @@ public class PrngTests
 
         Assert.Equal(a.Select(v => v.AsString()), b.Select(v => v.AsString()));
     }
+
+    [Fact]
+    public void DrawSource_DecidesTheDrawsItAnswers_AndTheRestStaySeeded()
+    {
+        var prng = new SessionPrng(42, new FixedDraws { Number = 5, Order = [StoryValue.Of("b"), StoryValue.Of("a")] });
+
+        Assert.Equal(5, prng.RandBetween(1, 1000, "fixed"));
+        Assert.Equal(["b", "a"], prng.Shuffled([StoryValue.Of("a"), StoryValue.Of("b")], "fixed").Select(v => v.AsString()));
+        Assert.Equal(new SessionPrng(42).RandBetween(1, 1000, "other"), prng.RandBetween(1, 1000, "other"));
+    }
+
+    [Fact]
+    public void DrawSource_IsToldWhichDrawOfTheKeyItIs_AgainAfterARestore()
+    {
+        var draws = new FixedDraws { Number = 5 };
+        var prng = new SessionPrng(42, draws);
+        prng.RandBetween(1, 10, "fixed");
+        var before = prng.SnapshotOccurrences();
+        prng.RandBetween(1, 10, "fixed");
+        prng.RestoreOccurrences(before);
+        prng.RandBetween(1, 10, "fixed");
+
+        Assert.Equal([0, 1, 1], draws.Occurrences);
+    }
+
+    [Fact]
+    public void DrawSource_CantGiveAResultTheDrawCouldnt()
+    {
+        var low = Assert.Throws<StoryEvalException>(() => new SessionPrng(42, new FixedDraws { Number = 0 }).RandBetween(1, 6, "fixed"));
+        Assert.Contains("'fixed'", low.Message);
+        Assert.Contains("1 to 6", low.Message);
+
+        var prng = new SessionPrng(42, new FixedDraws { Order = [StoryValue.Of("a"), StoryValue.Of("a")] });
+        Assert.Contains("'fixed'", Assert.Throws<StoryEvalException>(() => prng.Shuffled([StoryValue.Of("a"), StoryValue.Of("b")], "fixed")).Message);
+    }
+
+    private sealed class FixedDraws : IDrawSource
+    {
+        public long? Number { get; init; }
+        public IReadOnlyList<StoryValue>? Order { get; init; }
+        public List<int> Occurrences { get; } = [];
+
+        public long? RandBetween(long min, long max, string seedKey, int occurrence)
+        {
+            Occurrences.Add(occurrence);
+            return seedKey == "fixed" ? Number : null;
+        }
+
+        public IReadOnlyList<StoryValue>? Shuffled(IReadOnlyList<StoryValue> items, string seedKey, int occurrence) => Order;
+    }
 }

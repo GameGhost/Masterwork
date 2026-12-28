@@ -27,6 +27,7 @@ public sealed class GameSession
     private readonly long _masterSeed;
     private readonly VariableStore _store;
     private readonly SessionPrng _prng;
+    private readonly IDrawSource? _draws;
     private readonly IPassageRenderer _passageRenderer;
     private readonly IExpressionEvaluator _expressionEvaluator;
     private readonly ILogger<GameSession> _logger;
@@ -116,18 +117,20 @@ public sealed class GameSession
     /// <param name="passageRenderer">Renderer dependency, e.g. for testing with mocks. Defaults to a new <see cref="PassageRenderer"/> if omitted.</param>
     /// <param name="expressionEvaluator">Evaluator dependency, e.g. for testing with mocks. Defaults to a new <see cref="ExpressionEvaluator"/> if omitted.</param>
     /// <param name="logger">Logger dependency. Defaults to discarding log output if omitted.</param>
+    /// <param name="draws">Decides random draws in place of the seeded ones, if given.</param>
     /// <exception cref="InvalidOperationException">No override was given and the module has no <c>Begins-Here</c> passage.</exception>
     public GameSession(LoadedModule module, long masterSeed,
         IReadOnlyDictionary<string, StoryValue>? standardVars = null, string? startPassageIdOverride = null,
         IPassageRenderer? passageRenderer = null, IExpressionEvaluator? expressionEvaluator = null,
-        ILogger<GameSession>? logger = null)
+        ILogger<GameSession>? logger = null, IDrawSource? draws = null)
     {
         _module = module;
         _masterSeed = masterSeed;
         _logger = logger ?? NullLogger<GameSession>.Instance;
         _expressionEvaluator = expressionEvaluator ?? new ExpressionEvaluator(new ExpressionParser(), _logger);
         _passageRenderer = passageRenderer ?? new PassageRenderer(_expressionEvaluator);
-        _prng = new SessionPrng(masterSeed);
+        _draws = draws;
+        _prng = new SessionPrng(masterSeed, draws);
         _store = new VariableStore(module.Variables, _prng, _expressionEvaluator);
         if (standardVars is not null)
         {
@@ -148,14 +151,15 @@ public sealed class GameSession
     // always precedes the passage they point to); Checkpoint snapshots capture mid-passage state,
     // so replaying them by re-rendering from scratch is a best-effort approximation, not exact.
     private GameSession(LoadedModule module, SessionSave save, IPassageRenderer? passageRenderer,
-        IExpressionEvaluator? expressionEvaluator, ILogger<GameSession>? logger)
+        IExpressionEvaluator? expressionEvaluator, ILogger<GameSession>? logger, IDrawSource? draws)
     {
         _module = module;
         _masterSeed = save.MasterSeed;
         _logger = logger ?? NullLogger<GameSession>.Instance;
         _expressionEvaluator = expressionEvaluator ?? new ExpressionEvaluator(new ExpressionParser(), _logger);
         _passageRenderer = passageRenderer ?? new PassageRenderer(_expressionEvaluator);
-        _prng = new SessionPrng(_masterSeed);
+        _draws = draws;
+        _prng = new SessionPrng(_masterSeed, draws);
         _store = new VariableStore(module.Variables, _prng, _expressionEvaluator);
         ViewState = new SessionViewState();
 
@@ -197,10 +201,11 @@ public sealed class GameSession
     /// <param name="passageRenderer">Renderer dependency, e.g. for testing with mocks. Defaults to a new <see cref="PassageRenderer"/> if omitted.</param>
     /// <param name="expressionEvaluator">Evaluator dependency, e.g. for testing with mocks. Defaults to a new <see cref="ExpressionEvaluator"/> if omitted.</param>
     /// <param name="logger">Logger dependency. Defaults to discarding log output if omitted.</param>
+    /// <param name="draws">Decides random draws in place of the seeded ones, if given. A save holds none, so pass the same source the saved session had.</param>
     public static GameSession Restore(LoadedModule module, SessionSave save,
         IPassageRenderer? passageRenderer = null, IExpressionEvaluator? expressionEvaluator = null,
-        ILogger<GameSession>? logger = null) =>
-        new(module, save, passageRenderer, expressionEvaluator, logger);
+        ILogger<GameSession>? logger = null, IDrawSource? draws = null) =>
+        new(module, save, passageRenderer, expressionEvaluator, logger, draws);
 
     /// <summary>
     /// A copy of the session variables as the player currently sees them: the state behind
@@ -209,23 +214,36 @@ public sealed class GameSession
     /// </summary>
     public IReadOnlyDictionary<string, StoryValue> Variables => _store.SessionSnapshot();
 
+    /// <summary>
+    /// A copy of the current passage's <c>let</c> and loop variables, as its render and the actions taken
+    /// on it left them. A <c>let</c> inside a popup isn't among them.
+    /// </summary>
+    public IReadOnlyDictionary<string, StoryValue> PassageLets => _store.LetSnapshot();
+
     /// <summary>Captures the full timeline and current position as a serializable save.</summary>
     public SessionSave Serialize() => new(_masterSeed, [.. _timeline], HistoryIndex, _activeState);
 
     /// <summary>
     /// Expands passage-text <c>{…}</c> placeholders against the session variables as the player
-    /// currently sees them, changing nothing: passage <c>let</c> variables aren't visible, and a
-    /// random draw doesn't advance the session's own draws.
+    /// currently sees them, changing nothing: passage <c>let</c> variables aren't visible unless
+    /// passed in, and a random draw doesn't advance the session's own draws.
     /// </summary>
+    /// <param name="template">The text to expand.</param>
+    /// <param name="lets">Values for <c>let</c> and loop variables the text reads, such as <see cref="PassageLets"/>.</param>
     /// <exception cref="StoryEvalException">A placeholder fails to evaluate.</exception>
     /// <exception cref="Expressions.ExprParseException">A placeholder isn't a valid expression.</exception>
     /// <exception cref="ArithmeticException">A placeholder divides by zero.</exception>
-    public string ExpandTemplate(string template)
+    public string ExpandTemplate(string template, IReadOnlyDictionary<string, StoryValue>? lets = null)
     {
-        var prng = new SessionPrng(_masterSeed);
+        var prng = new SessionPrng(_masterSeed, _draws);
         prng.RestoreOccurrences(_prng.SnapshotOccurrences());
         var detached = new VariableStore(new Dictionary<string, VarDef>(), prng, _expressionEvaluator);
         detached.RestoreSession(_store.SessionSnapshot());
+        foreach (var (name, value) in lets ?? new Dictionary<string, StoryValue>())
+        {
+            detached.SetLetVariable(name, value);
+        }
+
         return detached.ExpandTemplate(template);
     }
 

@@ -104,6 +104,9 @@ A field's name alone doesn't say whose field it is, so each expression is read w
 following lets and loop variables. `villager.name: fullName` renames `elder.name` when `elder` is a
 `villager`, and leaves another type's `name` alone.
 
+**Passage tests** (`*.mwtest.yaml`) get their restext keys renamed like any other file, but not the
+variables, fields and types in them. Change those by hand: a test that names an old one fails.
+
 **Left alone, and reported:**
 
 - An expression or placeholder the engine can't parse is never edited (for example the `global:name`

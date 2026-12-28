@@ -105,8 +105,8 @@ internal static class PlayerView
         Line(output, depth, prefix + type.Name);
         foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance).OrderBy(p => p.Name, StringComparer.Ordinal))
         {
-            // An input's Var shows its path already.
-            if (property.PropertyType == typeof(VariablePath))
+            // An input's Var shows its path already, and an action's Lets are the passage's own working values.
+            if (property.PropertyType == typeof(VariablePath) || (value is RenderedAction && property.Name == nameof(RenderedAction.Lets)))
             {
                 continue;
             }
@@ -135,7 +135,7 @@ internal static class PlayerView
         typeof(Node).IsAssignableFrom(type) || typeof(IEnumerable<Node>).IsAssignableFrom(type);
 
     // The declared type says which type's fields a record has, when it's known.
-    private static string Value(StoryValue value, VarDef? type, NameTranslation names) => value switch
+    public static string Value(StoryValue value, VarDef? type, NameTranslation names) => value switch
     {
         StoryValue.IntVal i => i.Value.ToString(CultureInfo.InvariantCulture),
         StoryValue.StringVal s => Quote(s.Value),

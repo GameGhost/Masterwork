@@ -15,6 +15,12 @@ public sealed record PopupNode : Node
     /// <summary>Formatted trigger label; omitted for an auto-displayed popup.</summary>
     public string? Label { get; init; }
 
+    /// <summary>
+    /// <see cref="Label"/> as the passage writes it, before its <c>restext://</c> references were
+    /// resolved. Set by <see cref="RestextResolver"/>, for tools that name a popup by its label's key.
+    /// </summary>
+    public string? LabelSource { get; init; }
+
     /// <summary>Open, module-extensible visual style vocabulary, styled entirely by module CSS.</summary>
     public string? Style { get; init; }
 
@@ -46,6 +52,9 @@ public sealed record PopupNode : Node
     /// an acknowledgement button).
     /// </summary>
     public string? Okay { get; init; }
+
+    /// <summary><see cref="Okay"/> as the passage writes it; see <see cref="LabelSource"/>.</summary>
+    public string? OkaySource { get; init; }
 
     /// <summary>Formatted Cancel button label; only rendered if present. Discards pending state — no <see cref="OnClose"/>, no <see cref="Target"/>, no commit.</summary>
     public string? Cancel { get; init; }

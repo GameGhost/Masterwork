@@ -3,7 +3,7 @@ using Masterwork.ModuleFormat;
 namespace Masterwork.Engine;
 
 /// <summary>The values a declared type starts with.</summary>
-internal static class StartingValues
+public static class StartingValues
 {
     /// <summary>
     /// What a variable, field or item of this type starts as: its declared default, else its type's (a

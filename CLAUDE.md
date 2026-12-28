@@ -27,9 +27,9 @@ src/Masterwork.slnx
 ├── src/MasterWork.App.Web.Api/                Azure Functions (.NET isolated) deployed with Web.Static as its /api — the content API redirect
 ├── src/MasterWork.Editor/                     module editor placeholder — empty `net10.0` project, platform undecided (see issue #8)
 ├── src/MasterWork.Extractor/                  CLI tool: Cradle C# → MWS v0.4 YAML (also owns extractor-internal node types, MwsNodes.cs); its `reconcile` subcommand imports official French into a module's starting fr.restext
-├── src/MasterWork.ModulePacker/                CLI tool: packs a module directory into a versioned .mwm bundle; also signing, the catalog, the module checks (`check`, and before packing), the translation checks (`checktranslation`), renames (`rename`), the behaviour check (`record`/`replay`), and narration-file warnings plus a voice pack's per-track coverage (`voices --module`)
+├── src/MasterWork.ModulePacker/                CLI tool: packs a module directory into a versioned .mwm bundle; also signing, the catalog, the module checks (`check`, and before packing), the translation checks (`checktranslation`), renames (`rename`), the behaviour check (`record`/`replay`), passage tests (`test`), and narration-file warnings plus a voice pack's per-track coverage (`voices --module`)
 ├── src/MasterWork.Translation/                tooling library: comparing a translation with its source (placeholders, prose, closers, length ratio), the checks, per-locale typography and the term base; shared by `reconcile` and `checktranslation`, never shipped in the app
-├── src/MasterWork.Authoring/                  tooling library over Engine and ModuleFormat: plans and verifies a rename map across modules without writing, records and replays traces of a module's playthroughs (`docs/renames.md`), and runs the module checks a project file (`.mwproj`) configures (`docs/module-project.md`); ModulePacker's `rename`, `record`, `replay` and `check` are its front ends, never shipped in the app
+├── src/MasterWork.Authoring/                  tooling library over Engine and ModuleFormat: plans and verifies a rename map across modules without writing, records and replays traces of a module's playthroughs (`docs/renames.md`), runs the module checks a project file (`.mwproj`) configures (`docs/module-project.md`), and runs a module's passage tests (`docs/passage-tests.md`); ModulePacker's `rename`, `record`, `replay`, `check` and `test` are its front ends, never shipped in the app
 └── src/MasterWork.Tests/                      xUnit test suite
 ```
 
@@ -358,6 +358,7 @@ Keep these files updated as the project evolves:
 - `docs/engine.md` — session/timeline model, seeded randomness, and the popup sandbox-transaction mechanism (GameSession/VariableStore/SessionPrng)
 - `docs/translation-checks.md` — the `checktranslation` command: every check id, per-locale rules, the term-base format and the JSON report
 - `docs/module-project.md` — the project file (`.mwproj`), every module check with its default and options, `suppress:`, and the `check` command
+- `docs/passage-tests.md` — the `test` command: the `*.mwtest.yaml` format, how a test names links, popups and draws, and what fails one
 - `docs/naming-convention.md` — the naming convention for restext keys, variables, types and logic values, written for module authors, and which parts of it the naming checks enforce
 - `docs/renames.md` — the `rename` command: the rename-map format, where names are renamed, and the verification checks; and the `record`/`replay` behaviour check and its workflow
 - `docs/adr/` — architecture decision records; add one when a hard-to-reverse, non-obvious trade-off is made

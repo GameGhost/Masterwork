@@ -233,6 +233,8 @@ public sealed class PassageRenderer : IPassageRenderer
         var rendered = new RenderedLink
         {
             Id = ctx.NextActionId("link"),
+            Source = link,
+            Lets = ctx.Store.LetSnapshot(),
             Style = link.Style,
             Label = ctx.Store.ExpandTemplate(link.Label),
             Target = link.Target,
@@ -263,6 +265,8 @@ public sealed class PassageRenderer : IPassageRenderer
         var rendered = new RenderedPopup
         {
             Id = id,
+            Source = popup,
+            Lets = ctx.Store.LetSnapshot(),
             Style = popup.Style,
             Label = ExpandOrNull(popup.Label, ctx.Store),
             Layout = popup.Layout,
@@ -299,6 +303,8 @@ public sealed class PassageRenderer : IPassageRenderer
         var rendered = new RenderedInput
         {
             Id = ctx.NextActionId("input"),
+            Source = input,
+            Lets = ctx.Store.LetSnapshot(),
             Style = input.Style,
             Label = input.Label is null ? "" : ctx.Store.ExpandTemplate(input.Label),
             Path = path,

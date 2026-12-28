@@ -191,7 +191,7 @@ public static partial class ModulePackage
         }
     }
 
-    /// <summary>Zips an extractor-output-shaped directory (passages + <c>_variables.yaml</c> + one or more <c>{locale}.restext</c> files at its root, plus <c>manifest.yaml</c> and an optional <c>assets/</c> folder) into <c>.mwm</c> bytes. Excludes <c>.source/</c> (a module's own copy of the CC BY-NC-SA Cradle source it was extracted from — never distributable), a root <c>README.md</c>, a root <c>VIEW-REQUIREMENTS.md</c>, a leftover <see cref="RetiredLogicLintAllowlist"/>, and any <c>*.mwproj</c> project file — none belong in a distributable bundle.</summary>
+    /// <summary>Zips an extractor-output-shaped directory (passages + <c>_variables.yaml</c> + one or more <c>{locale}.restext</c> files at its root, plus <c>manifest.yaml</c> and an optional <c>assets/</c> folder) into <c>.mwm</c> bytes. Excludes <c>.source/</c> (a module's own copy of the CC BY-NC-SA Cradle source it was extracted from — never distributable), a root <c>README.md</c>, a root <c>VIEW-REQUIREMENTS.md</c>, a leftover <see cref="RetiredLogicLintAllowlist"/>, any <c>*.mwproj</c> project file, and any <c>*.mwtest.yaml</c> passage tests — none belong in a distributable bundle.</summary>
     public static byte[] WriteToBytes(string sourceDirectory)
     {
         using var stream = new MemoryStream();
@@ -215,6 +215,9 @@ public static partial class ModulePackage
     /// <summary>The logic lint's old exemption file. No longer read, but kept out of a bundle should a module still have one.</summary>
     public const string RetiredLogicLintAllowlist = "logic-lint.allowlist.yaml";
 
+    /// <summary>The ending of a passage test file's name. Passage tests stay with a module's source and are never packed.</summary>
+    public const string PassageTestExtension = ".mwtest.yaml";
+
     /// <summary>Whether a file at <paramref name="relativeName"/> (relative to a module or asset-pack directory, <c>/</c>-separated) stays out of a packed bundle. Shared by both packers.</summary>
     internal static bool IsExcludedFromPackage(string relativeName)
     {
@@ -224,6 +227,7 @@ public static partial class ModulePackage
                relativeName.Equals("README.md", StringComparison.OrdinalIgnoreCase) ||
                relativeName.Equals("VIEW-REQUIREMENTS.md", StringComparison.OrdinalIgnoreCase) ||
                relativeName.Equals(RetiredLogicLintAllowlist, StringComparison.OrdinalIgnoreCase) ||
+               relativeName.EndsWith(PassageTestExtension, StringComparison.OrdinalIgnoreCase) ||
                relativeName.EndsWith(".mwproj", StringComparison.OrdinalIgnoreCase);
     }
 

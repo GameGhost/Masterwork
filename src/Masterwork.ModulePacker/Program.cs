@@ -2,6 +2,7 @@ using System.Security.Cryptography.X509Certificates;
 using Masterwork.ModuleFormat;
 using Masterwork.ModulePacker;
 using Masterwork.ModulePacker.Checks;
+using Masterwork.ModulePacker.PassageTests;
 using Masterwork.ModulePacker.Renames;
 using Masterwork.ModulePacker.Traces;
 using Masterwork.ModulePacker.Translation;
@@ -26,6 +27,7 @@ void PrintUsage()
     Console.Error.WriteLine("  Masterwork.ModulePacker verifyfile <file>");
     Console.Error.WriteLine("      Checks <file> against its <file>.sig sibling.");
     Console.Error.WriteLine(CheckCommand.Usage);
+    Console.Error.WriteLine(PassageTestCommand.Usage);
     Console.Error.WriteLine(TranslationCheckCommand.Usage);
     Console.Error.WriteLine(RenameCommand.Usage);
     Console.Error.WriteLine(TraceCommands.Usage);
@@ -50,6 +52,11 @@ var mode = args[0];
 if (mode == "check")
 {
     return CheckCommand.Run(args[1..], Console.Out, Console.Error);
+}
+
+if (mode == "test")
+{
+    return PassageTestCommand.Run(args[1..], Console.Out, Console.Error);
 }
 
 if (mode == "checktranslation")

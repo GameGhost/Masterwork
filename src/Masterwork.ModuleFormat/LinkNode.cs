@@ -9,6 +9,12 @@ public sealed record LinkNode : Node
     /// <summary>Formatted link label.</summary>
     public required string Label { get; init; }
 
+    /// <summary>
+    /// <see cref="Label"/> as the passage writes it, before its <c>restext://</c> references were
+    /// resolved. Set by <see cref="RestextResolver"/>, for tools that name a link by its label's key.
+    /// </summary>
+    public string? LabelSource { get; init; }
+
     /// <summary>Open, module-extensible visual style vocabulary (e.g. <c>link</c>, <c>button</c>) — styled entirely by module CSS.</summary>
     public string? Style { get; init; }
 
