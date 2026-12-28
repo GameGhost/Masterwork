@@ -111,6 +111,12 @@ every other key — so two different `rand_between(...)` calls sharing a `seed_k
 passage render draw different values (occurrence 0, then occurrence 1), while replaying the same
 render from a restored occurrence count reproduces the exact same sequence.
 
+What players see: a draw undone by stepping back comes out the same next time, even after other
+passages are played in between. It's like putting the card back on top of the deck, not shuffling it
+back in as the original Cradle app did. So rewinding is reproducible, and it can show a player the
+outcome of a random event before they commit to it. That trade-off is deliberate; see
+[ADR 0009](adr/0009-rewind-replays-the-same-draw.md).
+
 ---
 
 ## 3. Popup Sandbox Transactions
