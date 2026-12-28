@@ -66,6 +66,12 @@ _Avoid_: rename event, rename list, alias table
 The word choices every rename map follows: how each game noun is spelled in a name, and recurring choices such as which suffix marks a count. It grows as names are drafted.
 _Avoid_: term base (that's translation's), dictionary, style guide
 
+### Playthrough
+
+**Timeline entry**:
+A point in a playthrough the players can step back to, shown with a label in the timeline on the pause bar. Not every screen is one: screens inside a chain belong to the chain's first entry.
+_Avoid_: snapshot (that's the format's field and the engine's record), bookmark, undo point, history step
+
 ### Saves
 
 **Save metadata**:
