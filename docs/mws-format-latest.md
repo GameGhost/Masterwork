@@ -610,7 +610,7 @@ All array operations are **immutable** — they return a new value and do not mo
 | `arr.count()` | Number of elements |
 | `arr[index-or-range]` | Element access or slice |
 | `arr.shuffled(seed_key)` | A new array with elements in random order |
-| `arr.toSorted(dir)` | A new sorted array; `dir` is `"ascending"` or `"descending"` |
+| `arr.toSorted(dir)` | A new sorted array; `dir` is `"ascending"` or `"descending"`. Equal items keep their original order in both directions |
 | `arr.toSorted(dir, property)` | Sort an array of records by a named field |
 | `arr.except(value)` | New array with all occurrences of `value` removed (records compare by every field) |
 | `arr.except(other_arr)` | New array with all elements in `other_arr` removed |
@@ -883,11 +883,15 @@ A player-clickable link that navigates to another passage. Bundles preceding `as
 | `label` | string | yes | Link text (string formatting — see §3) |
 | `style` | string | no | Open, module-extensible visual style vocabulary, styled entirely by module CSS (e.g. `link`, `button`) |
 | `target` | string | no | Destination `passage_id`, or `'${expression}'` for a runtime-computed target (see §4). Optional when every reachable path through `onclick` is guaranteed to hit a `goto`, which preempts this — omitting both would leave the link with nothing to navigate to |
-| `snapshot` | bool or string | no | Whether following this link creates a timeline snapshot. Defaults to `false` if absent. A string value means `true` *and* sets the timeline scrubber's label to that string in one step — overriding the destination passage's own `title` (the default label when `snapshot` is a bare `true`). A preempting `goto` inside `onclick` takes priority over this label — see `goto` below |
+| `snapshot` | bool or string | no | Whether following this link creates a timeline snapshot. Defaults to `false` if absent. A string value means `true` *and* sets the timeline scrubber's label to that string (string formatting — see §3, and *Timeline labels* below) in one step — overriding the destination passage's own `title` (the default label when `snapshot` is a bare `true`). A preempting `goto` inside `onclick` takes priority over this label — see `goto` below |
 | `onclick` | list | no | `let`, `assign`, and `conditional` nodes executed on click before navigation. A `goto` among these preempts `target` |
 | `audio` | object | no | Click-sound override — see §6 "Audio" below |
 
 **Execution order when `onclick` is present:** on click, pending `input` values are committed first, then the engine executes all nodes in the `onclick` list, then evaluates `target` (unless a `goto` inside `onclick` fired, which preempts it). This matters when `target` is an expression referencing a variable and an `onclick` entry may assign that variable — the variable is resolved after the assignments run, not at render time.
+
+**Scope:** `onclick`, `target` and the `snapshot` label see the `let` and loop variables as they were where the link is written, so each link in a `foreach` acts on its own turn's value. A `let` inside `onclick` reaches the rest of `onclick`, the `target` and the label, and nothing else.
+
+**Timeline labels:** the `{…}` placeholders of a `snapshot` label are filled when the link is followed, after `onclick` has run, so the label can show what the player just typed or what the click set. The filled text is what the timeline and saves keep. A `popup`'s label works the same way, after `onclose`. A `goto`'s is filled when the `goto` runs.
 
 **Omitting `target`:** a link whose only purpose is to run `onclick` logic that always ends in a `goto` — e.g. an exhaustive `conditional` where every branch's last node is a `goto` — can omit `target` entirely. If neither a preempting `goto` nor `target` resolves a destination, following the link runs its `onclick` effects against the live store and then does nothing else (mirrors a `popup` with neither `target` nor `onclose` set — see above).
 
@@ -902,6 +906,20 @@ A player-clickable link that navigates to another passage. Bundles preceding `as
   label: 'Confront the mayor'
   target: 'Confrontation'
   snapshot: 'You chose to confront him'
+
+# One link per player, each acting on its own turn's player
+- type: 'foreach'
+  var: 'player'
+  in: 'players'
+  do:
+  - type: 'link'
+    label: '{playerName[player]}'
+    target: 'Confrontation'
+    snapshot: '{playerName[player]} confronts the mayor'
+    onclick:
+    - type: 'assign'
+      var: 'challenger'
+      expr: 'player'
 
 # With inline state change — target is a literal passage_id
 - type: 'link'
@@ -949,10 +967,12 @@ Okay/Cancel dismissal mirrors `link`'s own `target`/`onclick` shape: `onclose` r
 | `cancel` | string | no | Cancel button label; only rendered if present. Clicking it discards the popup's pending state entirely — no `onclose`, no `target`, no commit |
 | `onclose` | list | no | `let`, `assign`, and `conditional` nodes run when Okay is clicked, before `target` is resolved — same shape and timing as `link.onclick`. A `goto` among these preempts `target` |
 | `target` | string | no | Destination when Okay is clicked (unless preempted by a `goto` in `onclose`) — `passage_id` or `'${expression}'` (see §4) |
-| `snapshot` | bool or string | no | Whether closing this popup via Okay creates a timeline snapshot. Defaults to `false` if absent. A string value means `true` *and* sets the timeline scrubber's label to that string in one step — overriding the destination passage's own `title` (the default label when `snapshot` is a bare `true`). A preempting `goto` inside `onclose` takes priority over this label — see `goto` above |
+| `snapshot` | bool or string | no | Whether closing this popup via Okay creates a timeline snapshot. Defaults to `false` if absent. A string value means `true` *and* sets the timeline scrubber's label to that string (string formatting — see §3, and *Timeline labels* under `link`) in one step — overriding the destination passage's own `title` (the default label when `snapshot` is a bare `true`). A preempting `goto` inside `onclose` takes priority over this label — see `goto` above |
 | `audio` | object | no | Background-music override while this popup is open, plus open/okay/cancel sound overrides — see §6 "Audio" below. A popup's `audio.music` only takes effect once it's actually open — an unopened popup never affects background music, matching how showing/hiding a popup is otherwise a pure display toggle |
 
 **Popup transaction model:** the popup's `content` is rendered against a sandboxed copy of the variable store as soon as the passage renders — nothing is committed to the live store yet, and showing/hiding the popup is a pure display toggle that needs no further evaluation. Clicking Okay commits the sandbox's pending `input` values, runs `onclose` against it, merges its changes onto the live store, and navigates to the resolved destination, all as one transaction. Clicking Cancel discards the sandbox untouched. The merge works field by field in a record, entry by entry in a map, and item by item in an array of records, so two popups in one passage that write different players' entries both keep their writes. An array whose length changed, or that doesn't hold records, is replaced whole; don't reorder an array of records in one popup and write to it in another, since items are matched by position. Writing the value that was already there when the passage rendered counts as no change. One trade-off: a popup's content is evaluated even if the player never opens or accepts it, so a seeded random draw inside `content` is "spent" regardless — this is safe because nothing else can mutate the live store while a popup sits unopened on an already-rendered passage.
+
+**Scope:** the popup's `header`, `content` and layout chrome see the `let` and loop variables set before the popup, so each popup in a `foreach` shows and writes its own turn's entry. `onclose`, `target` and the `snapshot` label see those too, and any `let` the content or `onclose` sets. A `let` set inside a popup doesn't change the passage's own.
 
 Standard popup with body content and an Okay button:
 ```yaml
@@ -1171,7 +1191,7 @@ example below). Omitting `snapshot` on the `goto` means "inherit whatever the en
 | Field | Type | Required | Description |
 |---|---|---|---|
 | `target` | string | yes | Destination `passage_id`, or `'${expression}'` resolving to one (see §4) |
-| `snapshot` | bool or string | no | Overrides whether this navigation creates a timeline snapshot, when this `goto` fires from within a `link`'s `onclick` or a `popup`'s `onclose`. Absent means "inherit the enclosing action's own `snapshot`". A string value means `true` *and* sets the timeline scrubber's label to that string, taking priority over the enclosing `link`/`popup`'s own label. No effect on a plain top-level `goto` |
+| `snapshot` | bool or string | no | Overrides whether this navigation creates a timeline snapshot, when this `goto` fires from within a `link`'s `onclick` or a `popup`'s `onclose`. Absent means "inherit the enclosing action's own `snapshot`". A string value means `true` *and* sets the timeline scrubber's label to that string (string formatting — see §3), taking priority over the enclosing `link`/`popup`'s own label. No effect on a plain top-level `goto` |
 
 ```yaml
 - type: 'goto'
@@ -1338,7 +1358,7 @@ Iterates over an array variable, rendering `do` once per element.
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `var` | string | yes | Loop variable name; in scope within `do` |
+| `var` | string | yes | Loop variable name; in scope within `do`, including in the `onclick`, `onclose`, `target`, content and `snapshot` label of each link and popup there, which keep their own turn's value |
 | `in` | string | yes | Name of the array variable to iterate |
 | `do` | list | yes | Node list rendered for each element |
 

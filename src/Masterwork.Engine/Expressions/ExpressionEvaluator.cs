@@ -322,18 +322,12 @@ public sealed class ExpressionEvaluator : IExpressionEvaluator
         var dir = args[0].AsString();
         string? prop = args.Count > 1 ? args[1].AsString() : null;
 
-        Comparison<StoryValue> cmp = prop is null
-            ? CompareValues
-            : (a, b) => CompareValues(a.AsRecord()[prop], b.AsRecord()[prop]);
+        var byValue = Comparer<StoryValue>.Create(CompareValues);
+        StoryValue SortKey(StoryValue item) => prop is null ? item : item.AsRecord()[prop];
 
-        var sorted = items.ToList();
-        sorted.Sort(cmp);
-        if (dir == "descending")
-        {
-            sorted.Reverse();
-        }
-
-        return StoryValue.Of(sorted);
+        // OrderBy and OrderByDescending both keep equal items in their original order; List.Sort doesn't.
+        var sorted = dir == "descending" ? items.OrderByDescending(SortKey, byValue) : items.OrderBy(SortKey, byValue);
+        return StoryValue.Of(sorted.ToList());
     }
 
     private static int CompareValues(StoryValue a, StoryValue b) =>

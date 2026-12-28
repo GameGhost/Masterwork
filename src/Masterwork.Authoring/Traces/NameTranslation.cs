@@ -109,6 +109,20 @@ public sealed partial class NameTranslation
         return uses.All.Where(u => u.Type is not null).DistinctBy(u => u.Place).Select(u => (new NameAt(u.Place.Start, u.Field), Field(u.Type!, u.Field)));
     }
 
+    /// <summary>Text whose placeholders aren't filled yet, with the names in each translated as in an expression.</summary>
+    public string InTemplate(string template)
+    {
+        var result = new StringBuilder();
+        var last = 0;
+        foreach (var placeholder in TemplatePlaceholders.Find(template).Where(p => !p.IsIcon))
+        {
+            result.Append(KeysIn(template[last..placeholder.ContentStart])).Append(InExpression(placeholder.Content));
+            last = placeholder.End - 1;
+        }
+
+        return result.Append(KeysIn(template[last..])).ToString();
+    }
+
     /// <summary>Text with each <c>restext://</c> key translated, such as an unresolved reference shown as is.</summary>
     public string KeysIn(string text) =>
         _steps.Count == 0 ? text : ModuleScanner.RestextReference().Replace(text, m => "restext://" + Key(m.Groups[1].Value));

@@ -22,8 +22,8 @@ internal static class PlayerView
     /// <summary>
     /// Every public property of the render, recursively, minus the deferred logic it carries: a
     /// link's <c>onclick</c> and a popup's <c>onclose</c> nodes, which hold variable names and show
-    /// their effect in the next render. An unevaluated <c>${…}</c> target and an input's variable are
-    /// printed through the translation; a popup's sandbox is printed as state.
+    /// their effect in the next render. An unevaluated <c>${…}</c> target, an unfilled timeline label and
+    /// an input's variable are printed through the translation; a popup's sandbox is printed as state.
     /// </summary>
     public static string Output(PassageRenderResult render, NameTranslation names)
     {
@@ -125,6 +125,11 @@ internal static class PlayerView
                      target.StartsWith("${", StringComparison.Ordinal) && target.EndsWith('}'))
             {
                 propertyValue = "${" + names.InExpression(target[2..^1]) + "}";
+            }
+            else if (propertyValue is string timelineLabel && value is RenderedAction && property.Name == nameof(RenderedLink.SnapshotLabel))
+            {
+                Line(output, depth + 1, $"{property.Name}: {Quote(names.InTemplate(timelineLabel))}");
+                continue;
             }
 
             Write(output, depth + 1, property.Name, propertyValue, names);

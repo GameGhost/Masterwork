@@ -143,6 +143,14 @@ evaluated, so a seeded random draw inside it is "spent" even if the player never
 because nothing else can mutate the live store while a popup sits unopened on an already-rendered
 passage.
 
+The clone also copies the `let` and loop variables set so far, so a popup in a `foreach` reads its own
+turn's value. A `let` set inside the popup stays in the sandbox: only session variables are committed.
+
+`onclose` runs in the sandbox, and so sees those. The popup's `target` and `snapshot` label are resolved
+against the live store after the commit, because a node after the popup may have written to it, but with
+the sandbox's `let` variables in scope. `FollowLinkAsync` does the same for a link with the ones it was
+rendered with (`RenderedAction.Lets`), and then puts the passage's own back.
+
 ### The commit is an overlay, not a replace
 
 `VariableStore.CommitChangesTo` applies only the session variables **the sandbox itself changed**,

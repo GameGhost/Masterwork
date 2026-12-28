@@ -73,6 +73,16 @@ public sealed class VariableStore : IStoryEvalContext
     /// <summary>Copy of the let variables set so far.</summary>
     public IReadOnlyDictionary<string, StoryValue> LetSnapshot() => new Dictionary<string, StoryValue>(_let, StringComparer.Ordinal);
 
+    /// <summary>Replaces all let variables with a prior <see cref="LetSnapshot"/> capture.</summary>
+    public void RestoreLets(IReadOnlyDictionary<string, StoryValue> lets)
+    {
+        _let.Clear();
+        foreach (var (name, value) in lets)
+        {
+            _let[name] = value;
+        }
+    }
+
     /// <summary>Clears all let variables, e.g. before rendering a new passage.</summary>
     public void ClearLetScope() => _let.Clear();
 
@@ -98,7 +108,9 @@ public sealed class VariableStore : IStoryEvalContext
     /// <summary>
     /// Creates a sandbox copy sharing the same PRNG (so seed-key occurrence counters keep
     /// advancing) but with independent session/let state — used for the popup transaction model,
-    /// where content evaluation must stay pending until the popup is closed.
+    /// where content evaluation must stay pending until the popup is closed. The copy starts with the
+    /// let variables set so far, so popup content reads the passage's own and an enclosing loop's; one
+    /// set in the copy stays there, since <see cref="CommitChangesTo"/> commits session variables only.
     /// </summary>
     /// <remarks>
     /// A nested popup (a <c>popup</c> node inside another popup's own <c>content:</c> — see
@@ -125,6 +137,7 @@ public sealed class VariableStore : IStoryEvalContext
         var clone = new VariableStore(new Dictionary<string, VarDef>(), _prng, _evaluator);
         var currentState = SessionSnapshot();
         clone.RestoreSession(currentState);
+        clone.RestoreLets(_let);
         clone._cloneBaseline = _cloneBaseline ?? currentState;
         return clone;
     }

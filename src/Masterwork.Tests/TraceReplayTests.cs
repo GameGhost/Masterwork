@@ -99,6 +99,17 @@ public class TraceReplayTests
     }
 
     [Fact]
+    public void Replay_OfARenamedVariableInATimelineLabel_Passes()
+    {
+        var fixture = Fixture(("passages/hall.mws.yaml", HallPassage.Replace("snapshot: true", "snapshot: '{townname}, {round + 1} {icon:round}'")));
+        var map = RenameMap.Parse(RenameYaml, "01-test.yaml");
+
+        var report = Replay(Record(fixture), Rename(map, fixture), NameTranslation.BackThrough([map], ModuleId));
+
+        Assert.True(report.Passed);
+    }
+
+    [Fact]
     public void Replay_OfARenameThatMissedAVar_Fails()
     {
         var trace = Record(Fixture());

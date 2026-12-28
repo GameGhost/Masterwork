@@ -239,7 +239,7 @@ public sealed class PassageRenderer : IPassageRenderer
             Label = ctx.Store.ExpandTemplate(link.Label),
             Target = link.Target,
             StateAffecting = link.StateAffecting,
-            SnapshotLabel = ExpandOrNull(link.SnapshotLabel, ctx.Store),
+            SnapshotLabel = link.SnapshotLabel,
             OnClickRaw = link.OnClick,
             ClickSfx = ResolveAudioField(link.Audio?.Click, ctx.Store),
             ClickSfxDelayMs = link.Audio?.ClickDelayMs,
@@ -281,7 +281,7 @@ public sealed class PassageRenderer : IPassageRenderer
             OnCloseRaw = popup.OnClose,
             Target = popup.Target,
             StateAffecting = popup.StateAffecting,
-            SnapshotLabel = ExpandOrNull(popup.SnapshotLabel, ctx.Store),
+            SnapshotLabel = popup.SnapshotLabel,
             Audio = popup.Audio is null ? null : new RenderedPopupAudio
             {
                 Music = ResolveAudioField(popup.Audio.Music, ctx.Store),

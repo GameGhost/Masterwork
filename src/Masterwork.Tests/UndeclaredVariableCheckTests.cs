@@ -90,6 +90,23 @@ public sealed class UndeclaredVariableCheckTests
     }
 
     [Fact]
+    public void ALinksTimelineLabel_SeesTheLetsOfItsOnclick()
+    {
+        var findings = Run(Passage("Start", """
+            - type: 'link'
+              label: 'Go'
+              target: 'End'
+              snapshot: 'To {next}, not {nowhere}'
+              onclick:
+              - type: 'let'
+                var: 'next'
+                expr: '"End"'
+            """));
+
+        Assert.Contains("'nowhere'", Assert.Single(findings).Message);
+    }
+
+    [Fact]
     public void AnUnknownNode_IsNotChecked()
     {
         var findings = Run(Passage("Start", """

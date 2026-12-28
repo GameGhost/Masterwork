@@ -351,33 +351,30 @@ internal sealed class PassageTestRun
     /// <summary>An action the player can reach now.</summary>
     /// <param name="Action">The action.</param>
     /// <param name="Popup">The popup it's in, if any.</param>
-    /// <param name="Lets">The variables in scope where it was rendered, those around its popup included.</param>
-    private sealed record Offered(RenderedAction Action, RenderedPopup? Popup, IReadOnlyDictionary<string, StoryValue> Lets);
+    private sealed record Offered(RenderedAction Action, RenderedPopup? Popup)
+    {
+        /// <summary>The variables in scope where it was rendered.</summary>
+        public IReadOnlyDictionary<string, StoryValue> Lets => Action.Lets;
+    }
 
     private List<Offered> Actions()
     {
         var found = new List<Offered>();
         if (!_session.IsGameOverRequested)
         {
-            Collect(_session.CurrentRender.Actions, null, new Dictionary<string, StoryValue>());
+            Collect(_session.CurrentRender.Actions, null);
         }
 
         return found;
 
-        void Collect(IEnumerable<RenderedAction> actions, RenderedPopup? popup, IReadOnlyDictionary<string, StoryValue> outer)
+        void Collect(IEnumerable<RenderedAction> actions, RenderedPopup? popup)
         {
             foreach (var action in actions.Where(a => !_closedPopups.Contains(a.Id)))
             {
-                var lets = outer.ToDictionary(StringComparer.Ordinal);
-                foreach (var (name, value) in action.Lets)
-                {
-                    lets[name] = value;
-                }
-
-                found.Add(new Offered(action, popup, lets));
+                found.Add(new Offered(action, popup));
                 if (action is RenderedPopup inner)
                 {
-                    Collect(inner.Actions, inner, lets);
+                    Collect(inner.Actions, inner);
                 }
             }
         }

@@ -215,8 +215,8 @@ public sealed class GameSession
     public IReadOnlyDictionary<string, StoryValue> Variables => _store.SessionSnapshot();
 
     /// <summary>
-    /// A copy of the current passage's <c>let</c> and loop variables, as its render and the actions taken
-    /// on it left them. A <c>let</c> inside a popup isn't among them.
+    /// A copy of the current passage's <c>let</c> and loop variables, as its render left them. A
+    /// <c>let</c> inside a popup, an <c>onclick</c> or an <c>onclose</c> isn't among them.
     /// </summary>
     public IReadOnlyDictionary<string, StoryValue> PassageLets => _store.LetSnapshot();
 
@@ -255,7 +255,9 @@ public sealed class GameSession
     /// (a <c>goto</c> among <c>onclick</c> preempts it), and navigates. Whether this creates a new
     /// timeline snapshot is, in priority order: a preempting <c>goto</c>'s own <c>snapshot</c> (if
     /// explicitly set); else the link's own <c>snapshot</c>. The timeline label follows the same
-    /// priority (the <c>goto</c>'s own label, if any, else the link's). A non-state-affecting
+    /// priority (the <c>goto</c>'s own label, if any, else the link's). <c>onclick</c>, the target and
+    /// the label see the <c>let</c> and loop variables the link was rendered with
+    /// (<see cref="RenderedAction.Lets"/>), and the last two also any that <c>onclick</c> sets. A non-state-affecting
     /// navigation still lands on the destination passage (see <see cref="RenderInPlace"/>) — it just
     /// doesn't bookmark it, which <see cref="StepBack"/>/<see cref="StepForward"/>/<see cref="JumpToPresent"/>
     /// account for (see their own remarks). If neither a <c>goto</c> nor <see cref="RenderedLink.Target"/>
@@ -293,18 +295,13 @@ public sealed class GameSession
 
         CommitInputs(CurrentRender.Actions, _store);
 
-        string? pendingGoto = null;
-        string? pendingGotoLabel = null;
-        bool? pendingGotoStateAffecting = null;
-        if (link.OnClickRaw.Count > 0)
+        var destination = WithLets(link.Lets, () =>
         {
-            var onClickResult = _passageRenderer.RenderNodeList(link.OnClickRaw, _store, _module);
-            pendingGoto = onClickResult.PendingGoto;
-            pendingGotoLabel = onClickResult.PendingGotoLabel;
-            pendingGotoStateAffecting = onClickResult.PendingGotoStateAffecting;
-        }
+            var onClickResult = link.OnClickRaw.Count > 0 ? _passageRenderer.RenderNodeList(link.OnClickRaw, _store, _module) : null;
+            return ResolveDestination(onClickResult, link.Target, link.StateAffecting, link.SnapshotLabel);
+        });
 
-        if (pendingGoto is null && link.Target is null)
+        if (destination is null)
         {
             // Nothing to navigate to and CurrentRender doesn't change — a full ViewState.Reset()
             // would wrongly close every open popup too, not just clear this interaction's own
@@ -316,22 +313,7 @@ public sealed class GameSession
             return Task.FromResult(CurrentRender);
         }
 
-        var targetId = pendingGoto ?? ResolveTarget(link.Target!);
-        if (targetId == AppGameOverTarget)
-        {
-            IsGameOverRequested = true;
-            ViewState.Reset();
-            return Task.FromResult(CurrentRender);
-        }
-
-        var displayLabel = (pendingGoto is not null ? pendingGotoLabel : null) ?? link.SnapshotLabel;
-        var stateAffecting = (pendingGoto is not null ? pendingGotoStateAffecting : null) ?? link.StateAffecting;
-
-        var result = stateAffecting
-            ? PushAndRender(targetId, SnapshotKind.Choice, displayLabel, diagnosticLabel: null)
-            : RenderInPlace(targetId);
-
-        return Task.FromResult(result);
+        return Task.FromResult(NavigateTo(destination));
     }
 
     /// <summary>
@@ -341,7 +323,8 @@ public sealed class GameSession
     /// <c>target</c>), and navigates — all as a single transaction. Whether this creates a new
     /// timeline snapshot, and its label, follow the same priority as <see cref="FollowLinkAsync"/>'s
     /// own remarks (a preempting <c>goto</c>'s own <c>snapshot</c>, if explicitly set, else the
-    /// popup's own). If neither a <c>goto</c> nor <c>target</c> resolves a
+    /// popup's own). <c>onclose</c>, the target and the label see the <c>let</c> and loop variables the
+    /// popup was rendered with, and any its content or <c>onclose</c> set. If neither a <c>goto</c> nor <c>target</c> resolves a
     /// destination, there's nothing to navigate to — the popup just closes in place (state already
     /// committed above) without re-rendering the current passage, since a re-render would re-run its
     /// whole node list for no reason. If the resolved target is the <c>"app::gameover"</c> sentinel,
@@ -365,20 +348,16 @@ public sealed class GameSession
 
         CommitInputs(popup.Actions, popup.Sandbox);
 
-        string? pendingGoto = null;
-        string? pendingGotoLabel = null;
-        bool? pendingGotoStateAffecting = null;
-        if (popup.OnCloseRaw.Count > 0)
-        {
-            var onCloseResult = _passageRenderer.RenderNodeList(popup.OnCloseRaw, popup.Sandbox, _module);
-            pendingGoto = onCloseResult.PendingGoto;
-            pendingGotoLabel = onCloseResult.PendingGotoLabel;
-            pendingGotoStateAffecting = onCloseResult.PendingGotoStateAffecting;
-        }
+        var onCloseResult = popup.OnCloseRaw.Count > 0 ? _passageRenderer.RenderNodeList(popup.OnCloseRaw, popup.Sandbox, _module) : null;
 
         popup.Sandbox.CommitChangesTo(_store);
 
-        if (pendingGoto is null && popup.Target is null)
+        // Resolved against the live store, not the sandbox, which lacks what the rest of the passage
+        // assigned after the popup node.
+        var destination = WithLets(popup.Sandbox.LetSnapshot(),
+            () => ResolveDestination(onCloseResult, popup.Target, popup.StateAffecting, popup.SnapshotLabel));
+
+        if (destination is null)
         {
             // Nothing to navigate to — Okay just closes the popup. Don't re-render the current
             // passage: that would re-run its whole node list, which can re-trigger guard
@@ -393,21 +372,7 @@ public sealed class GameSession
             return Task.FromResult(CurrentRender);
         }
 
-        var targetId = pendingGoto ?? ResolveTarget(popup.Target!);
-        if (targetId == AppGameOverTarget)
-        {
-            IsGameOverRequested = true;
-            ViewState.Reset();
-            return Task.FromResult(CurrentRender);
-        }
-
-        var displayLabel = (pendingGoto is not null ? pendingGotoLabel : null) ?? popup.SnapshotLabel;
-        var stateAffecting = (pendingGoto is not null ? pendingGotoStateAffecting : null) ?? popup.StateAffecting;
-
-        var result = stateAffecting
-            ? PushAndRender(targetId, SnapshotKind.Choice, displayLabel, diagnosticLabel: null)
-            : RenderInPlace(targetId);
-        return Task.FromResult(result);
+        return Task.FromResult(NavigateTo(destination));
     }
 
     /// <summary>Whether <paramref name="input"/>'s current draft satisfies its implicit-required/min/max constraints.</summary>
@@ -655,6 +620,63 @@ public sealed class GameSession
     }
 
     // ── Internals ────────────────────────────────────────────────────────────
+
+    // Where a followed link or an accepted popup leads. Label is null when the destination's own title names the entry.
+    private sealed record Destination(string PassageId, bool StateAffecting, string? Label);
+
+    // A `goto` that ran in onclick/onclose preempts the action's own target, and its own `snapshot`, if
+    // set, the action's own. Null when neither leads anywhere.
+    private Destination? ResolveDestination(NodeListRenderResult? ran, string? target, bool stateAffecting, string? label)
+    {
+        string passageId;
+        if (ran?.PendingGoto is { } gotoId)
+        {
+            passageId = gotoId;
+            stateAffecting = ran.PendingGotoStateAffecting ?? stateAffecting;
+        }
+        else if (target is not null)
+        {
+            passageId = ResolveTarget(target);
+        }
+        else
+        {
+            return null;
+        }
+
+        // A goto's label was expanded when the goto ran.
+        var expandsLabel = stateAffecting && passageId != AppGameOverTarget && label is not null;
+        return new Destination(passageId, stateAffecting, ran?.PendingGotoLabel ?? (expandsLabel ? _store.ExpandTemplate(label!) : null));
+    }
+
+    private PassageRenderResult NavigateTo(Destination destination)
+    {
+        if (destination.PassageId == AppGameOverTarget)
+        {
+            IsGameOverRequested = true;
+            ViewState.Reset();
+            return CurrentRender;
+        }
+
+        return destination.StateAffecting
+            ? PushAndRender(destination.PassageId, SnapshotKind.Choice, destination.Label, diagnosticLabel: null)
+            : RenderInPlace(destination.PassageId);
+    }
+
+    // Runs `run` with `lets` in scope on the live store in place of the passage's own, which hold what
+    // the end of its render left: for a loop variable, the last turn's value.
+    private T WithLets<T>(IReadOnlyDictionary<string, StoryValue> lets, Func<T> run)
+    {
+        var passageLets = _store.LetSnapshot();
+        _store.RestoreLets(lets);
+        try
+        {
+            return run();
+        }
+        finally
+        {
+            _store.RestoreLets(passageLets);
+        }
+    }
 
     private PassageRenderResult PushAndRender(string passageId, SnapshotKind kind,
         string? displayLabel, string? diagnosticLabel)

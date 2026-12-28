@@ -11,7 +11,7 @@ namespace Masterwork.Authoring.Names;
 /// too, as the spec hoists it; a loop variable only inside its <c>foreach</c>'s <c>do:</c>. What the arms
 /// of a <c>conditional</c> or <c>switch</c> know about a let is merged after them. A link's or popup's own
 /// fields are read in the passage's scope, then its <c>header</c>, <c>content</c>, <c>onclick</c> and
-/// <c>onclose</c>, and its <c>target</c> last; a let they set stays inside it. A passage's <c>title</c>,
+/// <c>onclose</c>, and its <c>target</c> and <c>snapshot</c> label last; a let they set stays inside it. A passage's <c>title</c>,
 /// <c>subtitle</c> and <c>audio</c> are evaluated after its nodes, so they see every let. Specified in
 /// <c>docs/module-project.md</c>.
 /// </remarks>
@@ -24,7 +24,7 @@ internal abstract class ScopeWalker<T>(YamlMappingNode root)
     private static readonly string[] NodeLists = ["nodes", "header", "footer", "before_content", "after_content"];
 
     // The fields of a link or popup the engine evaluates apart from the passage, in the order it does.
-    private static readonly string[] DeferredFields = ["header", "content", "onclick", "onclose", "target"];
+    private static readonly string[] DeferredFields = ["header", "content", "onclick", "onclose", "target", "snapshot"];
 
     /// <summary>The lets and loop variables in scope.</summary>
     protected Dictionary<string, T> Lets { get; private set; } = new(StringComparer.Ordinal);
@@ -139,7 +139,7 @@ internal abstract class ScopeWalker<T>(YamlMappingNode root)
 
             // A link's or popup's own fields (label, okay, cancel) are expanded in the passage's
             // scope. Its content, onclick and onclose run in order apart from the passage, and its
-            // target is resolved last, so their lets reach the target only.
+            // target and snapshot label are resolved last, so their lets reach only those.
             case "link" or "popup":
                 WalkFields(map, DeferredFields);
                 var outer = Copy(Lets);

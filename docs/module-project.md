@@ -100,11 +100,10 @@ property after a `.` never does.
   layout, outside the branch that sets it too. A loop variable is in scope only inside its
   `foreach`'s `do:`. A link's or popup's own fields (`label`, `okay`, `cancel`) are read in the
   passage's scope. Its `header`, `content`, `onclick` and `onclose` are read after them, in that
-  order, and its `target` last; a let they set stays inside the link or popup. A passage's `title`,
+  order, and its `target` and `snapshot` label last; a let they set stays inside the link or popup. A passage's `title`,
   `subtitle` and `audio` are evaluated after its nodes, so they see every let.
-- Two places are read more strictly than the engine runs them, so a reference there must not rely
-  on a let from elsewhere: an `onclick` or `onclose` sees only the lets set before its link or popup
-  (the engine runs it after the whole passage has rendered), and a layout sees only its own lets.
+- A layout is read more strictly than the engine runs it: it sees only its own lets, not those of the
+  passage or popup it's drawn around, so it must not rely on one.
 - **Where references are read:** expression fields (`expr`, `if`, `on`, `in`), `${…}` values, the
   `{…}` placeholders of display text, placeholders inside a double-quoted string literal in an
   expression, and manifest `save_metadata` labels and values, where only session variables are in

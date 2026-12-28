@@ -17,8 +17,9 @@ public abstract record RenderedAction : RenderedNode
     public required Node Source { get; init; }
 
     /// <summary>
-    /// The <c>let</c> and loop variables in scope when this was rendered. A <c>foreach</c> renders its
-    /// nodes once per item, so they tell its actions apart.
+    /// The <c>let</c> and loop variables in scope when this was rendered, those around its popup
+    /// included. A <c>foreach</c> renders its nodes once per item, so they tell its actions apart, and a
+    /// link's <c>onclick</c>, target and label run with them.
     /// </summary>
     public required IReadOnlyDictionary<string, StoryValue> Lets { get; init; }
 }
