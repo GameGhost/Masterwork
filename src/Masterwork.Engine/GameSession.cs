@@ -479,7 +479,7 @@ public sealed class GameSession
                     : StoryValue.Of(text);
             }
 
-            target.SetSessionVariable(input.Var, value);
+            target.Write(input.Path, value);
         }
     }
 

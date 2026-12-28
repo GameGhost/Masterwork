@@ -158,7 +158,7 @@ public sealed class PassageRenderer : IPassageRenderer
                 ctx.Store.SetLetVariable(let.Var, _evaluator.Evaluate(let.Expr, ctx.Store));
                 break;
             case AssignNode assign:
-                ctx.Store.SetSessionVariable(assign.Var, _evaluator.Evaluate(assign.Expr, ctx.Store));
+                ctx.Store.Write(_evaluator.ResolvePath(assign.Var, ctx.Store), _evaluator.Evaluate(assign.Expr, ctx.Store));
                 break;
             case LinkNode link:
                 RenderLink(link, ctx, output);
@@ -292,13 +292,14 @@ public sealed class PassageRenderer : IPassageRenderer
 
     private void RenderInput(InputNode input, RenderContext ctx, List<RenderedNode> output)
     {
+        var path = _evaluator.ResolvePath(input.Var, ctx.Store);
         var rendered = new RenderedInput
         {
             Id = ctx.NextActionId("input"),
             Style = input.Style,
             Label = input.Label is null ? "" : ctx.Store.ExpandTemplate(input.Label),
-            Var = input.Var,
-            InputType = ResolveInputType(input.Var, ctx),
+            Path = path,
+            InputType = ResolveInputType(path, ctx),
             Min = input.Min,
             Max = input.Max,
             Options = input.Options?.Select(o => new RenderedInputOption
@@ -311,19 +312,19 @@ public sealed class PassageRenderer : IPassageRenderer
         ctx.Actions.Add(rendered);
     }
 
-    // input's value type has no YAML field of its own — it's derived from the bound variable's own
-    // declared type, since the two must agree anyway (there's nowhere else a mismatch could come
-    // from). A variable that isn't declared at all falls back to String rather than a hard load
+    // input's value type has no YAML field of its own — it's derived from the declared type of what
+    // its path names, since the two must agree anyway (there's nowhere else a mismatch could come
+    // from). A variable or field that isn't declared falls back to String rather than a hard load
     // error, matching this codebase's general warn-and-degrade-gracefully pattern.
-    private InputValueType ResolveInputType(string varName, RenderContext ctx)
+    private InputValueType ResolveInputType(VariablePath path, RenderContext ctx)
     {
-        if (!ctx.Module.Variables.TryGetValue(varName, out var varDef))
+        if (path.DeclaredType(ctx.Module.Variables) is not { } type)
         {
-            _logger.LogWarning("input node binds to undeclared variable '{VarName}'; defaulting to string input", varName);
+            _logger.LogWarning("input node binds to undeclared variable '{Path}'; defaulting to string input", path);
             return InputValueType.String;
         }
 
-        return varDef.VarType switch
+        return type.VarType switch
         {
             VarKind.Integer => InputValueType.Number,
             VarKind.Boolean => InputValueType.Boolean,

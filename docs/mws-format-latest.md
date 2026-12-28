@@ -21,6 +21,7 @@ It also adds declared types (§2):
 - `array` needs an `itemType`, which replaces `items`. The v0.5 names `string_array`, `int_array`,
   `bool_array` and `record_array` still load; a bare `array` doesn't.
 - `map` is new.
+- `assign` and `input` can write one field, item or entry (`var: 'harvest[currentSeason]'`, §2 *Writing Part of a Value*).
 - Records nest one level only (§2 *How Deep Values Nest*), where v0.5 let a record hold another.
 - An invalid variable declaration, such as an unknown type or a `default:` of the wrong type, stops the
   module from loading. In v0.5 the variable was skipped, or started at its type's own default.
@@ -216,6 +217,25 @@ Nothing goes deeper: a record never holds another record, and an array or map ne
 - A declaration that nests deeper stops the module from loading, and the module checks report it.
 - An expression that is too deep as written, such as `a.b.c`, `{ a: { b: 1 } }` or `[[1], [2]]`, doesn't parse. The module checks report it, and it is an error if it runs.
 - A record or array literal that nests through a variable, such as `{ a: someRecord }`, is an error when it runs.
+
+### Writing Part of a Value
+
+The `var:` of an `assign` or `input` (§6) names a session variable, or a **path** to one field, item or entry inside it. Paths are written the way the value is read:
+
+```yaml
+- type: 'assign'
+  var: 'harvest[currentSeason]'
+  expr: 'harvest[currentSeason] + 1'
+
+- type: 'assign'
+  var: 'champion[currentSeason].name'
+  expr: 'nameA'
+```
+
+- **Brackets** hold any expression: a key for a map, a position for an array (`scores[0]`, `scores[^1]`). A range can't be written.
+- **A write never adds anything.** The path must name an item, entry or field that is already there. A position outside the array, a key that isn't in the map, an unset key (`""`) and an undeclared field are all errors, with the path in the message. To add an item to an array, assign the whole array.
+- **Only what the path names changes.** Everything beside it keeps its value, and so do earlier timeline entries and copies of the variable.
+- The limits of *How Deep Values Nest* apply to the value written.
 
 ---
 
@@ -833,7 +853,7 @@ Writes a value to a session variable. Persistent; all `assign` nodes encountered
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `var` | string | yes | Session variable name |
+| `var` | string | yes | Session variable name, or a path to one field, item or entry in it (§2 *Writing Part of a Value*) |
 | `expr` | string | yes | Expression (see §4) |
 
 ```yaml
@@ -856,6 +876,10 @@ Writes a value to a session variable. Persistent; all `assign` nodes encountered
 - type: 'assign'
   var: 'candidates'
   expr: 'candidates[..^1]'
+
+- type: 'assign'
+  var: 'champion[currentSeason].hearts'
+  expr: 'champion[currentSeason].hearts + 1'
 ```
 
 ---
@@ -938,7 +962,7 @@ Okay/Cancel dismissal mirrors `link`'s own `target`/`onclick` shape: `onclose` r
 | `snapshot` | bool or string | no | Whether closing this popup via Okay creates a timeline snapshot. Defaults to `false` if absent. A string value means `true` *and* sets the timeline scrubber's label to that string in one step — overriding the destination passage's own `title` (the default label when `snapshot` is a bare `true`). A preempting `goto` inside `onclose` takes priority over this label — see `goto` above |
 | `audio` | object | no | Background-music override while this popup is open, plus open/okay/cancel sound overrides — see §6 "Audio" below. A popup's `audio.music` only takes effect once it's actually open — an unopened popup never affects background music, matching how showing/hiding a popup is otherwise a pure display toggle |
 
-**Popup transaction model:** the popup's `content` is rendered against a sandboxed copy of the variable store as soon as the passage renders — nothing is committed to the live store yet, and showing/hiding the popup is a pure display toggle that needs no further evaluation. Clicking Okay commits the sandbox's pending `input` values, runs `onclose` against it, merges it onto the live store, and navigates to the resolved destination, all as one transaction. Clicking Cancel discards the sandbox untouched. One trade-off: a popup's content is evaluated even if the player never opens or accepts it, so a seeded random draw inside `content` is "spent" regardless — this is safe because nothing else can mutate the live store while a popup sits unopened on an already-rendered passage.
+**Popup transaction model:** the popup's `content` is rendered against a sandboxed copy of the variable store as soon as the passage renders — nothing is committed to the live store yet, and showing/hiding the popup is a pure display toggle that needs no further evaluation. Clicking Okay commits the sandbox's pending `input` values, runs `onclose` against it, merges its changes onto the live store, and navigates to the resolved destination, all as one transaction. Clicking Cancel discards the sandbox untouched. The merge works field by field in a record, entry by entry in a map, and item by item in an array of records, so two popups in one passage that write different players' entries both keep their writes. Any other array is replaced whole. One trade-off: a popup's content is evaluated even if the player never opens or accepts it, so a seeded random draw inside `content` is "spent" regardless — this is safe because nothing else can mutate the live store while a popup sits unopened on an already-rendered passage.
 
 Standard popup with body content and an Okay button:
 ```yaml
@@ -1079,12 +1103,14 @@ A player-fillable field, rendered inline wherever it appears — directly in a p
 |---|---|---|---|
 | `label` | string | no | Formatted label shown inline with the field (string formatting — see §3). Omit when a module renders the visible label itself as a separate `text` node beside the field instead |
 | `style` | string | no | Open, module-extensible visual style vocabulary, styled entirely by module CSS |
-| `var` | string | yes | Session variable to receive the value |
+| `var` | string | yes | Session variable to receive the value, or a path to one field, item or entry in it (§2 *Writing Part of a Value*) |
 | `min` | int | no | Minimum accepted value. Only meaningful when `var`'s declared type is numeric |
 | `max` | int | no | Maximum accepted value. Only meaningful when `var`'s declared type is numeric |
 | `options` | list of `{value, label}` | no | Renders as a radio-button group instead of `var`'s usual text/number/checkbox control — see "Options" below |
 
-The field's value type — text, number, or checkbox — is **not** declared on the node — it's derived from `var`'s own declared type in the module's variable manifest: an integer-typed variable gets a number field, a boolean-typed variable gets a checkbox, anything else gets a text field. There's nowhere a mismatch between the two could come from, since they're the same value.
+The field's value type — text, number, or checkbox — is **not** declared on the node — it's derived from `var`'s own declared type in the module's variable manifest: an integer-typed variable gets a number field, a boolean-typed variable gets a checkbox, anything else gets a text field. There's nowhere a mismatch between the two could come from, since they're the same value. With a path, it's the type of the field, item or entry the path names.
+
+A path's brackets are evaluated when the `input` is rendered, so an `input` in a `foreach` writes the entry of its own turn, and a key chosen by another `input` on the same screen isn't set yet. A path that names nothing is an error when the value is committed, not when the `input` is shown.
 
 ```yaml
 - type: 'text'

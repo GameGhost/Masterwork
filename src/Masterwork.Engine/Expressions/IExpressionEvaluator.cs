@@ -29,4 +29,12 @@ public interface IExpressionEvaluator
     /// <see cref="Expr.StringLiteral"/>'s evaluation in <see cref="ExpressionEvaluator"/>.
     /// </summary>
     string ExpandTemplate(string template, IStoryEvalContext ctx);
+
+    /// <summary>
+    /// Resolves an <c>assign</c>'s or <c>input</c>'s <c>var:</c>, evaluating its indexes against
+    /// <paramref name="ctx"/> now. Whether the path names something that exists is only known when it's written.
+    /// </summary>
+    /// <exception cref="ExprParseException"><paramref name="source"/> is syntactically invalid.</exception>
+    /// <exception cref="StoryEvalException"><paramref name="source"/> is an expression, but not a path.</exception>
+    VariablePath ResolvePath(string source, IStoryEvalContext ctx);
 }

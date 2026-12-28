@@ -95,7 +95,7 @@ public abstract record StoryValue
         _ => throw new StoryEvalException($"Cannot convert {Describe()} to record"),
     };
 
-    private string Describe() => this switch
+    internal string Describe() => this switch
     {
         IntVal i => $"int({i.Value})",
         StringVal s => $"string(\"{s.Value}\")",

@@ -100,7 +100,7 @@ else
         {
             if (IsRewound)
             {
-                _selectedValue = Session.Current.Variables.TryGetValue(Node.Var, out var historicalOption) ? historicalOption.AsString() : "";
+                _selectedValue = Node.Path.ReadFrom(Session.Current.Variables) is { } historicalOption ? historicalOption.AsString() : "";
                 return;
             }
 
@@ -116,7 +116,7 @@ else
             // without the player having to click something that's already correct. Scoped to
             // Options only — plain text/number/boolean inputs have no such fallback (see
             // GameSession.IsInputValid's own remarks on why Options is required unconditionally).
-            if (Session.Current.Variables.TryGetValue(Node.Var, out var liveValue)
+            if (Node.Path.ReadFrom(Session.Current.Variables) is { } liveValue
                 && options.Any(o => o.Value == liveValue.AsString()))
             {
                 _selectedValue = liveValue.AsString();
@@ -133,13 +133,13 @@ else
         if (Node.InputType == InputValueType.Boolean)
         {
             _checked = IsRewound
-                ? Session.Current.Variables.TryGetValue(Node.Var, out var historicalBool) && historicalBool.AsBool()
+                ? Node.Path.ReadFrom(Session.Current.Variables) is { } historicalBool && historicalBool.AsBool()
                 : Session.ViewState.InputDrafts.TryGetValue(Node.Id, out var boolDraft) && boolDraft is true;
             return;
         }
 
         _value = IsRewound
-            ? Session.Current.Variables.TryGetValue(Node.Var, out var historical) ? historical.AsString() : ""
+            ? Node.Path.ReadFrom(Session.Current.Variables) is { } historical ? historical.AsString() : ""
             : Session.ViewState.InputDrafts.TryGetValue(Node.Id, out var draft) ? draft.ToString() ?? "" : "";
     }
 

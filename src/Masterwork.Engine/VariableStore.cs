@@ -54,6 +54,11 @@ public sealed class VariableStore : IStoryEvalContext
     /// <summary>Sets a persistent session variable.</summary>
     public void SetSessionVariable(string name, StoryValue value) => _session[name] = value;
 
+    /// <summary>Writes one field, item or entry of a session variable, or the whole variable.</summary>
+    /// <exception cref="StoryEvalException">The path names nothing that exists; the message holds the path.</exception>
+    public void Write(VariablePath path, StoryValue value) =>
+        _session[path.Variable] = path.WriteTo(_session.GetValueOrDefault(path.Variable), value);
+
     /// <summary>Sets a passage-scoped let variable.</summary>
     public void SetLetVariable(string name, StoryValue value) => _let[name] = value;
 
@@ -127,6 +132,8 @@ public sealed class VariableStore : IStoryEvalContext
     /// AdvancedWeaponryIntro's trailing `sepinc1`/`sepinc2`/... assigns (after its own setup popup)
     /// were wiped the moment that popup's Close was clicked, even though they'd already run against
     /// the live store during the SAME render, well before the popup was ever shown to the player.
+    /// Records, maps and arrays of records are merged the same way inside (see <see cref="ValueMerge"/>), so
+    /// one player's popup can't overwrite the field or entry another player's has just written.
     /// </summary>
     /// <exception cref="InvalidOperationException"><c>this</c> was not created via <see cref="Clone"/>.</exception>
     public void CommitChangesTo(VariableStore live)
@@ -138,7 +145,11 @@ public sealed class VariableStore : IStoryEvalContext
 
         foreach (var (key, value) in _session)
         {
-            if (!_cloneBaseline.TryGetValue(key, out var baselineValue) || baselineValue != value)
+            if (_cloneBaseline.TryGetValue(key, out var baselineValue) && live._session.TryGetValue(key, out var liveValue))
+            {
+                live.SetSessionVariable(key, ValueMerge.Merge(baselineValue, value, liveValue));
+            }
+            else
             {
                 live.SetSessionVariable(key, value);
             }

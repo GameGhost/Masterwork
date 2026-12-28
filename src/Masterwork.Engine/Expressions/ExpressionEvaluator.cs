@@ -95,6 +95,32 @@ public sealed class ExpressionEvaluator : IExpressionEvaluator
         return result.Append(template, last, template.Length - last).ToString();
     }
 
+    /// <inheritdoc/>
+    public VariablePath ResolvePath(string source, IStoryEvalContext ctx)
+    {
+        // A plain name needs no parsing, and old modules may use one the parser wouldn't read as a variable.
+        if (source.AsSpan().IndexOfAny('.', '[') < 0)
+        {
+            return new VariablePath(source, []);
+        }
+
+        var steps = new List<VariablePath.Step>();
+        var expr = GetOrParse(source);
+        while (expr is not Expr.VarRef)
+        {
+            (expr, VariablePath.Step step) = expr switch
+            {
+                Expr.PropertyAccess p => (p.Target, (VariablePath.Step)new VariablePath.Field(p.Property)),
+                Expr.IndexAccess { Arg: IndexArg.Single single } ix =>
+                    (ix.Target, new VariablePath.Index(Evaluate(single.Value, ctx), single.FromEnd)),
+                _ => throw new StoryEvalException($"'{source}' isn't a path: only a variable's fields, items and entries can be written"),
+            };
+            steps.Insert(0, step);
+        }
+
+        return new VariablePath(((Expr.VarRef)expr).Name, steps);
+    }
+
     private StoryValue EvalProperty(Expr.PropertyAccess p, IStoryEvalContext ctx)
     {
         var target = Evaluate(p.Target, ctx);

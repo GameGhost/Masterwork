@@ -152,6 +152,18 @@ War*'s `AdvancedWeaponryIntro` sets `sepinc1`/`sepinc2`/... in `assign` nodes po
 own setup popup; accepting that popup used to wipe them before `Martial1` (which reads `sepinc1`)
 ever rendered. Fixed by making the commit an overlay keyed off the sandbox's own before/after diff.
 
+The overlay reaches inside values. A popup that writes `warriors["B"].life` has changed the whole
+`warriors` variable, and copying that back would undo what another popup on the passage has just
+written for A. So `ValueMerge` compares the baseline, the sandbox and the live value part by part and
+takes only the parts the sandbox changed:
+
+- a record, field by field
+- a map, entry by entry
+- an array of records, item by item, as long as all three have the same length
+
+Anything else (a single value, another kind of array, an array of records whose length changed) is
+taken whole from the sandbox. When two popups write the same part, the last one accepted wins.
+
 ### Nested popups: baseline propagates from the outermost ancestor
 
 A `popup` node inside another popup's own `content:` (§6's nested-popup pattern — commonly a
@@ -208,7 +220,11 @@ here). Runtime notes worth keeping separate from the format spec:
   item type's default along with its entries, because the evaluator sees values and not declarations:
   reading with an unset key gives that value, and still does after a save or in a `let` copy. The warning
   goes to the session's own logger.
-- Values are immutable, so timeline entries, popup sandboxes and a map's own entries may share one.
+- Values are immutable, so timeline entries, popup sandboxes and a map's own entries may share one. A
+  write to a path (`VariablePath`) builds new containers along the path and reuses everything beside it.
+- A path's indexes are evaluated when its node renders. An `assign` writes at once; an `input` keeps the
+  resolved path (`RenderedInput.Path`) until its value is committed, so one in a loop keeps its own turn's
+  key. `VariablePath` alone decides whether a path names something that exists.
 - Variable type coercion between `bool`/`int`/`string` follows fixed hoisting rules (Cradle's own
   runtime stores everything as strings; the extractor's type-conflict warnings — see
   `docs/extractor.md` — are what happens when a variable was genuinely used as more than one type
