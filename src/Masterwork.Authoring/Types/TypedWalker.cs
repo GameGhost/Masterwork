@@ -138,9 +138,8 @@ internal sealed class TypedWalker : ScopeWalker<IReadOnlyList<Shape>>
 
         var cases = (Child(node, "cases") as YamlSequenceNode)?.Children.OfType<YamlMappingNode>() ?? [];
         var patterns = new List<string>();
-        foreach (var match in cases.Select(c => Child(c, "match")).SelectMany(Scalars))
+        foreach (var (match, pattern) in cases.SelectMany(c => PassageNodes.Patterns(Child(c, "match"))))
         {
-            var pattern = Pattern(match);
             patterns.Add(pattern);
             _typer.Match(values, pattern, _site(match));
         }
@@ -174,18 +173,4 @@ internal sealed class TypedWalker : ScopeWalker<IReadOnlyList<Shape>>
         ['$', '{', .. var wrapped, '}'] => _typer.Expression(wrapped, _site(expr).Part(i => i + 2)),
         var text => _typer.Expression(text, _site(expr)),
     };
-
-    private static IEnumerable<YamlScalarNode> Scalars(YamlNode? match) => match switch
-    {
-        YamlScalarNode scalar => [scalar],
-        YamlSequenceNode list => list.Children.SelectMany(Scalars),
-        _ => [],
-    };
-
-    // The pattern the engine tests: an unquoted true or false is a bool there, which matches as 1 or 0.
-    private static string Pattern(YamlScalarNode match)
-    {
-        var text = match.Value ?? "";
-        return match.Style == YamlDotNet.Core.ScalarStyle.Plain && bool.TryParse(text, out var flag) ? (flag ? "1" : "0") : text;
-    }
 }

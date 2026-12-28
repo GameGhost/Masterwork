@@ -60,6 +60,10 @@ What's wrong with the project file is reported as a `project-file` finding:
 | `variable-type` | error | none | A value that doesn't fit its declared type, a word outside a choice's values, a `switch` that misses one, or a map key that may not be one of the map's. |
 | `stored-text` | error | none | Text from restext in a session variable or a comparison, and a choice value shown to players. |
 | `compare-by-key` | error | `literals`, `shared_keys` | Logic that compares a restext-sourced value by its text in one language rather than by key (the logic lint). |
+| `in-place-popup-write` | warning | none | A popup that stays on its passage and writes a session variable. |
+| `snapshot-label-fallback` | warning | none | A timeline entry with no label, on a passage with no title. |
+| `fragment-join` | warning | none | Two pieces of text that meet with no space between them, or with one before a full stop or comma. |
+| `literal-text` | warning | none | Text players read that's written in the YAML rather than in restext. |
 | `passage-key-role` | warning | none | A passage key whose passage ID isn't followed by a role word. |
 | `numbered-key` | warning | none | A numbered key that isn't a run member or a random-pool member. |
 | `run-numbering` | warning | none | A run whose numbers aren't two digits from `01`, have gaps or repeats, or aren't in reading order. |
@@ -188,6 +192,85 @@ checks:
 
 These options replace the old `logic-lint.allowlist.yaml`, which is no longer read. A module that
 still has one gets a finding telling it to move the entries here.
+
+### `in-place-popup-write`
+
+Accepting a popup that goes nowhere makes no timeline entry, so what it writes is lost when players step
+back and then forward again. The check reports a popup with no `target:` whose `content` or
+`onclose` assigns a session variable, itself or through an `include_passage`, once, at the popup.
+
+- A popup whose `onclose` always reaches a `goto` leaves its passage, so it's fine. One that only
+  sometimes does isn't.
+- A popup with no `okay:` is never accepted, but a link in it takes its writes along. It's reported when
+  such a link doesn't always go somewhere.
+- A popup or link inside the popup is read on its own.
+- An `input` in the popup's content isn't reported, only an `assign`.
+
+Do the writing at the passage's top level, in the block that shows the popup, as in the one-time popup
+example in `docs/mws-format-latest.md` §6.
+
+### `snapshot-label-fallback`
+
+A timeline entry shows its own label, or else the title of the passage it lands on. With neither, players
+see a passage ID. The check reports a link, popup or `goto` that makes an entry with no label on a passage
+with no `title:`, at the node that decides where it goes.
+
+- Whether there's an entry, and its label, are worked out as the engine does: a `goto` in an `onclick` or
+  `onclose` replaces the link's or popup's target, and its `snapshot:` theirs if it has one. A `goto`
+  anywhere else never makes an entry, and neither does a popup with no `okay:`.
+- A computed target is followed to every passage it can name: the literals its expression can give, and
+  those assigned anywhere in the module to a variable it reads.
+- A passage that leads on with a `goto` of its own is followed to where players end up, since the entry
+  is named after that.
+
+### `fragment-join`
+
+The engine adds nothing where two pieces of text meet, so a missing space shows ("has been
+developedunder"). The check reads the passages and the restext together, in every locale, and reports:
+
+- **no space between** two pieces, unless punctuation makes that right: a full stop, a closing quote or
+  bracket, a dash;
+- **a space before a full stop or comma**, except before an ellipsis or a decimal.
+
+A finding is reported once, where the passage shows the second piece, with both keys and the locales it
+breaks in. Doubled spaces aren't reported, since players never see them. The missing-space rule is skipped
+for languages that don't put spaces between words, as the translation checks' `space-after-closer` is.
+
+**What meets.** Neighbouring `text` nodes, plain links and popup buttons, with nothing between them but nodes that show
+nothing there: a `let`, an `assign`, a `checkpoint` or a popup that opens by itself. Anything else starts
+a new line, including text with an `align` or a `style`, a link or popup button with a `style` of its own,
+and `include_passage`. In a `foreach`, one turn's text meets the next's; a loop with no turns isn't
+considered.
+
+- **A link or popup button counts as text.** The text beside it needs its own space: a button drops the spaces at the
+  edges of its label, and any gap seen today comes from a stylesheet. Two of them with no text between
+  aren't a join.
+- **Text put in by a placeholder** counts when it's text: a `restext://` reference, or a `let` or `assign`
+  earlier in the passage that holds one or a literal, however it was chosen or drawn. A player's name or a
+  number is a value, so it's part of the string around it. So is a literal written in the string's own
+  placeholder, such as `{count == 1 ? "" : "s"}`.
+- Titles, buttons and timeline labels are read too, each on its own.
+- A key that a locale doesn't have isn't read there.
+
+**Paths.** The check follows each path through the passage's conditions and remembers what they
+established, so two pieces that can't both show never meet. After `round >= 3`, `round < 3` is ruled out;
+after `winner == firstPlayer`, so is `winner == secondPlayer`, since two variables compared with the same
+value in turn are taken to differ. A `switch` with no `default:` has no other path when its cases cover
+every declared value. What the check can't know is a rule that spans variables, such as "exactly one of these
+is true": write the two conditions as one either/or. Suppress the check only when a rewrite isn't
+reasonable. In a passage with thousands of live combinations of facts, it forgets them, which can add a
+false finding, or miss one in text that a variable holds on only some of the paths.
+
+### `literal-text`
+
+Everything players read is in restext, where translators see it. The check reports a display field that
+holds anything besides `restext://` references, `{…}` placeholders, `{icon:…}` icons and the formatting
+marks `**` and `_`. A lone space, tab or full stop counts. An empty value is fine, and what's inside a
+placeholder isn't read.
+
+The display fields are a passage's `title`, `subtitle` and `location` name; a `text`'s `value`; a
+`snapshot` label; the `label`, `okay`, `cancel` and `title` of any node; an input option's `label`; and a
+checkpoint's `display`.
 
 ### The naming checks
 

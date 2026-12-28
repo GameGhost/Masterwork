@@ -1007,6 +1007,25 @@ Popup collecting a value via an `input` inside its content — guarded so it onl
       expr: 'true'
 ```
 
+One-time popup: it shows itself the first time players reach the passage, and not when they come back. One guarded block does the setting up, and the popup in it only displays:
+```yaml
+- type: 'conditional'
+  if: '!marketSetupDone'
+  then:
+  - type: 'assign'
+    var: 'marketSetupDone'
+    expr: 'true'
+  - type: 'assign'
+    var: 'marketStallCount'
+    expr: 'rand_between(2, 4, "Market_StallCount")'
+  - type: 'popup'
+    content:
+    - type: 'text'
+      value: 'restext://Market_Directive_Setup'   # "Place {marketStallCount} stalls on the board."
+    okay: 'restext://Common_Close'
+```
+Keep every write out of the popup's own `content` and `onclose`. Accepting a popup that has no `target` makes no timeline entry, so what it wrote would be gone after stepping back and then forward. Written at the passage's top level, the block runs again with the same draws whenever players step back to that first arrival, and the popup shows again.
+
 Layout-driven popup — body owned by the layout, no content nodes:
 ```yaml
 - type: 'popup'

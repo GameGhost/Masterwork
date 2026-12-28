@@ -44,10 +44,12 @@ public sealed class ModuleCheckContext
 
     private readonly List<CheckFinding> _problems = [];
     private readonly Lazy<IReadOnlyList<(ValueRule Rule, CheckIssue Issue)>> _values;
+    private readonly Lazy<IReadOnlyDictionary<string, ModuleDocument>> _byId;
 
     internal ModuleCheckContext(ModuleSource source, IReadOnlyList<ModuleSource> assetPacks)
     {
         _values = new(() => ValueProblems.Of(this));
+        _byId = new(() => Passages.Where(p => p.Id is not null).GroupBy(p => p.Id!).ToDictionary(g => g.Key, g => g.Last(), StringComparer.Ordinal));
         Source = source;
         AssetPacks = assetPacks;
         Documents = LoadDocuments();
@@ -102,6 +104,9 @@ public sealed class ModuleCheckContext
 
     /// <summary>The module's passages as it loads them.</summary>
     public IEnumerable<ModuleDocument> Passages => Documents.Where(d => d.Kind == DocumentKind.Passage);
+
+    /// <summary>The module's passages by id.</summary>
+    internal IReadOnlyDictionary<string, ModuleDocument> PassagesById => _byId.Value;
 
     /// <summary>Files that couldn't be read and invalid declarations, as <see cref="ModuleChecker.SourceCheck"/> errors.</summary>
     internal IReadOnlyList<CheckFinding> Problems => _problems;

@@ -20,8 +20,8 @@ internal abstract class ScopeWalker<T>(YamlMappingNode root)
     /// <summary>The field name <see cref="VisitValue"/> gets for the <c>value:</c> of an input's option, which is stored rather than shown.</summary>
     protected const string OptionValueField = "options";
 
-    // A document's node lists render before the fields beside them, and a layout's regions in this order.
-    private static readonly string[] NodeLists = ["nodes", "header", "footer", "before_content", "after_content"];
+    // A document's node lists render before the fields beside them.
+    private static readonly string[] NodeLists = PassageNodes.RootLists;
 
     // The fields of a link or popup the engine evaluates apart from the passage, in the order it does.
     private static readonly string[] DeferredFields = ["header", "content", "onclick", "onclose", "target", "snapshot"];

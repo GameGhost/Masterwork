@@ -111,6 +111,9 @@ internal static partial class ModuleScanner
     /// <summary>Whether a <c>var:</c> value is a path to part of a variable rather than a whole one.</summary>
     public static bool IsPath(string value) => value.AsSpan().IndexOfAny('.', '[') >= 0;
 
+    /// <summary>The variable a path is into, or the name itself when it's a plain one.</summary>
+    public static string RootOf(string path) => path.Split('.', '[')[0].Trim();
+
     private static void ScanYaml(ModuleScan scan, SourceFile file, FileRole role)
     {
         List<YamlNode> documents;

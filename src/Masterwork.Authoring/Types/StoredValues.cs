@@ -78,7 +78,7 @@ internal sealed class StoredValues(IReadOnlyDictionary<string, VarDef> declared)
     {
         if (ModuleScanner.IsPath(path))
         {
-            Note(path[..path.AsSpan().IndexOfAny('.', '[')].Trim(), Contents.Other);
+            Note(ModuleScanner.RootOf(path), Contents.Other);
         }
         else if (declared.TryGetValue(path, out var type))
         {

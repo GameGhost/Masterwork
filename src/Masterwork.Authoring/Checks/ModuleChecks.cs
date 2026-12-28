@@ -14,5 +14,9 @@ public static class ModuleChecks
         new RunNumberingCheck(),
         new VariableCamelCaseCheck(),
         new VariableTypeMarkerCheck(),
+        new InPlacePopupWriteCheck(),
+        new SnapshotLabelFallbackCheck(),
+        new FragmentJoinCheck(),
+        new LiteralTextCheck(),
     ];
 }
