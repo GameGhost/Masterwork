@@ -30,6 +30,20 @@ _Avoid_: audio pack, VO module, narration pack
 A package of shared content (styles, fonts, images, music, effects) that modules depend on by exact version.
 _Avoid_: common assets, shared module
 
+### Passage structure
+
+**Hub**:
+A passage the players come back to between events, which offers what they can do next.
+_Avoid_: menu, home
+
+**Path**:
+One of the alternative routes a scenario can take through one part of it. A playthrough follows one path.
+_Avoid_: branch, track (that's a board track)
+
+**Chain**:
+Passages played one after another for a single event.
+_Avoid_: sequence, flow
+
 ### Module text
 
 **Passage key**:
