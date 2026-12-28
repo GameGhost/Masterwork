@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Masterwork.Authoring.Names;
 using Masterwork.Authoring.Traces;
 using Masterwork.Engine;
@@ -94,7 +95,7 @@ internal sealed class PassageTestRun
         foreach (var (nameNode, value) in Entries(_test.Vars))
         {
             var name = nameNode.ToString();
-            variables[name] = Naming(name, () => _values.Read(value, _values.Declared(name), _values.StartingValues[name]));
+            variables[name] = WithName(name, () => _values.Read(value, _values.Declared(name), _values.StartingValues[name]));
         }
 
         _session = new GameSession(_module, MasterSeed, variables, _test.Start, logger: _unsetKeys, draws: _draws);
@@ -229,7 +230,7 @@ internal sealed class PassageTestRun
         foreach (var (nameNode, value) in Entries(expect.Vars))
         {
             var name = nameNode.ToString();
-            Each(() => Naming(name, () =>
+            Each(() => WithName(name, () =>
             {
                 var type = _values.Declared(name);
                 var actual = variables[name];
@@ -242,7 +243,7 @@ internal sealed class PassageTestRun
             }));
         }
 
-        var texts = Texts(_session.CurrentRender).Where(t => t.Length > 0).ToList();
+        var texts = ShownTexts.Of(_session.CurrentRender, _closedPopups);
         foreach (var reference in expect.Shows)
         {
             Each(() =>
@@ -259,8 +260,8 @@ internal sealed class PassageTestRun
         {
             Each(() =>
             {
-                var text = Expand(reference);
-                if (texts.FirstOrDefault(t => t.Contains(text, StringComparison.Ordinal)) is { } found)
+                var isText = Recognizer(reference);
+                if (texts.FirstOrDefault(isText) is { } found)
                 {
                     Fail($"{reference} is shown: \"{found}\"");
                 }
@@ -293,6 +294,31 @@ internal sealed class PassageTestRun
         {
             Fail(ex.Message);
         }
+    }
+
+    // A text can still be on the page as it was rendered with other values: on an earlier turn of a loop,
+    // in a popup that changes a variable, or before an accept changed one. So unless the test gives
+    // values, a hidden text is looked for by its fixed words, with anything in its placeholders.
+    private Func<string, bool> Recognizer(TestReference reference)
+    {
+        var template = _values.Restext(reference.Key!);
+        var fixedParts = new List<string>();
+        var start = 0;
+        foreach (var placeholder in TemplatePlaceholders.Find(template).Where(p => !p.IsIcon))
+        {
+            fixedParts.Add(template[start..placeholder.Start]);
+            start = placeholder.End;
+        }
+
+        fixedParts.Add(template[start..]);
+        if (reference.With is not null || !fixedParts.Any(part => part.Any(char.IsLetterOrDigit)))
+        {
+            var text = Expand(reference);
+            return shown => shown.Contains(text, StringComparison.Ordinal);
+        }
+
+        var pattern = new Regex(string.Join(".*?", fixedParts.Select(Regex.Escape)), RegexOptions.Singleline | RegexOptions.CultureInvariant);
+        return pattern.IsMatch;
     }
 
     private string Expand(TestReference reference)
@@ -360,14 +386,14 @@ internal sealed class PassageTestRun
     // A link that goes nowhere and does nothing isn't offered, and neither is a popup with nothing to press.
     private IEnumerable<Offered> Offers() => Actions().Where(a => a.Action switch
     {
-        RenderedLink link => link.Target is not null || link.OnClickRaw.Count > 0,
+        RenderedLink link => Playthrough.DoesSomething(link),
         RenderedPopup popup => popup.Label is not null || popup.Okay is not null,
         _ => false,
     });
 
     private bool IsNamed(Offered offered, TestReference reference)
     {
-        var (_, label, target) = Naming(offered.Action);
+        var (_, label, target) = LabelOf(offered.Action);
         var keys = KeysOf(offered.Action);
         return (reference.Target is null || reference.Target == target) &&
             (reference.Key is null || (keys.Contains(reference.Key) && (keys.Count == 1 || label.Contains(Expand(reference.Key, offered.Lets), StringComparison.Ordinal)))) &&
@@ -376,7 +402,7 @@ internal sealed class PassageTestRun
 
     // A label as the passage writes it, as shown, and where the action goes. A popup that displays by
     // itself has no label, so it goes by its okay.
-    private static (string? Source, string Label, string? Target) Naming(RenderedAction action) => action switch
+    private static (string? Source, string Label, string? Target) LabelOf(RenderedAction action) => action switch
     {
         RenderedLink { Source: LinkNode node } link => (node.LabelSource, link.Label, link.Target),
         RenderedPopup { Source: PopupNode node } popup => (node.LabelSource ?? node.OkaySource, popup.Label ?? popup.Okay ?? "", popup.Target),
@@ -385,7 +411,7 @@ internal sealed class PassageTestRun
 
     // A label can choose between several keys.
     private static List<string> KeysOf(RenderedAction action) =>
-        ModuleScanner.RestextReference().Matches(Naming(action).Source ?? "").Select(m => m.Groups[1].Value).Distinct(StringComparer.Ordinal).ToList();
+        ModuleScanner.RestextReference().Matches(LabelOf(action).Source ?? "").Select(m => m.Groups[1].Value).Distinct(StringComparer.Ordinal).ToList();
 
     private string OfferedNow()
     {
@@ -396,36 +422,12 @@ internal sealed class PassageTestRun
 
         static string Describe(RenderedAction action)
         {
-            var (_, label, target) = Naming(action);
+            var (_, label, target) = LabelOf(action);
             var keys = KeysOf(action);
             var kind = action is RenderedPopup popup ? popup.Okay is null ? "popup without an okay, " : "popup " : "";
             return $"{kind}{(keys.Count > 0 ? string.Join("/", keys) : $"\"{label}\"")}{(target is null ? "" : $" -> {target}")}";
         }
     }
-
-    private IEnumerable<string> Texts(PassageRenderResult render) =>
-        new[] { render.Title, render.Subtitle, render.LocationName }.OfType<string>()
-            .Concat(render.Nodes.SelectMany(Texts))
-            .Concat(Texts(render.Chrome));
-
-    private IEnumerable<string> Texts(RenderedLayoutChrome chrome) =>
-        new[] { chrome.Header, chrome.BeforeContent, chrome.AfterContent, chrome.Footer }.SelectMany(region => region.SelectMany(Texts));
-
-    private IEnumerable<string> Texts(RenderedNode node) => node switch
-    {
-        RenderedText text => [text.Value],
-        RenderedSection section => section.Content.SelectMany(Texts).Prepend(section.Title ?? ""),
-        RenderedImage image => [image.Title ?? ""],
-        RenderedAudioTrack track => [track.Title ?? ""],
-        RenderedLink link => [link.Label],
-        RenderedInput input => (input.Options ?? []).Select(o => o.Label).Prepend(input.Label),
-        RenderedPopup popup when _closedPopups.Contains(popup.Id) => [],
-        RenderedPopup popup => new[] { popup.Label, popup.Okay, popup.Cancel }.OfType<string>()
-            .Concat(popup.Header.SelectMany(Texts))
-            .Concat(popup.Content.SelectMany(Texts))
-            .Concat(Texts(popup.Chrome)),
-        _ => [],
-    };
 
     // ── Words ────────────────────────────────────────────────────────────────
 
@@ -456,7 +458,7 @@ internal sealed class PassageTestRun
     private static IEnumerable<KeyValuePair<YamlNode, YamlNode>> Entries(YamlMappingNode? map) =>
         map?.Children ?? Enumerable.Empty<KeyValuePair<YamlNode, YamlNode>>();
 
-    private static StoryValue Naming(string variable, Func<StoryValue> read)
+    private static StoryValue WithName(string variable, Func<StoryValue> read)
     {
         try
         {

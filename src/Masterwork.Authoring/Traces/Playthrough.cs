@@ -53,13 +53,16 @@ internal sealed class Playthrough(LoadedModule module, int seed)
         }
     }
 
+    /// <summary>Whether following <paramref name="link"/> goes somewhere or has any effect.</summary>
+    public static bool DoesSomething(RenderedLink link) => link.Target is not null || link.OnClickRaw.Count > 0;
+
     private static void Collect(IEnumerable<RenderedAction> actions, List<RenderedAction> choices)
     {
         foreach (var action in actions)
         {
             switch (action)
             {
-                case RenderedLink link when link.Target is not null || link.OnClickRaw.Count > 0:
+                case RenderedLink link when DoesSomething(link):
                     choices.Add(link);
                     break;
                 case RenderedPopup popup:

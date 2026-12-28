@@ -179,12 +179,18 @@ the app, a checkbox starts unchecked and a choice starts on the option its varia
 | `hides` | Restext keys whose text isn't shown |
 | `offers` | Links and popups that can be taken, named as in a step |
 
-`shows` and `hides` fill in the key's text for the locale from the current variables, and look for it
-inside each text on the page: titles, text, labels, options, and the content of every popup, opened or
-not. A popup that displayed by itself and has been accepted no longer counts.
+`shows` and `hides` look inside each text on the page: titles, text, labels, options, and the content of
+every popup, opened or not. A popup that displayed by itself and has been accepted no longer counts.
 
-A text that reads a `let` uses the value the passage left it with, so for a loop variable that's the
-last turn's. Give another turn's value, or that of a `let` inside a popup, in `with:`:
+- **`shows`** fills in the key's text for the locale from the current variables, and looks for that. A
+  text that reads a `let` uses the value the passage left it with, so for a loop variable that's the
+  last turn's.
+- **`hides`** looks for the text whatever its placeholders were filled with, so it doesn't miss one shown
+  on an earlier turn of a loop, or one whose variable has changed since. A text with no words outside its
+  placeholders is filled in as for `shows`.
+
+Give values in `with:` to look for the text with exactly those: another turn's value, that of a `let`
+inside a popup, or that of a variable a popup changes before showing it.
 
 ```yaml
 shows: [{ key: Ranking_Table_Row, with: { player: 'B' } }]

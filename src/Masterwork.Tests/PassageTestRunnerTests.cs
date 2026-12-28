@@ -218,6 +218,28 @@ public sealed class PassageTestRunnerTests
     }
 
     [Fact]
+    public void AHiddenText_IsFoundWhateverValuesItWasShownWith()
+    {
+        // Shown on the first turn of the loop, in a popup's own state, and before an accept changed the variable.
+        var hub = Hub + """
+
+            - type: 'popup'
+              content:
+              - { type: 'assign', var: 'luck', expr: '4' }
+              - { type: 'text', value: 'restext://Well_Low' }
+              okay: 'restext://Hub_VoteOkay'
+            - { type: 'text', value: 'restext://Well_High' }
+            """;
+        const string Setup = "start: Hub\nvars: { round: 1, players: ['A', 'C'], playerName: { A: 'Ada', C: 'Cy' } }\nsteps:\n";
+        (string, string) file = ("passages/Hub.mws.yaml", hub);
+
+        Assert.Equal("Hub_SignIn is shown: \"I am Ada\"", Found(Setup + "- expect: { hides: [Hub_SignIn] }", file));
+        Assert.Equal("Well_Low is shown: \"Low water, 4.\"", Found(Setup + "- expect: { hides: [Well_Low] }", file));
+        Assert.Equal("Well_High is shown: \"High water, 0.\"", Found(Setup + "- accept: Hub_VoteOkay\n- expect: { vars: { luck: 4 }, hides: [Well_High] }", file));
+        Assert.Empty(Run(Setup + "- expect: { shows: [{ key: Well_Low, with: { luck: 4 } }], hides: [{ key: Well_Low, with: { luck: 0 } }] }", file).Failures);
+    }
+
+    [Fact]
     public void InputsAreSetByVariable_AndCommittedByAccepting()
     {
         Assert.Empty(Run("""
@@ -298,7 +320,7 @@ public sealed class PassageTestRunnerTests
         var reading = Hub.Replace("if: 'mayor != \"\"'", "if: 'true'");
         Assert.Contains("'playerName' was read with an unset key", Found("start: Hub\nsteps:\n- expect: { passage: Hub }", ("passages/Hub.mws.yaml", reading)));
 
-        Assert.Empty(Run("start: Hub\nvars: { town: 'Ashford' }\nsteps:\n- expect: { hides: [Hub_Mayor] }").Failures);
+        Assert.Empty(Run("start: Hub\nvars: { town: 'Ashford' }\nsteps:\n- expect: { hides: [{ key: Hub_Mayor, with: { town: 'Ashford' } }] }").Failures);
     }
 
     [Fact]
@@ -323,7 +345,7 @@ public sealed class PassageTestRunnerTests
     [Theory]
     [InlineData("shows: [Hub_Missing]", "Hub_Missing isn't a restext key of this module")]
     [InlineData("hides: [Hub_Blank]", "Hub_Blank is blank here")]
-    [InlineData("hides: [Hub_SignIn]", "Hub_SignIn can't be expanded here: Unknown variable 'p'")]
+    [InlineData("shows: [Hub_SignIn]", "Hub_SignIn can't be expanded here: Unknown variable 'p'")]
     public void ATextThatCantBeChecked_Fails(string expectation, string expected) =>
         Assert.StartsWith(expected, Found($"start: Hub\nsteps:\n- expect: {{ {expectation} }}"));
 
@@ -333,6 +355,7 @@ public sealed class PassageTestRunnerTests
     [InlineData("format: 'mwtest/0.1'\ntests:\n- name: 'a'\n  start: Hub\n  step: []", ":5: a test has no field 'step'")]
     [InlineData("format: 'mwtest/0.1'\ntests:\n- name: 'a'\n  start: Hub", ":3: a test needs steps:")]
     [InlineData("format: 'mwtest/0.1'\ntests:\n- { name: 'a', start: Hub, steps: [{ follow: X }] }\n- { name: 'a', start: Hub, steps: [{ follow: X }] }", ":4: another test in this file is named 'a'")]
+    [InlineData("format: 'mwtest/0.1'\ntests:\n- { name: 'a', start: Hub, steps: [{ expect: { shows: [], vars: {} } }] }", ":3: expect: checks nothing")]
     [InlineData("format: 'mwtest/0.1'\ntests: [", "isn't valid YAML")]
     public void AFileThatIsntAPassageTestFile_IsRejectedWithItsLine(string text, string expected)
     {

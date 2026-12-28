@@ -116,8 +116,7 @@ seeded one. `SessionPrng` asks it at each draw, with the seed key and the occurr
 seeded draw when it gives nothing. A result the draw couldn't have given, such as a number out of range
 or an order that isn't of the same items, is an error. Occurrences advance either way, so rewind stays
 exact as long as the source gives the same answer for the same key and occurrence. Passage tests pin
-their draws this way ([passage-tests.md](passage-tests.md)). A save doesn't hold a source's answers, so
-a feature that lets players choose a draw would have to store them.
+their draws this way ([passage-tests.md](passage-tests.md)). A save doesn't hold a source's answers.
 
 What players see: a draw undone by stepping back comes out the same next time, even after other
 passages are played in between. It's like putting the card back on top of the deck, not shuffling it

@@ -11,8 +11,7 @@ namespace Masterwork.Authoring.PassageTests;
 /// <param name="Key">The restext key of the text, or of the action's label.</param>
 /// <param name="Target">The action's <c>target:</c> as its passage writes it.</param>
 /// <param name="With">Values of the <c>let</c> or loop variables in scope where it's rendered.</param>
-/// <param name="Line">The 1-based line it's written on.</param>
-internal sealed record TestReference(string? Key, string? Target, YamlMappingNode? With, int Line)
+internal sealed record TestReference(string? Key, string? Target, YamlMappingNode? With)
 {
     public override string ToString() => string.Join(" ", new[]
     {
@@ -156,27 +155,28 @@ internal static class PassageTestFile
         private ExpectStep Expect(YamlMappingNode map)
         {
             AllowOnly(map, "expect:", "passage", "vars", "shows", "hides", "offers");
-            return map.Children.Count == 0
+            var expect = new ExpectStep(
+                Text(map, "passage"),
+                OptionalMapping(map, "vars"),
+                List(map, "shows").Select(TextReference).ToList(),
+                List(map, "hides").Select(TextReference).ToList(),
+                List(map, "offers").Select(Action).ToList(),
+                Line(map));
+            return expect.Passage is null && expect.Vars is not { Children.Count: > 0 } && expect.Shows.Count + expect.Hides.Count + expect.Offers.Count == 0
                 ? throw Error(map, "expect: checks nothing.")
-                : new ExpectStep(
-                    Text(map, "passage"),
-                    OptionalMapping(map, "vars"),
-                    List(map, "shows").Select(TextReference).ToList(),
-                    List(map, "hides").Select(TextReference).ToList(),
-                    List(map, "offers").Select(Action).ToList(),
-                    Line(map));
+                : expect;
         }
 
         private TestReference Action(YamlNode node)
         {
             if (node is YamlScalarNode { Value: { Length: > 0 } key })
             {
-                return new TestReference(key, null, null, Line(node));
+                return new TestReference(key, null, null);
             }
 
             var map = Mapping(node, "a link or popup");
             AllowOnly(map, "a link or popup", "key", "target", "with");
-            var reference = new TestReference(Text(map, "key"), Text(map, "target"), OptionalMapping(map, "with"), Line(map));
+            var reference = new TestReference(Text(map, "key"), Text(map, "target"), OptionalMapping(map, "with"));
             return reference is { Key: null, Target: null }
                 ? throw Error(map, "a link or popup is named by the key: of its label, its target:, or both.")
                 : reference;
@@ -186,12 +186,12 @@ internal static class PassageTestFile
         {
             if (node is YamlScalarNode { Value: { Length: > 0 } key })
             {
-                return new TestReference(key, null, null, Line(node));
+                return new TestReference(key, null, null);
             }
 
             var map = Mapping(node, "a text");
             AllowOnly(map, "a text", "key", "with");
-            return new TestReference(Text(map, "key") ?? throw Error(map, "a text is named by its key:."), null, OptionalMapping(map, "with"), Line(map));
+            return new TestReference(Text(map, "key") ?? throw Error(map, "a text is named by its key:."), null, OptionalMapping(map, "with"));
         }
 
         public void AllowOnly(YamlMappingNode map, string what, params string[] fields)
