@@ -348,6 +348,7 @@ public sealed class GameSession
 
         CommitInputs(popup.Actions, popup.Sandbox);
 
+        var contentLets = popup.Sandbox.LetSnapshot();
         var onCloseResult = popup.OnCloseRaw.Count > 0 ? _passageRenderer.RenderNodeList(popup.OnCloseRaw, popup.Sandbox, _module) : null;
 
         popup.Sandbox.CommitChangesTo(_store);
@@ -356,6 +357,9 @@ public sealed class GameSession
         // assigned after the popup node.
         var destination = WithLets(popup.Sandbox.LetSnapshot(),
             () => ResolveDestination(onCloseResult, popup.Target, popup.StateAffecting, popup.SnapshotLabel));
+
+        // A popup that stays on its passage can be accepted again, starting from the same lets.
+        popup.Sandbox.RestoreLets(contentLets);
 
         if (destination is null)
         {
@@ -628,24 +632,20 @@ public sealed class GameSession
     // set, the action's own. Null when neither leads anywhere.
     private Destination? ResolveDestination(NodeListRenderResult? ran, string? target, bool stateAffecting, string? label)
     {
-        string passageId;
-        if (ran?.PendingGoto is { } gotoId)
-        {
-            passageId = gotoId;
-            stateAffecting = ran.PendingGotoStateAffecting ?? stateAffecting;
-        }
-        else if (target is not null)
-        {
-            passageId = ResolveTarget(target);
-        }
-        else
+        var passageId = ran?.PendingGoto ?? (target is null ? null : ResolveTarget(target));
+        if (passageId is null)
         {
             return null;
         }
 
-        // A goto's label was expanded when the goto ran.
-        var expandsLabel = stateAffecting && passageId != AppGameOverTarget && label is not null;
-        return new Destination(passageId, stateAffecting, ran?.PendingGotoLabel ?? (expandsLabel ? _store.ExpandTemplate(label!) : null));
+        var snapshots = ran?.PendingGotoStateAffecting ?? stateAffecting;
+        if (!snapshots || passageId == AppGameOverTarget)
+        {
+            return new Destination(passageId, snapshots, Label: null);
+        }
+
+        // A goto's label was filled when the goto ran.
+        return new Destination(passageId, snapshots, ran?.PendingGotoLabel ?? (label is null ? null : _store.ExpandTemplate(label)));
     }
 
     private PassageRenderResult NavigateTo(Destination destination)
@@ -779,18 +779,23 @@ public sealed class GameSession
         return result;
     }
 
-    // Renders a passage, following any goto chain to its final landing passage.
+    // Renders a passage, following any goto chain to its final landing passage. Each starts with no
+    // let variables, so it shows the same whether it's reached by play, by rewinding or from a save.
     private PassageRenderResult RenderChainFrom(string passageId)
     {
-        _visitedPassageIds.Add(passageId);
-        var result = _passageRenderer.Render(GetPassageOrThrow(passageId), _store, _module, _visitedPassageIds);
-        while (result.PendingGoto is not null)
+        while (true)
         {
-            var nextId = result.PendingGoto;
-            _visitedPassageIds.Add(nextId);
-            result = _passageRenderer.Render(GetPassageOrThrow(nextId), _store, _module, _visitedPassageIds);
+            _visitedPassageIds.Add(passageId);
+            var passage = GetPassageOrThrow(passageId);
+            _store.ClearLetScope();
+            var result = _passageRenderer.Render(passage, _store, _module, _visitedPassageIds);
+            if (result.PendingGoto is null)
+            {
+                return result;
+            }
+
+            passageId = result.PendingGoto;
         }
-        return result;
     }
 
     // Every passage lookup in this class funnels through here specifically so a missing

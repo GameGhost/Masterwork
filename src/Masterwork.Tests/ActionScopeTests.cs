@@ -322,6 +322,65 @@ public class ActionScopeTests
         Assert.Equal("P2", session.CurrentRender.PassageId);
     }
 
+    [Fact]
+    public async Task Popup_AcceptedAgain_StartsFromItsOwnLoopValue()
+    {
+        var session = Play(EachSuit("""
+            - type: 'popup'
+              label: '{suit}'
+              okay: 'Okay'
+              content: []
+              onclose:
+              - type: 'assign'
+                var: 'points[suit]'
+                expr: 'points[suit] + 1'
+              - type: 'let'
+                var: 'suit'
+                expr: '"clubs"'
+            """));
+
+        await session.ClosePopupAsync(Popups(session)[0].Id, accept: true);
+        await session.ClosePopupAsync(Popups(session)[0].Id, accept: true);
+
+        Assert.Equal([7L, 5L, 5L], new[] { "hearts", "spades", "clubs" }.Select(s => ((StoryValue.MapVal)session.Variables["points"]).Entries[s].AsInt()));
+    }
+
+    // ── From one passage to the next ─────────────────────────────────────────
+
+    [Theory]
+    [InlineData("link")]
+    [InlineData("goto")]
+    public async Task Let_EndsWithItsPassage(string way)
+    {
+        const string SetsLets = """
+            - type: 'let'
+              var: 'text'
+              expr: '"left over"'
+
+            """;
+        const string ShowsText = """
+            - type: 'popup'
+              label: 'Open'
+              content:
+              - type: 'text'
+                value: '[{text}]'
+            - type: 'text'
+              value: '[{text}]'
+            """;
+        var leave = way == "goto" ? "- type: 'goto'\n  target: 'End'" : "- type: 'link'\n  label: 'Go'\n  target: 'End'";
+        var module = new ModuleLoader().LoadFromSources(
+            [Passage("P1", SetsLets + leave, "'Begins-Here'"), Passage("End", ShowsText, "")], Variables);
+        var session = new GameSession(module, masterSeed: 1);
+        if (way == "link")
+        {
+            await session.FollowLinkAsync(Links(session)[0].Id);
+        }
+
+        Assert.Equal("[]", Texts(session.CurrentRender.Nodes));
+        Assert.Equal("[]", Texts(Popups(session)[0].Content));
+        Assert.Empty(session.PassageLets);
+    }
+
     // ── Timeline labels ──────────────────────────────────────────────────────
 
     private const string SetText = """

@@ -22,7 +22,9 @@ Two layers, cleanly separated:
   durable session state beyond what's already been committed to a variable.
 
 Passage-scoped `let` variables belong to neither layer — evaluated fresh on every render from the
-PRNG sequence and the live variable store, discarded immediately after.
+PRNG sequence and the live variable store, and cleared before the next passage renders, each hop of a
+`goto` chain included. So a passage shows the same whether it's reached by play, by rewinding or from a
+save.
 
 Because of that convention, landing on an entry — stepping through the timeline, or resuming a save
 with `GameSession.Restore` — restores its variables and then **re-renders** its passage, so the live

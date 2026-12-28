@@ -891,7 +891,7 @@ A player-clickable link that navigates to another passage. Bundles preceding `as
 
 **Scope:** `onclick`, `target` and the `snapshot` label see the `let` and loop variables as they were where the link is written, so each link in a `foreach` acts on its own turn's value. A `let` inside `onclick` reaches the rest of `onclick`, the `target` and the label, and nothing else.
 
-**Timeline labels:** the `{…}` placeholders of a `snapshot` label are filled when the link is followed, after `onclick` has run, so the label can show what the player just typed or what the click set. The filled text is what the timeline and saves keep. A `popup`'s label works the same way, after `onclose`. A `goto`'s is filled when the `goto` runs.
+**Timeline labels:** the `{…}` placeholders of a `snapshot` label are filled when the link is followed, after `onclick` has run, so the label can show what the player just typed or what the click set. The filled text is what the timeline and saves keep. A `popup`'s label works the same way, after `onclose`. A `goto`'s is filled when the `goto` runs; in an `onclose`, that's in the popup's own copy of the variables, which lacks what the passage assigns after the popup.
 
 **Omitting `target`:** a link whose only purpose is to run `onclick` logic that always ends in a `goto` — e.g. an exhaustive `conditional` where every branch's last node is a `goto` — can omit `target` entirely. If neither a preempting `goto` nor `target` resolves a destination, following the link runs its `onclick` effects against the live store and then does nothing else (mirrors a `popup` with neither `target` nor `onclose` set — see above).
 

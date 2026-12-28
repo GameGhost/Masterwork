@@ -205,7 +205,8 @@ At each step the trace holds the **output** and the **state**:
 
 - **Output** is what the player sees: every property of the render, with one value per line. It
   leaves out the deferred logic a render carries, a link's `onclick` and a popup's `onclose` nodes,
-  whose effect shows in the next step. A popup's sandbox, rendered with its passage, is included as
+  whose effect shows in the next step. A computed target and a `snapshot:` label are included as
+  written, before they're evaluated. A popup's sandbox, rendered with its passage, is included as
   state.
 - **State** is every session variable, one `name = value` line each, sorted by name.
 
@@ -220,7 +221,8 @@ replay <trace> <module-directory> [asset-pack-directory …] [--map <map.yaml|ma
 Each walk starts again with its seed and takes the recorded choices. Output and state must be
 identical to the trace, as must every passage rendered alone. Names are printed back as the old ones
 through the maps read backwards, last map first, wherever a name reaches the output: the state, an
-input's variable, a computed `${…}` target (it isn't evaluated until the link is followed), an
+input's variable, a computed `${…}` target and a `snapshot:` label's placeholders (neither is
+evaluated until the link is followed), an
 unresolved `restext://` key and an error message. A field is printed back in the state and in paths,
 where the declared types say whose it is, and in an error message when only one renamed field has that
 name. Two variables that print as the same old name,
