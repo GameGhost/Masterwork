@@ -231,9 +231,7 @@ public static partial class ModulePackage
     /// </summary>
     internal static bool IsExcludedFromPackage(string relativeName, Func<string, bool>? includeMarkdown = null)
     {
-        var separatorIndex = relativeName.IndexOf('/');
-        var firstSegment = separatorIndex < 0 ? relativeName : relativeName[..separatorIndex];
-        if (firstSegment.Equals(".source", StringComparison.OrdinalIgnoreCase))
+        if (relativeName.Split('/')[..^1].Contains(".source", StringComparer.OrdinalIgnoreCase))
         {
             return true;
         }
@@ -260,6 +258,9 @@ public static partial class ModulePackage
     /// alone rather than key-merged. Used for manual-install testing of a module without also
     /// installing its dependencies separately — not the format modules ship in for real.
     /// </summary>
+    /// <param name="moduleSourceDirectory">The module's directory.</param>
+    /// <param name="assetPackSourceDirectories">The directories of the asset packs to merge in.</param>
+    /// <param name="includeMarkdown">As for <see cref="WriteToBytes"/>, for the module's own files only.</param>
     public static byte[] WriteStandaloneToBytes(string moduleSourceDirectory, IReadOnlyList<string> assetPackSourceDirectories, Func<string, bool>? includeMarkdown = null)
     {
         var manifestPath = Path.Combine(moduleSourceDirectory, "manifest.yaml");

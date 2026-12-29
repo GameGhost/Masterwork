@@ -81,6 +81,7 @@ public sealed class ModuleNoteTests : IDisposable
     public void AnInclude_NeverPacksSourceOrDesignTimeFiles()
     {
         Write(_module, ".source/_report.md", "Report.\n");
+        Write(_module, "docs/.source/draft.md", "Draft.\n");
         Write(_module, ".source/Module.cs", "// Cradle\n");
         Write(_module, "tests/hall.mwtest.yaml", "format: 'mwtest/0.1'\n");
         Write(_module, "notes/x.md", "A note.\n");

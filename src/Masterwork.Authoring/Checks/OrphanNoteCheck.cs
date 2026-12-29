@@ -28,5 +28,4 @@ public sealed class OrphanNoteCheck : IModuleCheck
         where !module.PassagesById.ContainsKey(PassageFiles.NameOf(stem)) && !module.Source.Files.ContainsKey(stem + PassageFiles.PassageExtension)
         select new CheckIssue(path, 0,
             "This note matches no passage. Name it after its passage, <PassageId>.md, or move it out of the passages folder.");
-
 }

@@ -1,9 +1,9 @@
 # Module project file and module checks
 
-A module's **project file** holds its design-time configuration: which **module checks** it
-runs and how strictly, and which markdown files are packed with it. A module check is one rule run over a module's source, such as "numbered keys
-only in runs". The engine never reads the project file, and the packer never packs it, so it's
-specified here rather than in the MWS spec (`docs/mws-format-latest.md`).
+A module's **project file** holds its design-time configuration: which **module checks** it runs and how
+strictly, and which markdown files are packed with it. A module check is one rule run over a module's
+source, such as "numbered keys only in runs". The engine never reads the project file, and the packer never
+packs it, so it's specified here rather than in the MWS spec (`docs/mws-format-latest.md`).
 
 ## Where it lives
 
@@ -57,8 +57,9 @@ What's wrong with the project file is reported as a `project-file` finding:
 ## Markdown and packing
 
 A module can keep **module notes** beside its source: markdown for its designers, about the module or
-about one passage. Any `*.md` in the module is a note. They're found rather than listed, and `notes/` is the usual
-folder but not a required one. A note about one passage sits next to it under the same name,
+about one passage. Any `*.md` in the module is one, apart from the licence and notice files below.
+They're found rather than listed, and `notes/` is the usual folder but not a required one. A note about one
+passage sits next to it under the same name,
 `passages/Hall.md` for `passages/Hall.mws.yaml`, and [the `rename` command](renames.md) moves it with
 the passage.
 
