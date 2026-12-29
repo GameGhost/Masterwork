@@ -19,8 +19,11 @@ internal sealed class PassageTargets
     private readonly IReadOnlyDictionary<string, ModuleFormat.VarDef>? _variables;
     private readonly ILookup<string, string> _texts;
 
-    // The expressions a session variable is given, or null for a value players type in.
-    private readonly ILookup<string, string?> _assigned;
+    // What each session variable is given.
+    private readonly ILookup<string, Given> _assigned;
+
+    // What each document's lets and loop variables are given.
+    private readonly Dictionary<ModuleDocument, ILookup<string, Given>> _lets = new(ReferenceEqualityComparer.Instance);
 
     /// <param name="module">The module.</param>
     /// <param name="assigns">Whether what the passage with an id writes counts; by default every passage's does. A layout's always does.</param>
@@ -33,11 +36,19 @@ internal sealed class PassageTargets
             .Where(d => d.Kind == DocumentKind.Layout || (d.Kind == DocumentKind.Passage && (assigns is null || (d.Id is not null && assigns(d.Id)))))
             .SelectMany(d => Values(d, "assign").Concat(Inputs(d)))
             .Concat((module.Variables ?? new Dictionary<string, ModuleFormat.VarDef>())
-                .SelectMany(v => Texts(v.Value.Default).Select(text => (Name: v.Key, Expr: (string?)Quote(text)))))
-            .ToLookup(v => v.Name, v => v.Expr, StringComparer.Ordinal);
+                .SelectMany(v => Defaults(v.Value).Select(text => new Given(v.Key, Quote(text), null))))
+            .ToLookup(v => v.Name, StringComparer.Ordinal);
 
         var entry = module.Documents.Where(d => d.Kind == DocumentKind.Manifest).Select(d => Scalar(d.Root, "entry")?.Value).FirstOrDefault();
         First = entry is not null && _passages.ContainsKey(entry) ? entry : _passages.Values.FirstOrDefault(BeginsHere)?.Id;
+
+        var documents = module.Documents.Where(d => d.Kind is DocumentKind.Passage or DocumentKind.Layout).ToList();
+        foreach (var document in documents)
+        {
+            _lets[document] = Lets([document]);
+        }
+
+        ShareLets(documents);
     }
 
     /// <summary>The id of the passage the module starts on: the manifest's <c>entry</c>, else the first tagged <c>Begins-Here</c>, or null with neither.</summary>
@@ -69,8 +80,7 @@ internal sealed class PassageTargets
         }
         else
         {
-            var lets = Values(document, "let").Concat(Values(document, "foreach", "in")).ToLookup(v => v.Name, v => v.Expr, StringComparer.Ordinal);
-            followed = Collect(expression, lets, new HashSet<string>(StringComparer.Ordinal), ids);
+            followed = Collect(expression, document, [], ids);
         }
 
         ids.IntersectWith(_passages.Keys);
@@ -116,12 +126,46 @@ internal sealed class PassageTargets
         _ => Inside(node).SelectMany(Gotos),
     });
 
-    // Adds the text an expression can give, and says whether that's all of it.
-    private bool Collect(string expression, ILookup<string, string?> lets, HashSet<string> reading, HashSet<string> ids)
+    // An included passage runs as part of the one that includes it, so each sees the other's lets. Sharing some can
+    // give a computed include more passages to name.
+    private void ShareLets(List<ModuleDocument> documents)
+    {
+        var including = documents.Where(d => All(d.Root).Any(n => Type(n) == "include_passage")).ToList();
+        var groups = documents.ToDictionary(d => d, d => new List<ModuleDocument> { d }, (IEqualityComparer<ModuleDocument>)ReferenceEqualityComparer.Instance);
+        for (var shared = true; shared;)
+        {
+            shared = false;
+            foreach (var (document, include) in including.SelectMany(d => All(d.Root).Where(n => Type(n) == "include_passage").Select(n => (d, n))))
+            {
+                foreach (var other in Of(document, Scalar(include, "target")?.Value ?? "").Select(Passage))
+                {
+                    if (groups[document] == groups[other])
+                    {
+                        continue;
+                    }
+
+                    shared = true;
+                    var group = groups[document].Concat(groups[other]).ToList();
+                    var lets = Lets(group);
+                    foreach (var member in group)
+                    {
+                        (groups[member], _lets[member]) = (group, lets);
+                    }
+                }
+            }
+        }
+    }
+
+    private static ILookup<string, Given> Lets(IEnumerable<ModuleDocument> documents) =>
+        documents.SelectMany(d => Values(d, "let").Concat(Values(d, "foreach", "in"))).ToLookup(v => v.Name, StringComparer.Ordinal);
+
+    // Adds the text an expression written in a document can give, and says whether that's all of it. `reading` holds
+    // the variables already followed, each with the lets it was read among.
+    private bool Collect(string expression, ModuleDocument? document, HashSet<(object? Lets, string Name)> reading, HashSet<string> ids)
     {
         try
         {
-            return Collect(Expressions.GetOrParse(expression), lets, reading, ids);
+            return Collect(Expressions.GetOrParse(expression), document, reading, ids);
         }
         catch (ExprParseException)
         {
@@ -130,7 +174,7 @@ internal sealed class PassageTargets
     }
 
     // Only what the expression can give: a word it compares isn't one.
-    private bool Collect(Expr expression, ILookup<string, string?> lets, HashSet<string> reading, HashSet<string> ids)
+    private bool Collect(Expr expression, ModuleDocument? document, HashSet<(object? Lets, string Name)> reading, HashSet<string> ids)
     {
         switch (expression)
         {
@@ -146,25 +190,30 @@ internal sealed class PassageTargets
                 ids.Add(number.Value.ToString(CultureInfo.InvariantCulture));
                 return true;
             case Expr.Ternary ternary:
-                return All([ternary.WhenTrue, ternary.WhenFalse]);
+                return AllOf([ternary.WhenTrue, ternary.WhenFalse]);
             case Expr.ArrayLiteral array:
-                return All(array.Elements.Select(e => e is ArrayElement.Spread spread ? spread.Value : ((ArrayElement.Item)e).Value));
+                return AllOf(array.Elements.Select(e => e is ArrayElement.Spread spread ? spread.Value : ((ArrayElement.Item)e).Value));
             case Expr.RecordLiteral record:
-                return All(record.Properties.Values);
+                return AllOf(record.Properties.Values);
             case Expr.IndexAccess access:
-                return All([access.Target]);
+                return AllOf([access.Target]);
             case Expr.PropertyAccess access:
-                return All([access.Target]);
+                return AllOf([access.Target]);
             case Expr.MethodCall call:
-                return All([call.Target]) && call.Method is ("shuffled" or "toSorted" or "except");
-            case Expr.VarRef variable when !reading.Add(variable.Name):
-                return true;
+                return AllOf([call.Target]) && call.Method is ("shuffled" or "toSorted" or "except");
             case Expr.VarRef variable:
-                var isLet = lets.Contains(variable.Name);
-                var followed = isLet || _variables?.ContainsKey(variable.Name) != false;
-                foreach (var value in isLet ? lets[variable.Name] : _assigned[variable.Name])
+                var lets = document is null ? null : _lets[document];
+                if (!reading.Add((lets, variable.Name)))
                 {
-                    followed &= value is not null && Collect(value, lets, reading, ids);
+                    return true;
+                }
+
+                // A let that only some branches set may be unset, which leaves a session variable of the same name.
+                var given = lets?[variable.Name].ToList() ?? [];
+                var followed = given.Count > 0 || _variables?.ContainsKey(variable.Name) != false;
+                foreach (var value in given.Concat(_assigned[variable.Name]))
+                {
+                    followed &= value.Expr is not null && Collect(value.Expr, value.Document, reading, ids);
                 }
 
                 return followed;
@@ -172,27 +221,31 @@ internal sealed class PassageTargets
                 return false;
         }
 
-        bool All(IEnumerable<Expr> parts) => parts.Aggregate(true, (all, part) => Collect(part, lets, reading, ids) && all);
+        bool AllOf(IEnumerable<Expr> parts) => parts.Aggregate(true, (all, part) => Collect(part, document, reading, ids) && all);
     }
 
     // What each node of a type gives the variable it names. A path gives it to part of the variable, which counts
     // as the whole.
-    private static IEnumerable<(string Name, string? Expr)> Values(ModuleDocument document, string type, string field = "expr") =>
+    private static IEnumerable<Given> Values(ModuleDocument document, string type, string field = "expr") =>
         from node in All(document.Root)
         where Type(node) == type
         let name = Scalar(node, "var")?.Value
         let expr = Scalar(node, field)?.Value
         where name is not null && expr is not null
-        select (ModuleScanner.RootOf(name), (string?)expr);
+        select new Given(ModuleScanner.RootOf(name), expr, document);
 
-    private static IEnumerable<(string Name, string? Expr)> Inputs(ModuleDocument document) =>
+    private static IEnumerable<Given> Inputs(ModuleDocument document) =>
         from node in All(document.Root)
         where Type(node) == "input"
         let name = Scalar(node, "var")?.Value
         where name is not null
         let options = List(node, "options").Select(o => Scalar(o, "value")?.Value).OfType<string>().Select(Quote).ToList()
         from expr in options.Count > 0 ? options : [null]
-        select (ModuleScanner.RootOf(name), expr);
+        select new Given(ModuleScanner.RootOf(name), expr, document);
+
+    // The text a variable starts with, in its own default or its fields', items' or entries'.
+    private static IEnumerable<string> Defaults(ModuleFormat.VarDef variable) =>
+        Texts(variable.Default).Concat(variable.Fields?.Values.SelectMany(Defaults) ?? []).Concat(variable.ItemType is { } item ? Defaults(item) : []);
 
     private static IEnumerable<string> Texts(object? value) => value switch
     {
@@ -206,4 +259,10 @@ internal sealed class PassageTargets
         tags.Children.OfType<YamlScalarNode>().Any(t => string.Equals(t.Value, "Begins-Here", StringComparison.OrdinalIgnoreCase));
 
     private static string Quote(string text) => $"\"{text.Replace("\\", "\\\\").Replace("\"", "\\\"")}\"";
+
+    /// <summary>A value a variable is given.</summary>
+    /// <param name="Name">The variable.</param>
+    /// <param name="Expr">The value's expression, or null when players type it in.</param>
+    /// <param name="Document">Where it's written, whose lets it reads, or null for a default.</param>
+    private sealed record Given(string Name, string? Expr, ModuleDocument? Document);
 }

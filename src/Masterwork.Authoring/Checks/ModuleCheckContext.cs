@@ -1,3 +1,4 @@
+using Masterwork.Authoring.Names;
 using Masterwork.Authoring.Types;
 using Masterwork.ModuleFormat;
 using YamlDotNet.Core;
@@ -26,7 +27,11 @@ public enum DocumentKind
 /// <param name="Kind">What the document is.</param>
 /// <param name="Id">The passage's <c>passage_id</c> or the layout's <c>layout_id</c>; null for other documents.</param>
 /// <param name="Root">The document's root mapping.</param>
-public sealed record ModuleDocument(string File, DocumentKind Kind, string? Id, YamlMappingNode Root);
+public sealed record ModuleDocument(string File, DocumentKind Kind, string? Id, YamlMappingNode Root)
+{
+    /// <summary>The 1-based line of a passage's <c>passage_id</c>, or 0 without one.</summary>
+    internal int IdLine => (int)(PassageNodes.Scalar(Root, "passage_id")?.Start.Line ?? 0);
+}
 
 /// <summary>One restext entry as the module loads it.</summary>
 /// <param name="File">The restext file the value comes from: the locale's overrides file when it replaces the base value.</param>

@@ -96,7 +96,8 @@ public static partial class RestextPreviews
     public static string ToSingleLine(string value) =>
         value.Contains('\n') ? LineBreaks().Replace(value, " ").Trim() : value;
 
-    private static bool IsPreview(string line) => PreviewComment().IsMatch(line);
+    /// <summary>Whether a line is a preview comment, current or not.</summary>
+    public static bool IsPreview(string line) => PreviewComment().IsMatch(line);
 
     private static List<string> Previews(List<string> keys, Func<string, RestextPreviewEntry?> find) =>
         [.. from key in keys
@@ -117,6 +118,12 @@ public static partial class RestextPreviews
         var lines = yaml.Split('\n');
         var inValue = new bool[lines.Length];
         var references = new Dictionary<int, List<string>>();
+        var starts = new int[lines.Length];
+        for (var i = 1; i < lines.Length; i++)
+        {
+            starts[i] = starts[i - 1] + lines[i - 1].Length + 1;
+        }
+
         var parser = new Parser(new StringReader(yaml));
         while (parser.MoveNext())
         {
@@ -125,9 +132,11 @@ public static partial class RestextPreviews
                 continue;
             }
 
-            var first = (int)scalar.Start.Line - 1;
-            // A block value ends where the line after it starts.
-            var last = (int)scalar.End.Line - (scalar.Style is ScalarStyle.Literal or ScalarStyle.Folded ? 2 : 1);
+            // By offset, since YAML also counts a few Unicode characters as line breaks. A block value ends after its
+            // last line break, where the next line starts.
+            var first = LineAt((int)scalar.Start.Index);
+            var isBlock = scalar.Style is ScalarStyle.Literal or ScalarStyle.Folded;
+            var last = LineAt((int)scalar.End.Index - (isBlock ? 1 : 0));
             for (var i = first + 1; i <= last; i++)
             {
                 inValue[i] = true;
@@ -150,13 +159,19 @@ public static partial class RestextPreviews
         }
 
         return (lines, inValue, references);
+
+        int LineAt(int offset)
+        {
+            var line = Array.BinarySearch(starts, offset);
+            return line >= 0 ? line : ~line - 1;
+        }
     }
 
     [GeneratedRegex(@"restext://([A-Za-z0-9_]+)")]
     private static partial Regex Reference();
 
     // The line number is optional: some written by hand have none.
-    [GeneratedRegex(@"^\s*#\s*(\.\./)*[^\s/|]+\.restext(:\d+)?\s*\|")]
+    [GeneratedRegex(@"^\s*#\s*(\.\./)*[^\s/|]+\.restext(:\d+)?\s*\|\s*([A-Za-z0-9_]+\s*\|\s*)?""")]
     private static partial Regex PreviewComment();
 
     [GeneratedRegex(@"\s*\r?\n\s*")]

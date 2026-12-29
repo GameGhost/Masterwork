@@ -104,4 +104,31 @@ public sealed class UnreachablePassageCheckTests
     [Fact]
     public void APassageKeptOnPurpose_CanSuppressIt() => Assert.Empty(
         Unreachable(Link("Hall"), ("passages/Market.mws.yaml", Passage("Market", Break).Replace("layout:", "suppress: ['unreachable-passage']\nlayout:"))));
+
+    // What a variable was given is worked out where it was given, not where it's read.
+    [Fact]
+    public void AnAssignedLet_KeepsTheValueOfThePassageThatAssignsIt()
+    {
+        var start = "- type: 'let'\n  var: 'pick'\n  expr: '\"Market\"'\n" + Assign("Start_next", "pick") + Link("Hall");
+
+        Assert.Empty(Found(start, ("passages/Hall.mws.yaml", Passage("Hall", Link("${Start_next}")))));
+        Assert.Empty(Found(start, ("passages/Hall.mws.yaml", Passage("Hall", "- type: 'let'\n  var: 'pick'\n  expr: '\"Other\"'\n" + Link("${Start_next}")))));
+    }
+
+    [Theory]
+    [InlineData("Hall", "Market")]
+    [InlineData("Market", "Hall")]
+    public void AnIncludedPassage_SharesItsLets_BothWays(string outside, string inside)
+    {
+        var include = $"- type: 'let'\n  var: 'to'\n  expr: '\"{outside}\"'\n- type: 'include_passage'\n  target: 'Part'\n" + Link("${to}");
+        var part = $"- type: 'conditional'\n  if: 'round == 1'\n  then:\n  - type: 'let'\n    var: 'to'\n    expr: '\"{inside}\"'\n" + Link("${to}");
+
+        Assert.Empty(Found(include, ("passages/Part.mws.yaml", Passage("Part", "- type: 'break'\n" + part))));
+        Assert.Empty(Found(include.Replace("  target: 'Part'\n" + Link("${to}"), "  target: 'Part'\n"), ("passages/Part.mws.yaml", Passage("Part", part))));
+    }
+
+    [Fact]
+    public void ARecordFieldsDefault_IsAValueItCanGive() => Assert.Empty(Run(new UnreachablePassageCheck(), Link("${trip.to}"),
+        "types:\n  journey:\n    fields:\n      to: { type: 'string', default: 'Hall' }\nvariables:\n  trip: 'journey'\n",
+        Entry, ("passages/Hall.mws.yaml", Passage("Hall", Break))));
 }

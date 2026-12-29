@@ -1,6 +1,5 @@
 using Masterwork.Authoring.Renames;
 using YamlDotNet.RepresentationModel;
-using static Masterwork.Authoring.Names.PassageNodes;
 
 namespace Masterwork.Authoring.Checks;
 
@@ -25,6 +24,6 @@ public sealed class PassageFileNameCheck : IModuleCheck
         where passage.Id is not null
         let expected = passage.Id + PassageFiles.PassageExtension
         where PassageFiles.NameOf(passage.File) != expected
-        select new CheckIssue(passage.File, (int)Scalar(passage.Root, "passage_id")!.Start.Line,
+        select new CheckIssue(passage.File, passage.IdLine,
             $"The file of passage '{passage.Id}' isn't named after it: name it {expected}." + NamingConvention.SeeSection("passages"), passage.Id);
 }

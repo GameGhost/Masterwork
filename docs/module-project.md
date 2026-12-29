@@ -286,7 +286,7 @@ The check walks from the module's start, the manifest's `entry` (or, without one
   aren't evaluated, so a passage behind one that's never true counts as reached. A layout's targets count
   too, whichever passages use it.
 - A computed target is followed to every passage it can name: the literals its expression can give, through
-  lets, loop variables, arrays and record fields, and whatever a session variable it reads is given by its
+  lets (those of a passage that includes it or that it includes too), loop variables, arrays and record fields, and whatever a session variable it reads is given by its
   default, an `assign` or an `input`'s options. Only the passages reached so far count as assigning.
 - A target that can't be worked out, such as one joined from pieces of text or typed in by players, could
   lead anywhere. The check then reports that target and no passages. Write out the IDs it can go to.

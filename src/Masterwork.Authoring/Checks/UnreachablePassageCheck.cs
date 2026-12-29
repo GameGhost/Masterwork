@@ -42,7 +42,7 @@ public sealed class UnreachablePassageCheck : IModuleCheck
         return lost.All.Count > 0 ? lost.All
             : from passage in passages.Values
               where !reached.Contains(passage.Id!)
-              select new CheckIssue(passage.File, (int)Scalar(passage.Root, "passage_id")!.Start.Line,
+              select new CheckIssue(passage.File, passage.IdLine,
                   $"'{passage.Id}' can't be reached from the module's start, '{start}'. Link to it, delete it, or suppress this check in it if it's kept on purpose.",
                   passage.Id);
     }

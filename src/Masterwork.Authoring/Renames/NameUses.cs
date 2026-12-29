@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Masterwork.Authoring.Names;
+using Masterwork.ModuleFormat;
 using YamlDotNet.Core;
 using YamlDotNet.Core.Tokens;
 using YamlDotNet.RepresentationModel;
@@ -77,7 +78,8 @@ internal static partial class NameUses
             foreach (var (start, end) in FileRoles.Of(file.Path) == FileRole.OtherText ? Lines(file.Text) : Comments(file))
             {
                 var text = file.Text[start..end];
-                if (GeneratedPreview().IsMatch(text) || removals.Cover(file.Path, start))
+                // A preview copies a restext value, so a name in it is only text.
+                if (RestextPreviews.IsPreview(text) || removals.Cover(file.Path, start))
                 {
                     continue;
                 }
@@ -189,8 +191,4 @@ internal static partial class NameUses
 
     [GeneratedRegex(@"^[^#=\r\n][^=\r\n]*(?==)", RegexOptions.Multiline)]
     private static partial Regex RestextKey();
-
-    // A preview copies a restext value, so a name in it is only text.
-    [GeneratedRegex(@"^#\s*\.\./\S+\.restext:\d+")]
-    private static partial Regex GeneratedPreview();
 }

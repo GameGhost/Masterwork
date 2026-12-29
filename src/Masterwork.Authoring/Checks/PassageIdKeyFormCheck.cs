@@ -1,6 +1,5 @@
 using Masterwork.ModuleFormat;
 using YamlDotNet.RepresentationModel;
-using static Masterwork.Authoring.Names.PassageNodes;
 
 namespace Masterwork.Authoring.Checks;
 
@@ -24,7 +23,7 @@ public sealed class PassageIdKeyFormCheck : IModuleCheck
     public IEnumerable<CheckIssue> Run(ModuleCheckContext module, YamlMappingNode options) =>
         from passage in module.Passages
         where passage.Id is not null && RestextKeys.FromPassageId(passage.Id) != passage.Id
-        select new CheckIssue(passage.File, (int)Scalar(passage.Root, "passage_id")!.Start.Line,
+        select new CheckIssue(passage.File, passage.IdLine,
             $"The passage ID '{passage.Id}' isn't a valid key: an ID has only ASCII letters, digits and _, and doesn't start with a digit." +
             NamingConvention.SeeSection("passages"), passage.Id);
 }

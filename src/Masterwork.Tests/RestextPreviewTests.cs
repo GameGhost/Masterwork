@@ -1,5 +1,6 @@
 using Masterwork.Authoring;
 using Masterwork.Authoring.Checks;
+using Masterwork.ModuleFormat;
 using Masterwork.ModulePacker.Previews;
 using static Masterwork.Tests.TypedModule;
 
@@ -158,4 +159,35 @@ public sealed class RestextPreviewTests : IDisposable
 
     [Fact]
     public void NoModule_IsAUsageError() => Assert.Equal(PreviewsCommand.ExitUsage, PreviewsCommand.Run([], TextWriter.Null, TextWriter.Null));
+
+    // Text at the end of a file with no last line break, and a value nested beside a block value.
+    [Theory]
+    [InlineData("- type: 'let'\n  var: 'x'\n  expr: |-\n    1\n    # ../en-US.restext:1 | \"text\"")]
+    [InlineData("- type: 'let'\n  expr: |\n    1\n    # ../en-US.restext:1 | \"text\"\n\n  # ../en-US.restext:2 | \"The hall\"\n  var: 'restext://Hall_Title'\n")]
+    public void ABlockValuesLastLine_IsText(string nodes)
+    {
+        var regenerated = RestextPreviews.Regenerate(nodes, key => new RestextPreviewEntry("../en-US.restext:2", "The hall"));
+
+        Assert.Equal(nodes, regenerated);
+    }
+
+    // YAML ends a line at these characters too; an editor and a restext link count only line feeds.
+    [Theory]
+    [InlineData('\u2028')]
+    [InlineData('\u2029')]
+    [InlineData('\u0085')]
+    public void AUnicodeLineBreakInAValue_MovesNothing(char separator)
+    {
+        var nodes = $"- type: 'text'\n  value: 'a{separator}b'\n- type: 'text'\n  # ../en-US.restext:2 | \"The hall\"\n  value: 'restext://Hall_Title'\n- type: 'text'\n  value: 'a{separator}b'";
+
+        Assert.Equal(nodes, RestextPreviews.Regenerate(nodes, _ => new RestextPreviewEntry("../en-US.restext:2", "The hall")));
+    }
+
+    [Fact]
+    public void AHandWrittenCommentAboutARestextFile_IsKept()
+    {
+        const string nodes = "# en-US.restext | keep this short\n- type: 'break'\n";
+
+        Assert.Equal(nodes, RestextPreviews.Regenerate(nodes, _ => null));
+    }
 }
