@@ -50,6 +50,9 @@ Package versions live only in the root `Directory.Packages.props` (central packa
 `PackageReference` names the package without a `Version`, and a new package gets a `PackageVersion`
 there.
 
+Text files are LF on every platform (`.gitattributes` and `.editorconfig`): tests compare text from C#
+raw strings, which take the source file's line endings.
+
 `Masterwork.App` deliberately has no `Properties/launchSettings.json`: the MAUI template's
 `"Windows Machine"` profile (`commandName: Project`) makes VS Code's C# Dev Kit launch the project as
 a console app, whichever MAUI target is selected, so Debug runs `Masterwork.App.dll` directly and it
