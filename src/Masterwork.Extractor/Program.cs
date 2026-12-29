@@ -746,8 +746,7 @@ partial class Program
               mw-extract source.cs Modules/my-module/passages --variables-out Modules/my-module --restext-out Modules/my-module
 
             Hand-authored passages are no longer accepted by the extractor — maintain them
-            directly in a module's passages-override/ folder; ModuleLoader applies them at load
-            time (base passages first, then overrides by passage_id).
+            directly in a module's passages/ folder.
 
             _extraction-report.md is always written next to the source file(s), not to
             <passages-out-dir>.
