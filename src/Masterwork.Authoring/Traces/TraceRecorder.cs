@@ -70,7 +70,7 @@ public static class TraceRecorder
         return recordings;
     }
 
-    /// <summary>The trace entry for <paramref name="passageId"/> rendered alone from the initial state with seed 1.</summary>
+    /// <summary>The trace entry for <paramref name="passageId"/> rendered alone from the initial state with seed 1, under its recorded ID.</summary>
     internal static TraceEntry RenderAlone(LoadedModule module, string passageId, NameTranslation names)
     {
         try
@@ -79,14 +79,14 @@ public static class TraceRecorder
             return new TraceEntry
             {
                 Kind = TraceEntry.Passage,
-                PassageId = passageId,
+                PassageId = names.Passage(passageId),
                 Output = PlayerView.Output(session.CurrentRender, names),
                 State = PlayerView.State(session.Variables, names),
             };
         }
         catch (Exception ex)
         {
-            return new TraceEntry { Kind = TraceEntry.Passage, PassageId = passageId, Error = PlayerView.Error(ex, names) };
+            return new TraceEntry { Kind = TraceEntry.Passage, PassageId = names.Passage(passageId), Error = PlayerView.Error(ex, names) };
         }
     }
 

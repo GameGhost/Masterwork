@@ -6,8 +6,8 @@ namespace Masterwork.Authoring.Names;
 internal readonly record struct NameAt(int Start, string Name);
 
 /// <summary>
-/// The variable references in expression text and in display text, found with the engine's own
-/// parser: only identifiers that read a variable, including those in the placeholders of a
+/// The variable references and the words in expression text and in display text, found with the engine's own
+/// parser. A variable reference is an identifier that reads a variable, including one in a placeholder of a
 /// double-quoted string literal, which the evaluator interpolates.
 /// </summary>
 internal static class ValueNames
@@ -39,6 +39,79 @@ internal static class ValueNames
 
         return names;
     }
+
+    /// <summary>
+    /// The string literals in an expression that are words it stores, compares or goes to, those in the
+    /// placeholders of other literals included. A seed key isn't one, nor is the field <c>toSorted()</c> sorts by.
+    /// </summary>
+    /// <exception cref="ExprParseException">The expression, or a placeholder inside one of its string literals, doesn't parse.</exception>
+    public static List<NameAt> WordsInExpression(string expression)
+    {
+        var words = new List<NameAt>();
+        Collect(Parser.ParseWithTokens(expression, out var tokens));
+        return words;
+
+        void Collect(Expr expr)
+        {
+            if (expr is not Expr.StringLiteral)
+            {
+                foreach (var part in WordParts(expr))
+                {
+                    Collect(part);
+                }
+
+                return;
+            }
+
+            var literal = tokens.Of(expr);
+            words.Add(new NameAt(literal.Start + 1, literal.Value));
+            if (literal.Value.Contains('{'))
+            {
+                var offsets = LiteralOffsets(literal);
+                words.AddRange(WordsInTemplate(literal.Value).Select(w => w with { Start = offsets[w.Start] }));
+            }
+        }
+    }
+
+    /// <summary>The words (<see cref="WordsInExpression"/>) in the placeholders of display text.</summary>
+    /// <exception cref="ExprParseException">A placeholder doesn't parse.</exception>
+    public static List<NameAt> WordsInTemplate(string template)
+    {
+        var words = new List<NameAt>();
+        foreach (var placeholder in TemplatePlaceholders.Find(template).Where(p => !p.IsIcon && p.Content.Contains('"')))
+        {
+            words.AddRange(WordsInExpression(placeholder.Content).Select(w => w with { Start = w.Start + placeholder.ContentStart }));
+        }
+
+        return words;
+    }
+
+    /// <summary>
+    /// The arguments of a call that hold words, leaving out the seed key of a random draw and the field
+    /// <c>toSorted()</c> sorts by.
+    /// </summary>
+    public static IEnumerable<Expr> WordArguments(string call, IReadOnlyList<Expr> args) => call switch
+    {
+        "rand_between" => args.Take(2),
+        "shuffled" => [],
+        "toSorted" => args.Take(1),
+        _ => args,
+    };
+
+    private static IEnumerable<Expr> WordParts(Expr expr) => expr switch
+    {
+        Expr.PropertyAccess p => [p.Target],
+        Expr.IndexAccess { Arg: IndexArg.Single s } ix => [ix.Target, s.Value],
+        Expr.IndexAccess { Arg: IndexArg.Range r } ix => [ix.Target, .. new[] { r.Start, r.End }.OfType<Expr>()],
+        Expr.Unary u => [u.Operand],
+        Expr.Binary b => [b.Left, b.Right],
+        Expr.Ternary t => [t.Condition, t.WhenTrue, t.WhenFalse],
+        Expr.MethodCall m => [m.Target, .. WordArguments(m.Method, m.Args)],
+        Expr.FunctionCall f => WordArguments(f.Name, f.Args),
+        Expr.ArrayLiteral a => a.Elements.Select(e => e is ArrayElement.Spread spread ? spread.Value : ((ArrayElement.Item)e).Value),
+        Expr.RecordLiteral r => r.Properties.Values,
+        _ => [],
+    };
 
     // For each offset into a string literal's decoded value, the offset in the expression of the
     // character that produced it: an escape's second character.

@@ -3,6 +3,7 @@ using Masterwork.Authoring.Names;
 using Masterwork.Authoring.Types;
 using Masterwork.ModuleFormat;
 using YamlDotNet.Core;
+using YamlDotNet.Core.Events;
 using YamlDotNet.RepresentationModel;
 
 namespace Masterwork.Authoring.Renames;
@@ -56,36 +57,42 @@ public static class RenameVerifier
                 continue;
             }
 
-            var variables = map.VariablesFor(old.Id);
-            var oldForm = CanonicalForm.Before(map, old.Id);
+            var files = PassageFiles.Of(map, old, ModuleScanner.Scan(old));
+            var oldForm = CanonicalForm.Before(map, old.Id, PassageFiles.NewNames(files));
             var newForm = CanonicalForm.After(map);
-            compared += CompareFiles(old, renamed, oldForm, newForm, failures);
-            failures.AddRange(OldNames(renamed, variables, map.Keys));
-            failures.AddRange(RestextChecks(old, renamed, oldForm));
-            failures.AddRange(FieldChecks(map, old, before, renamed, after));
+            compared += CompareFiles(map, files, old, renamed, oldForm, newForm, failures);
+            failures.AddRange(OldNames(renamed, map));
+            failures.AddRange(RestextChecks(map, old, renamed, oldForm));
+            failures.AddRange(FieldChecks(map, files, old, before, renamed, after));
         }
 
         return new RenameVerification(failures, compared);
     }
 
-    private static int CompareFiles(ModuleSource old, ModuleSource renamed, CanonicalForm oldForm, CanonicalForm newForm, List<VerificationFailure> failures)
+    private static int CompareFiles(RenameMap map, List<PassageFile> passageFiles, ModuleSource old, ModuleSource renamed, CanonicalForm oldForm, CanonicalForm newForm, List<VerificationFailure> failures)
     {
         var compared = 0;
-        foreach (var path in old.Files.Keys.Union(renamed.Files.Keys).Order(StringComparer.Ordinal))
+        var deletedKeys = map.DeletedFrom(old.Id, DeletedKind.Key);
+        var deletedVariables = map.DeletedFrom(old.Id, DeletedKind.Variable);
+        var moved = passageFiles.ToDictionary(f => f.Path, f => f.NewPath, StringComparer.Ordinal);
+        var oldPaths = old.Files.Keys.Where(p => moved.GetValueOrDefault(p, p) is not null).ToDictionary(p => moved.GetValueOrDefault(p, p)!, p => p, StringComparer.Ordinal);
+        foreach (var path in oldPaths.Keys.Union(renamed.Files.Keys).Order(StringComparer.Ordinal))
         {
             var where = $"{old.Id}: {path}";
-            if (!old.Files.TryGetValue(path, out var oldFile) || !renamed.Files.TryGetValue(path, out var newFile))
+            if (!oldPaths.TryGetValue(path, out var oldPath) || !renamed.Files.TryGetValue(path, out var newFile))
             {
                 failures.Add(new(SameTree, $"{where} is only on one side of the rename."));
                 continue;
             }
 
+            var oldFile = old.Files[oldPath];
             var role = FileRoles.Of(path);
             var pairs = role switch
             {
-                FileRole.Passage or FileRole.Variables or FileRole.Manifest or FileRole.OtherYaml => YamlPairs(oldFile.Text, newFile.Text, role, oldForm, newForm),
-                FileRole.Restext => RestextPairs(oldFile.Text, newFile.Text, oldForm, newForm),
-                FileRole.Drafts => JsonPairs(oldFile.Text, newFile.Text, oldForm, newForm),
+                FileRole.Passage or FileRole.Variables or FileRole.Manifest or FileRole.PassageTest or FileRole.Project or FileRole.OtherYaml =>
+                    YamlPairs(oldFile.Text, newFile.Text, role, oldForm, newForm, deletedVariables),
+                FileRole.Restext => RestextPairs(oldFile.Text, newFile.Text, oldForm, newForm, deletedKeys),
+                FileRole.Drafts => JsonPairs(oldFile.Text, newFile.Text, oldForm, newForm, deletedKeys),
                 FileRole.History => [new ValuePair("the file", oldFile.Text, newFile.Text)],
                 _ => [new ValuePair("the file", oldForm.Text(oldFile.Text), newFile.Text)],
             };
@@ -106,12 +113,12 @@ public static class RenameVerifier
     // What one value should be after the rename, and what it is; both in canonical form.
     private readonly record struct ValuePair(string What, string Expected, string Actual);
 
-    private static List<ValuePair> YamlPairs(string oldText, string newText, FileRole role, CanonicalForm oldForm, CanonicalForm newForm)
+    private static List<ValuePair> YamlPairs(string oldText, string newText, FileRole role, CanonicalForm oldForm, CanonicalForm newForm, IReadOnlySet<string> deletedVariables)
     {
         List<ClassifiedScalar> olds, news;
         try
         {
-            olds = ModuleScanner.Documents(oldText).SelectMany(d => YamlValues.Walk(d, role)).ToList();
+            olds = ModuleScanner.Documents(oldText).Select(d => role == FileRole.Variables ? Without(d, deletedVariables) : d).SelectMany(d => YamlValues.Walk(d, role)).ToList();
         }
         catch (YamlException)
         {
@@ -134,14 +141,34 @@ public static class RenameVerifier
 
         return olds.Zip(news, (o, n) => new ValuePair(
             $"line {n.Node.Start.Line}",
-            oldForm.Scalar(o.Role, o.Node.Value ?? "", o.Owner),
-            newForm.Scalar(o.Role, n.Node.Value ?? "", n.Owner))).ToList();
+            oldForm.Scalar(o, o.Role),
+            newForm.Scalar(n, o.Role))).ToList();
     }
 
-    private static List<ValuePair> RestextPairs(string oldText, string newText, CanonicalForm oldForm, CanonicalForm newForm)
+    // A variables file as it is without some declarations. With none left, "variables:" has no value.
+    private static YamlNode Without(YamlNode document, IReadOnlySet<string> variables)
+    {
+        if (document is not YamlMappingNode root || PassageNodes.Child(root, "variables") is not YamlMappingNode declarations)
+        {
+            return document;
+        }
+
+        foreach (var key in declarations.Children.Keys.OfType<YamlScalarNode>().Where(k => variables.Contains(k.Value ?? "")).ToList())
+        {
+            declarations.Children.Remove(key);
+            if (declarations.Children.Count == 0 && declarations.Style != MappingStyle.Flow)
+            {
+                root.Children[new YamlScalarNode("variables")] = new YamlScalarNode("");
+            }
+        }
+
+        return document;
+    }
+
+    private static List<ValuePair> RestextPairs(string oldText, string newText, CanonicalForm oldForm, CanonicalForm newForm, IReadOnlySet<string> deletedKeys)
     {
         var parser = new RestextFile();
-        var olds = parser.Parse(oldText);
+        var olds = parser.Parse(oldText).Where(kv => !deletedKeys.Contains(kv.Key)).ToList();
         var news = parser.Parse(newText);
         var pairs = olds.Select(kv =>
         {
@@ -158,14 +185,14 @@ public static class RenameVerifier
         return pairs;
     }
 
-    private static List<ValuePair> JsonPairs(string oldText, string newText, CanonicalForm oldForm, CanonicalForm newForm)
+    private static List<ValuePair> JsonPairs(string oldText, string newText, CanonicalForm oldForm, CanonicalForm newForm, IReadOnlySet<string> deletedKeys)
     {
         try
         {
             using var oldDoc = JsonDocument.Parse(oldText);
             using var newDoc = JsonDocument.Parse(newText);
             var pairs = new List<ValuePair>();
-            CompareJson(oldDoc.RootElement, newDoc.RootElement, [], oldForm, newForm, pairs);
+            CompareJson(oldDoc.RootElement, newDoc.RootElement, [], oldForm, newForm, deletedKeys, pairs);
             return pairs;
         }
         catch (JsonException ex)
@@ -174,7 +201,7 @@ public static class RenameVerifier
         }
     }
 
-    private static void CompareJson(JsonElement old, JsonElement renamed, List<string> path, CanonicalForm oldForm, CanonicalForm newForm, List<ValuePair> pairs)
+    private static void CompareJson(JsonElement old, JsonElement renamed, List<string> path, CanonicalForm oldForm, CanonicalForm newForm, IReadOnlySet<string> deletedKeys, List<ValuePair> pairs)
     {
         var what = path.Count == 0 ? "the document" : string.Join(".", path);
         if (old.ValueKind != renamed.ValueKind)
@@ -187,13 +214,13 @@ public static class RenameVerifier
         {
             case JsonValueKind.Object:
                 var news = renamed.EnumerateObject().ToDictionary(p => p.Name, p => p.Value, StringComparer.Ordinal);
-                var olds = old.EnumerateObject().ToList();
+                var olds = old.EnumerateObject().Where(p => path is not ["strings"] || !deletedKeys.Contains(p.Name)).ToList();
                 foreach (var property in olds)
                 {
                     var name = oldForm.Text(property.Name);
                     if (news.TryGetValue(name, out var value))
                     {
-                        CompareJson(property.Value, value, [.. path, name], oldForm, newForm, pairs);
+                        CompareJson(property.Value, value, [.. path, name], oldForm, newForm, deletedKeys, pairs);
                     }
                     else
                     {
@@ -218,7 +245,7 @@ public static class RenameVerifier
 
                 for (var i = 0; i < oldItems.Count; i++)
                 {
-                    CompareJson(oldItems[i], newItems[i], [.. path, $"{i}"], oldForm, newForm, pairs);
+                    CompareJson(oldItems[i], newItems[i], [.. path, $"{i}"], oldForm, newForm, deletedKeys, pairs);
                 }
 
                 break;
@@ -236,29 +263,51 @@ public static class RenameVerifier
         }
     }
 
-    // A name the map renames away (and doesn't reuse as a new name) still in use after the rename.
-    private static IEnumerable<VerificationFailure> OldNames(ModuleSource renamed, IReadOnlyDictionary<string, string> variables, IReadOnlyDictionary<string, string> keys)
+    // A name the map renames away or deletes (and doesn't reuse as a new name) still in use after the rename.
+    private static IEnumerable<VerificationFailure> OldNames(ModuleSource renamed, RenameMap map)
     {
+        var scan = ModuleScanner.Scan(renamed);
+        var variables = map.VariablesFor(renamed.Id);
         var oldVariables = variables.Keys.Except(variables.Values).ToHashSet(StringComparer.Ordinal);
-        foreach (var site in ModuleScanner.Scan(renamed).Variables.Where(v => oldVariables.Contains(v.Name)))
+        foreach (var site in scan.Variables.Where(v => oldVariables.Contains(v.Name)))
         {
-            var line = ModuleScanner.LineOf(renamed.Files[site.Path].Text, site.Start);
-            yield return new(OldName, $"{renamed.Id}: {site.Path}:{line} still names variable '{site.Name}'.");
+            yield return new(OldName, $"{Location(site.Path, site.Start)} still names variable '{site.Name}'.");
         }
 
-        var oldKeys = keys.Keys.Except(keys.Values).ToHashSet(StringComparer.Ordinal);
+        var passages = map.PassagesFor(renamed.Id);
+        var oldPassages = passages.Keys.Except(passages.Values).ToHashSet(StringComparer.Ordinal);
+        foreach (var site in scan.Passages.Where(p => oldPassages.Contains(p.Name)))
+        {
+            yield return new(OldName, $"{Location(site.Path, site.Start)} still names passage '{site.Name}'.");
+        }
+
+        var oldKeys = map.Keys.Keys.Except(map.Keys.Values).ToHashSet(StringComparer.Ordinal);
         foreach (var file in renamed.Files.Values.Where(f => FileRoles.Of(f.Path) != FileRole.History))
         {
             foreach (var match in Renamer.KeyToken().Matches(file.Text).Where(m => oldKeys.Contains(m.Value)))
             {
-                yield return new(OldName, $"{renamed.Id}: {file.Path}:{ModuleScanner.LineOf(file.Text, match.Index)} still has key '{match.Value}'.");
+                yield return new(OldName, $"{Location(file.Path, match.Index)} still has key '{match.Value}'.");
             }
         }
+
+        foreach (var use in NameUses.Find(renamed, scan, Deleted))
+        {
+            yield return new(OldName, $"{use.Where} {use.What}, which the map deletes.");
+        }
+
+        SourceLocation Location(string path, int offset) => new(renamed.Id, path, ModuleScanner.LineOf(renamed.Files[path].Text, offset));
+
+        IReadOnlySet<string> Deleted(DeletedKind kind) => map.DeletedFrom(renamed.Id, kind).Except(kind switch
+        {
+            DeletedKind.Passage => passages.Values,
+            DeletedKind.Key => map.Keys.Values,
+            _ => variables.Values,
+        }).ToHashSet(StringComparer.Ordinal);
     }
 
     // That every field named belongs to the type it did before, by the name the map gives it. The tree
     // comparison can't tell: an expression alone doesn't say whose field it reads.
-    private static IEnumerable<VerificationFailure> FieldChecks(RenameMap map, ModuleSource old, IReadOnlyList<ModuleSource> before, ModuleSource renamed, IReadOnlyList<ModuleSource> after)
+    private static IEnumerable<VerificationFailure> FieldChecks(RenameMap map, List<PassageFile> passageFiles, ModuleSource old, IReadOnlyList<ModuleSource> before, ModuleSource renamed, IReadOnlyList<ModuleSource> after)
     {
         if (map.Types.Count == 0 && map.Fields.Count == 0)
         {
@@ -271,7 +320,10 @@ public static class RenameVerifier
             yield break;
         }
 
-        var expected = TypeNames.Find(old, before)?.Fields.Select(f => (f.Place, Name: $"{map.Type(f.Type!)}.{map.Field(f.Type!, f.Field)}")).ToLookup(f => f.Place.Path);
+        var removals = Removals.Find(map, old, passageFiles);
+        var moved = passageFiles.Where(f => f.NewPath is not null).ToDictionary(f => f.Path, f => f.NewPath!, StringComparer.Ordinal);
+        var expected = TypeNames.Find(old, before)?.Fields.Where(f => !removals.Cover(f.Place.Path, f.Place.Start))
+            .Select(f => (f.Place, Name: $"{map.Type(f.Type!)}.{map.Field(f.Type!, f.Field)}")).ToLookup(f => moved.GetValueOrDefault(f.Place.Path, f.Place.Path));
         var found = now.Fields.Select(f => (f.Place, Name: $"{f.Type}.{f.Field}")).ToLookup(f => f.Place.Path);
         foreach (var path in renamed.Files.Keys)
         {
@@ -281,7 +333,7 @@ public static class RenameVerifier
             var differs = Enumerable.Range(0, Math.Max(olds.Count, news.Count)).FirstOrDefault(i => olds.ElementAtOrDefault(i).Name != news.ElementAtOrDefault(i).Name, -1);
             if (differs >= 0)
             {
-                var (text, place) = differs < news.Count ? (renamed.Files[path].Text, news[differs].Place) : (old.Files[path].Text, olds[differs].Place);
+                var (text, place) = differs < news.Count ? (renamed.Files[path].Text, news[differs].Place) : (old.Files[olds[differs].Place.Path].Text, olds[differs].Place);
                 yield return new(FieldUse,
                     $"{renamed.Id}: {path}:{ModuleScanner.LineOf(text, place.Start)}: expected the field {olds.ElementAtOrDefault(differs).Name ?? "(none)"}, " +
                     $"found {news.ElementAtOrDefault(differs).Name ?? "(none)"}.");
@@ -294,11 +346,11 @@ public static class RenameVerifier
 
     // That every restext:// reference resolves and every locale has the same keys, counting only
     // what the rename broke: a problem the module had before isn't its doing.
-    private static IEnumerable<VerificationFailure> RestextChecks(ModuleSource old, ModuleSource renamed, CanonicalForm oldForm)
+    private static IEnumerable<VerificationFailure> RestextChecks(RenameMap map, ModuleSource old, ModuleSource renamed, CanonicalForm oldForm)
     {
         var (oldUnresolved, oldMissing) = RestextProblems(old);
         var (unresolved, missing) = RestextProblems(renamed);
-        var had = oldUnresolved.Select(oldForm.Text).ToHashSet(StringComparer.Ordinal);
+        var had = oldUnresolved.Select(oldForm.Text).Concat(map.DeletedFrom(old.Id, DeletedKind.Key)).ToHashSet(StringComparer.Ordinal); // A deleted key still used is an old-name failure.
         foreach (var key in unresolved.Where(k => !had.Contains(k)).Order(StringComparer.Ordinal))
         {
             yield return new(RestextReference, $"{renamed.Id}: restext://{key} doesn't resolve in every locale.");

@@ -22,7 +22,7 @@ public enum TraceAspect
 /// <param name="Locale">The locale replayed.</param>
 /// <param name="Seed">The walk's seed, or <see langword="null"/> for a passage rendered alone.</param>
 /// <param name="Step">The step in the walk (0 is the first passage shown), or <see langword="null"/> for a passage rendered alone.</param>
-/// <param name="PassageId">The passage the replay was showing.</param>
+/// <param name="PassageId">The passage the replay was showing, by its recorded ID.</param>
 /// <param name="Aspect">What differs.</param>
 /// <param name="Recorded">The trace's text.</param>
 /// <param name="Replayed">The replay's text.</param>
@@ -197,17 +197,22 @@ public static class TraceReplayer
                 case TraceEntry.Step when _loaded is not null && !_walkFailed && _walk is not null:
                     _steps++;
                     var render = _walk.Session.CurrentRender;
-                    _ = Compare(TraceAspect.Output, entry.Output ?? "", PlayerView.Output(render, _names), render.PassageId) &&
-                        Compare(TraceAspect.State, entry.State ?? "", PlayerView.State(_walk.Session.Variables, _names), render.PassageId);
+                    _ = Compare(TraceAspect.Output, Recorded(entry.Output, isState: false), PlayerView.Output(render, _names), _names.Passage(render.PassageId)) &&
+                        Compare(TraceAspect.State, Recorded(entry.State, isState: true), PlayerView.State(_walk.Session.Variables, _names), _names.Passage(render.PassageId));
                     break;
                 case TraceEntry.Choice when _loaded is not null && !_walkFailed && _walk is not null:
                     TakeChoice(entry);
                     break;
                 case TraceEntry.Passage when _loaded is not null:
+                    if (_names.CurrentPassage(entry.PassageId ?? throw Malformed(entry)) is not { } passageId)
+                    {
+                        break; // deleted since
+                    }
+
                     _passages++;
-                    var replayed = TraceRecorder.RenderAlone(_loaded, entry.PassageId ?? throw Malformed(entry), _names);
+                    var replayed = TraceRecorder.RenderAlone(_loaded, passageId, _names);
                     _ = Compare(TraceAspect.Output, Text(entry), Text(replayed), entry.PassageId, alone: true) &&
-                        Compare(TraceAspect.State, entry.State ?? "", replayed.State ?? "", entry.PassageId, alone: true);
+                        Compare(TraceAspect.State, Recorded(entry.State, isState: true), replayed.State ?? "", entry.PassageId, alone: true);
                     break;
                 case TraceEntry.LocaleStart or TraceEntry.WalkStart or TraceEntry.Step or TraceEntry.Choice or TraceEntry.Passage:
                     break; // the locale or walk already failed: nothing more to compare in it
@@ -260,8 +265,8 @@ public static class TraceReplayer
         private void TakeChoice(TraceEntry entry)
         {
             var id = entry.Action ?? throw Malformed(entry);
-            var passageId = _walk!.Session.CurrentRender.PassageId;
-            var choice = _walk.Choices().FirstOrDefault(c => c.Id == id);
+            var passageId = _names.Passage(_walk!.Session.CurrentRender.PassageId);
+            var choice = _walk.Choices().FirstOrDefault(c => _names.ActionId(c.Id) == id);
             if (choice is null)
             {
                 // Even an expected difference ends the walk here: there's no choice to follow.
@@ -304,7 +309,9 @@ public static class TraceReplayer
             return false;
         }
 
-        private static string Text(TraceEntry passage) => passage.Error is { } error ? "THROWS " + error : passage.Output ?? "";
+        private string Text(TraceEntry passage) => passage.Error is { } error ? "THROWS " + error : Recorded(passage.Output, isState: false);
+
+        private string Recorded(string? text, bool isState) => PlayerView.WithoutDeleted(text ?? "", isState, _names);
 
         private static InvalidDataException Malformed(TraceEntry entry) => new($"Malformed trace entry of kind '{entry.Kind}'.");
     }

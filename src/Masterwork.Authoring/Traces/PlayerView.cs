@@ -17,13 +17,15 @@ namespace Masterwork.Authoring.Traces;
 /// </summary>
 internal static class PlayerView
 {
+    private const string StateHeading = "state";
+
     private static readonly JsonSerializerOptions Json = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     /// <summary>
     /// Every public property of the render, recursively, minus the deferred logic it carries: a
     /// link's <c>onclick</c> and a popup's <c>onclose</c> nodes, which hold variable names and show
-    /// their effect in the next render. An unevaluated <c>${…}</c> target, an unfilled timeline label and
-    /// an input's variable are printed through the translation; a popup's sandbox is printed as state.
+    /// their effect in the next render. An unevaluated <c>${…}</c> target, an unfilled timeline label, a
+    /// passage's ID and an input's variable are printed through the translation; a popup's sandbox is printed as state.
     /// </summary>
     public static string Output(PassageRenderResult render, NameTranslation names)
     {
@@ -38,6 +40,38 @@ internal static class PlayerView
         var state = new StringBuilder();
         WriteState(state, 0, variables, names);
         return state.ToString();
+    }
+
+    /// <summary>
+    /// Recorded text without the lines of the variables the replay's maps deleted, in the state itself or in a popup's
+    /// sandbox in the output.
+    /// </summary>
+    public static string WithoutDeleted(string recorded, bool isState, NameTranslation names)
+    {
+        if (!names.DeletesVariables)
+        {
+            return recorded;
+        }
+
+        var kept = new StringBuilder(recorded.Length);
+        var state = isState ? 0 : int.MaxValue; // how far the state's lines are indented
+        foreach (var line in recorded.Split('\n').SkipLast(1))
+        {
+            var content = line.TrimStart(' ');
+            var indent = line.Length - content.Length;
+            if (indent < state && !isState)
+            {
+                state = content is StateHeading || content.EndsWith(": " + StateHeading, StringComparison.Ordinal) ? indent + 2 : int.MaxValue;
+            }
+            else if (indent == state && content.IndexOf(" = ", StringComparison.Ordinal) is > 0 and var end && names.IsDeletedVariable(content[..end]))
+            {
+                continue;
+            }
+
+            kept.Append(line).Append('\n');
+        }
+
+        return kept.ToString();
     }
 
     /// <summary>An exception as a trace records it: its type and its message, names translated.</summary>
@@ -87,7 +121,7 @@ internal static class PlayerView
                 Line(output, depth, prefix + Value(story, null, names));
                 return;
             case VariableStore store:
-                Line(output, depth, prefix + "state");
+                Line(output, depth, prefix + StateHeading);
                 WriteState(output, depth + 1, store.SessionSnapshot(), names);
                 return;
             case IEnumerable items:
@@ -121,6 +155,14 @@ internal static class PlayerView
             {
                 propertyValue = names.InExpression(name);
             }
+            else if (propertyValue is string id && NamesPassage(value, property.Name) && !id.StartsWith("${", StringComparison.Ordinal))
+            {
+                propertyValue = names.Passage(id);
+            }
+            else if (propertyValue is string action && value is RenderedAction && property.Name == nameof(RenderedAction.Id))
+            {
+                propertyValue = names.ActionId(action);
+            }
             else if (propertyValue is string target && property.Name is nameof(RenderedLink.Target) or nameof(PassageRenderResult.PendingGoto) &&
                      target.StartsWith("${", StringComparison.Ordinal) && target.EndsWith('}'))
             {
@@ -136,6 +178,12 @@ internal static class PlayerView
         }
     }
 
+    // An input option's value may be one too: it's stored as it is.
+    private static bool NamesPassage(object owner, string property) => (owner, property) is
+        (PassageRenderResult, nameof(PassageRenderResult.PassageId) or nameof(PassageRenderResult.PendingGoto)) or
+        (RenderedLink or RenderedPopup, nameof(RenderedLink.Target)) or
+        (RenderedInputOption, nameof(RenderedInputOption.Value));
+
     private static bool IsDeferredLogic(Type type) =>
         typeof(Node).IsAssignableFrom(type) || typeof(IEnumerable<Node>).IsAssignableFrom(type);
 
@@ -143,7 +191,7 @@ internal static class PlayerView
     public static string Value(StoryValue value, VarDef? type, NameTranslation names) => value switch
     {
         StoryValue.IntVal i => i.Value.ToString(CultureInfo.InvariantCulture),
-        StoryValue.StringVal s => Quote(s.Value),
+        StoryValue.StringVal s => Quote(names.Passage(s.Value)),
         StoryValue.BoolVal b => b.Value ? "true" : "false",
         StoryValue.ArrayVal a => "[" + string.Join(", ", a.Items.Select(i => Value(i, type?.ItemType, names))) + "]",
         StoryValue.RecordVal r => Members(r.Properties.Select(p => (type?.Fields is null ? p.Key : names.Field(type.TypeName!, p.Key), Value(p.Value, type?.Fields?.GetValueOrDefault(p.Key), names)))),

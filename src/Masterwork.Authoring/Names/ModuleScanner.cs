@@ -11,6 +11,26 @@ namespace Masterwork.Authoring.Names;
 /// <param name="InPreview">Found in a generated restext preview comment rather than in the content itself.</param>
 internal readonly record struct VariableSite(string Path, int Start, string Name, bool InPreview);
 
+/// <summary>What a <see cref="PassageSite"/> is.</summary>
+internal enum PassageSiteKind
+{
+    /// <summary>A passage's own <c>passage_id:</c>.</summary>
+    Definition,
+
+    /// <summary>A field that names a passage: a <c>target:</c>, the manifest's <c>entry:</c> and so on.</summary>
+    Reference,
+
+    /// <summary>A word in a computed <c>target:</c>.</summary>
+    TargetWord,
+
+    /// <summary>A word anywhere else, which may or may not mean the passage of the same name.</summary>
+    Word,
+}
+
+/// <summary>A passage's ID, or a word that would be one if a passage had that ID, at an offset in a module file.</summary>
+/// <param name="InPreview">Found in a generated restext preview comment rather than in the content itself.</param>
+internal readonly record struct PassageSite(string Path, int Start, string Name, PassageSiteKind Kind, bool InPreview = false);
+
 /// <summary>A hand-written comment at an offset in a module file.</summary>
 internal readonly record struct CommentText(string Path, int Start, string Text);
 
@@ -21,6 +41,9 @@ internal sealed class ModuleScan(string moduleId)
 
     /// <summary>Every place a variable is named: declared, assigned, bound or read.</summary>
     public List<VariableSite> Variables { get; } = [];
+
+    /// <summary>Every place a passage is named, and every word that could name one: a string literal, a <c>match:</c> pattern and so on.</summary>
+    public List<PassageSite> Passages { get; } = [];
 
     public List<UnparsedValue> Unparsed { get; } = [];
 
@@ -36,12 +59,16 @@ internal sealed class ModuleScan(string moduleId)
     /// <summary>The names of the types and record fields the module declares or uses as a type.</summary>
     public HashSet<string> TypeAndFieldNames { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>The IDs of the passages the module has.</summary>
+    public HashSet<string> PassageIds() =>
+        Passages.Where(p => p.Kind == PassageSiteKind.Definition).Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
+
     /// <summary>The variable names the module's content uses, previews aside.</summary>
     public HashSet<string> VariableNames() =>
         Variables.Where(v => !v.InPreview).Select(v => v.Name).ToHashSet(StringComparer.Ordinal);
 }
 
-/// <summary>Finds where variable names and restext keys appear in a module's source.</summary>
+/// <summary>Finds where variable names, passage IDs and restext keys appear in a module's source.</summary>
 internal static partial class ModuleScanner
 {
     public static ModuleScan Scan(ModuleSource module)
@@ -52,7 +79,7 @@ internal static partial class ModuleScanner
             var role = FileRoles.Of(file.Path);
             switch (role)
             {
-                case FileRole.Passage or FileRole.Variables or FileRole.Manifest:
+                case FileRole.Passage or FileRole.Variables or FileRole.Manifest or FileRole.PassageTest or FileRole.Project:
                     ScanYaml(scan, file, role);
                     break;
                 case FileRole.Restext:
@@ -127,9 +154,16 @@ internal static partial class ModuleScanner
             return;
         }
 
+        var visited = new HashSet<long>();
         var seen = new HashSet<long>();
-        foreach (var (node, scalarRole) in documents.SelectMany(d => YamlValues.Walk(d, role)))
+        foreach (var scalar in documents.SelectMany(d => YamlValues.Walk(d, role)))
         {
+            var (node, scalarRole) = scalar;
+            if (visited.Add(node.Start.Index))
+            {
+                AddPassageSites(scan, file, scalar);
+            }
+
             if (scalarRole is ScalarRole.TypeName or ScalarRole.FieldDeclaration)
             {
                 scan.TypeAndFieldNames.Add(node.Value ?? "");
@@ -171,6 +205,49 @@ internal static partial class ModuleScanner
         ScanYamlComments(scan, file);
     }
 
+    private static void AddPassageSites(ModuleScan scan, SourceFile file, ClassifiedScalar scalar)
+    {
+        var value = scalar.Node.Value ?? "";
+        List<NameAt> words;
+        try
+        {
+            words = scalar.Role == ScalarRole.PassageId ? [new NameAt(0, value)] : WordsIn(scalar.Role, value);
+        }
+        catch (ExprParseException)
+        {
+            return; // Reported when variables are looked for.
+        }
+
+        if (scalar.IsWord && value.Length > 0)
+        {
+            words.Add(new NameAt(0, value));
+        }
+
+        if (words.Count == 0 || ScalarOffsets.Map(file.Text, scalar.Node) is not { } offsets)
+        {
+            return;
+        }
+
+        var kind = scalar.Role != ScalarRole.PassageId ? scalar.Field == "target" ? PassageSiteKind.TargetWord : PassageSiteKind.Word
+            : scalar.Field == "passage_id" ? PassageSiteKind.Definition
+            : PassageSiteKind.Reference;
+        AddPassageSites(scan, file, words, w => offsets[w.Start], kind);
+    }
+
+    // One not spelled out in the file as it is, because of an escape in it, is left out. If the map renames it,
+    // the comparison after the rename finds it unchanged.
+    private static void AddPassageSites(ModuleScan scan, SourceFile file, List<NameAt> words, Func<NameAt, int> offset, PassageSiteKind kind, bool inPreview = false) =>
+        scan.Passages.AddRange(words.Where(w => IsSpelledAt(file, offset(w), w.Name)).Select(w => new PassageSite(file.Path, offset(w), w.Name, kind, inPreview)));
+
+    private static List<NameAt> WordsIn(ScalarRole role, string value) => role switch
+    {
+        ScalarRole.VariableName when IsPath(value) => ValueNames.WordsInExpression(value),
+        ScalarRole.Expression => ValueNames.WordsInExpression(value),
+        ScalarRole.WrappedExpression => ValueNames.WordsInExpression(value[2..^1]).Select(w => w with { Start = w.Start + 2 }).ToList(),
+        ScalarRole.Template => ValueNames.WordsInTemplate(value),
+        _ => [],
+    };
+
     private static void ScanYamlComments(ModuleScan scan, SourceFile file)
     {
         var scanner = new Scanner(new StringReader(file.Text), skipComments: false);
@@ -208,6 +285,7 @@ internal static partial class ModuleScanner
         {
             var names = ValueNames.InTemplate(text.Value);
             scan.Variables.AddRange(Locate(file, names, n => start + text.Index + n.Start, inPreview: true) ?? []);
+            AddPassageSites(scan, file, ValueNames.WordsInTemplate(text.Value), w => start + text.Index + w.Start, PassageSiteKind.Word, inPreview: true);
         }
         catch (ExprParseException)
         {
@@ -230,10 +308,12 @@ internal static partial class ModuleScanner
             {
                 scan.DefinedKeys.Add(line[..eq]);
                 var value = line[(eq + 1)..];
+                var valueStart = lineStart + eq + 1;
                 try
                 {
                     var names = ValueNames.InTemplate(value);
-                    scan.Variables.AddRange(Locate(file, names, n => lineStart + eq + 1 + n.Start, inPreview: false)!);
+                    scan.Variables.AddRange(Locate(file, names, n => valueStart + n.Start, inPreview: false)!);
+                    AddPassageSites(scan, file, ValueNames.WordsInTemplate(value), w => valueStart + w.Start, PassageSiteKind.Word);
                 }
                 catch (ExprParseException ex)
                 {
@@ -271,6 +351,7 @@ internal static partial class ModuleScanner
                 }
 
                 scan.Variables.AddRange(sites);
+                AddPassageSites(scan, file, ValueNames.WordsInTemplate(s.Value), w => s.Offsets[w.Start], PassageSiteKind.Word);
             }
             catch (ExprParseException ex)
             {
@@ -287,8 +368,7 @@ internal static partial class ModuleScanner
         foreach (var name in names)
         {
             var start = offset(name);
-            if (start + name.Name.Length > file.Text.Length ||
-                string.CompareOrdinal(file.Text, start, name.Name, 0, name.Name.Length) != 0)
+            if (!IsSpelledAt(file, start, name.Name))
             {
                 return null;
             }
@@ -298,6 +378,9 @@ internal static partial class ModuleScanner
 
         return sites;
     }
+
+    private static bool IsSpelledAt(SourceFile file, int start, string name) =>
+        start + name.Length <= file.Text.Length && string.CompareOrdinal(file.Text, start, name, 0, name.Length) == 0;
 
     private static SourceLocation Location(ModuleScan scan, SourceFile file, int offset) =>
         new(scan.ModuleId, file.Path, LineOf(file.Text, offset));

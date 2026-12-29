@@ -24,6 +24,12 @@ internal enum FileRole
     /// </summary>
     History,
 
+    /// <summary>A passage test (<c>*.mwtest.yaml</c>): restext keys, and the passages it starts on, goes to and expects.</summary>
+    PassageTest,
+
+    /// <summary>The project file (<c>*.mwproj</c>): restext keys, and the words a check's <c>literals:</c> allows.</summary>
+    Project,
+
     /// <summary>Any other YAML file, such as an allowlist: restext keys only.</summary>
     OtherYaml,
 
@@ -47,7 +53,9 @@ internal static class FileRoles
             : path == "_variables.yaml" || (path.StartsWith("variables/", StringComparison.Ordinal) && name.EndsWith(".yaml", StringComparison.Ordinal)) ? FileRole.Variables
             : path == "manifest.yaml" ? FileRole.Manifest
             : name.EndsWith(".restext", StringComparison.Ordinal) ? FileRole.Restext
-            : name.EndsWith(".yaml", StringComparison.Ordinal) || name.EndsWith(".yml", StringComparison.Ordinal) || name.EndsWith(".mwproj", StringComparison.Ordinal) ? FileRole.OtherYaml
+            : name.EndsWith(".mwtest.yaml", StringComparison.Ordinal) ? FileRole.PassageTest
+            : name.EndsWith(".mwproj", StringComparison.Ordinal) ? FileRole.Project
+            : name.EndsWith(".yaml", StringComparison.Ordinal) || name.EndsWith(".yml", StringComparison.Ordinal) ? FileRole.OtherYaml
             : FileRole.OtherText;
     }
 }

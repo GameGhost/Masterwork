@@ -76,13 +76,20 @@ public sealed class ModuleSource
         return new ModuleSource(Id, files.Values, Directory);
     }
 
-    /// <summary>Writes the files of this module that differ from <paramref name="original"/> to <see cref="Directory"/>.</summary>
+    /// <summary>Writes the files of this module that differ from <paramref name="original"/> to <see cref="Directory"/>, and
+    /// deletes those of <paramref name="original"/> that this module doesn't have.</summary>
     /// <returns>The paths written.</returns>
     public IReadOnlyList<string> WriteChanges(ModuleSource original)
     {
         if (Directory.Length == 0)
         {
             throw new InvalidOperationException($"Module {Id} has no directory to write to.");
+        }
+
+        // Deleted first: on a file system that ignores case, a new name may differ from the old one only in case.
+        foreach (var path in original.Files.Keys.Where(p => !Files.ContainsKey(p)))
+        {
+            File.Delete(Path.Combine(Directory, path));
         }
 
         var written = new List<string>();

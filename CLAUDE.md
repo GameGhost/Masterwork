@@ -360,7 +360,7 @@ Keep these files updated as the project evolves:
 - `docs/module-project.md` — the project file (`.mwproj`), every module check with its default and options, `suppress:`, and the `check` command
 - `docs/passage-tests.md` — the `test` command: the `*.mwtest.yaml` format, how a test names links, popups and draws, and what fails one
 - `docs/naming-convention.md` — the naming convention for restext keys, variables, types and logic values, written for module authors, and which parts of it the naming checks enforce
-- `docs/renames.md` — the `rename` command: the rename-map format, where names are renamed, and the verification checks; and the `record`/`replay` behaviour check and its workflow
+- `docs/renames.md` — the `rename` command: the rename-map format, where names are renamed, deletions, and the verification checks; and the `record`/`replay` behaviour check and its workflow
 - `docs/adr/` — architecture decision records; add one when a hard-to-reverse, non-obvious trade-off is made
 - `CLAUDE.md` — this file; update when architecture decisions change
 

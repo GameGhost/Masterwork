@@ -139,6 +139,78 @@ public class TraceReplayTests
         Assert.True(report.Passed, string.Join("\n", report.Differences));
     }
 
+    // A hub reached by name, by a computed target and through a variable, with a layout's link drawn around it, a popup
+    // and a passage nothing reaches.
+    private static ModuleSource HubFixture() => Fixture(
+        ("_variables.yaml", "variables:\n  round: 'int'\n  townname: 'string'\n  luck: 'int'\n  Market_next: 'string'\n  unused: 'int'\n"),
+        ("layouts/narration.mws.yaml", "format: 'mws/0.6'\nlayout_id: 'narration'\nfooter:\n- type: 'link'\n  label: 'Hall'\n  target: 'Hall'\n"),
+        ("passages/market.mws.yaml", """
+            format: 'mws/0.6'
+            passage_id: 'Market'
+            layout: 'narration'
+            nodes:
+            - type: 'assign'
+              var: 'Market_next'
+              expr: 'luck > 2 ? "Hall" : "Start"'
+            - type: 'input'
+              label: 'Next'
+              var: 'Market_next'
+              options:
+              - value: 'Hall'
+                label: 'Hall'
+            - type: 'text'
+              value: '{Market_next == "Hall" ? "The hall is open" : "Closed"}'
+            - type: 'link'
+              label: 'On'
+              target: '${Market_next}'
+            """),
+        ("passages/Old Note.mws.yaml", "format: 'mws/0.6'\npassage_id: 'Old Note'\nlayout: 'narration'\nnodes:\n- type: 'text'\n  value: 'restext://Note_001'\n- type: 'assign'\n  var: 'unused'\n  expr: '1'\n"),
+        ("passages/broken.mws.yaml", "format: 'mws/0.6'\npassage_id: 'Broken'\ncheck_progress: 'Hall'\nlayout: 'narration'\n"),
+        ("en-US.restext", "Start_001=Round {round}\nHall_001=Welcome\nNote_001=Note\n"),
+        ("fr.restext", "Start_001=Tour {round}\nHall_001=Bienvenue\nNote_001=Note\n"));
+
+    [Fact]
+    public void Replay_OfARenamedHubAndADeletedPassage_Passes()
+    {
+        var trace = Record(HubFixture());
+        var map = RenameMap.Parse(
+            "passages:\n  Hall: Gen1_Hall_R1_Hub\n  Broken: Gen1_Broken\n  Old Note: ~\nkeys:\n  Hall_001: Gen1_Hall_R1_Hub_Text\n  Note_001: ~\n" +
+            "variables:\n  Market_next: Gen1_Market_next\n  unused: ~\n", "01-test.yaml");
+        var renamed = Rename(map, HubFixture());
+
+        var report = Replay(trace, renamed, NameTranslation.BackThrough([map], ModuleId));
+
+        Assert.True(report.Passed, string.Join("\n", report.Differences));
+        Assert.Equal(2 * 4, report.PassagesCompared);
+        Assert.Contains("\"Hall_chrome_footer_link_0\"", trace.Replace("\\\"", "\""));
+        Assert.False(Replay(trace, renamed).Passed);
+    }
+
+    [Fact]
+    public void Replay_ThroughADeletionAfterARename_FollowsTheNameThatWasRecorded()
+    {
+        var trace = Record(HubFixture());
+        var first = RenameMap.Parse("passages:\n  Old Note: Shared_Note\n  Hall: Hub\nvariables:\n  unused: spare\n", "01.yaml");
+        var second = RenameMap.Parse("passages:\n  Shared_Note: ~\n  Hub: Gen1_Hub\nkeys:\n  Note_001: ~\nvariables:\n  spare: ~\n", "02.yaml");
+        var renamed = Rename(second, Rename(first, HubFixture()));
+
+        var report = Replay(trace, renamed, NameTranslation.BackThrough([first, second], ModuleId));
+
+        Assert.True(report.Passed, string.Join("\n", report.Differences));
+    }
+
+    [Fact]
+    public void Replay_OfADeletionThatLeftItsVariable_Fails()
+    {
+        var trace = Record(HubFixture());
+        var map = RenameMap.Parse("passages:\n  Old Note: ~\nkeys:\n  Note_001: ~\nvariables:\n  unused: ~\n", "01-test.yaml");
+        var kept = Rename(map, HubFixture()).WithFiles([HubFixture().Files["_variables.yaml"]]);
+
+        var report = Replay(trace, kept, NameTranslation.BackThrough([map], ModuleId));
+
+        Assert.Contains(report.Differences, d => d.ReplayedLine.Trim() == "unused = 0");
+    }
+
     [Fact]
     public void Replay_PlaysTheAssetPacksTheModuleDependsOn()
     {

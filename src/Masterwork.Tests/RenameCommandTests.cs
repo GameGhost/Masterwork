@@ -86,6 +86,38 @@ public sealed class RenameCommandTests : IDisposable
     }
 
     [Fact]
+    public void Run_MovesAndDeletesFiles_AndReverseBringsBackOnlyTheRenames()
+    {
+        Write(_module, "passages/b.mws.yaml", "passage_id: 'B'\n");
+        Write(_module, "passages/a.md", "A note.\n");
+        var map = Write(_root, "map.yaml", "passages:\n  A: a\n  B: ~\n");
+
+        var (exit, output, _) = Run(map, _module);
+
+        Assert.Equal((RenameCommand.ExitPassed, ""), (exit, exit == 0 ? "" : output));
+        Assert.Equal(["a.md", "a.mws.yaml"], Directory.GetFiles(Path.Combine(_module, "passages")).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        Assert.StartsWith("\ufeff# ../.source/Atow.cs:1\n---\npassage_id: 'a'\n", Encoding.UTF8.GetString(File.ReadAllBytes(Path.Combine(_module, "passages/a.mws.yaml"))));
+        Assert.Contains("Deleted 1 passage files", output);
+
+        (exit, output, _) = Run(map, _module, "--reverse");
+        Assert.Equal(RenameCommand.ExitPassed, exit);
+        Assert.Contains("the 1 names it deletes can't be brought back", output);
+        Assert.Contains("passage_id: 'A'", File.ReadAllText(Path.Combine(_module, "passages/A.mws.yaml")));
+    }
+
+    [Fact]
+    public void Run_ReportsTextRenamedOutsideATarget()
+    {
+        Write(_module, "passages/b.mws.yaml", "passage_id: 'B'\nnodes:\n- type: 'assign'\n  var: 'round'\n  expr: '\"A\"'\n");
+        var map = Write(_root, "map.yaml", "passages:\n  A: Hub\n");
+
+        var (_, output, _) = Run(map, _module, "--dry-run");
+
+        Assert.Contains("1 texts outside a target", output);
+        Assert.Contains("passages/b.mws.yaml:5: 'A' is now 'Hub'", output);
+    }
+
+    [Fact]
     public void Run_RefusesBadArguments()
     {
         Assert.Equal(RenameCommand.ExitUsage, Run(Path.Combine(_root, "missing.yaml"), _module).Exit);
