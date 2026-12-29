@@ -167,7 +167,15 @@ Scenarios download from inside the app (**New Game**).
 
 ## 4. Companion release — Masterwork-Modules
 
-Only needed if module content changed since the last module release. From `Masterwork-Modules`:
+Only needed if module content changed since the last module release.
+
+First run the play check on every module ([passage-tests.md](passage-tests.md#the-play-check)). It must exit 0:
+
+```powershell
+dotnet run -c Release --project src\Masterwork.ModulePacker -- playcheck ..\Masterwork-Modules
+```
+
+Then, from `Masterwork-Modules`:
 
 ```powershell
 # Content signing — the release bundles must be signed, or players get an "unsigned content"

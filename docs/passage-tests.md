@@ -201,5 +201,82 @@ A key the module doesn't have, or whose text is blank, fails the test.
 ## What else fails a test
 
 - An error in the module, such as an unknown passage or variable.
-- Reading a map with an unset key (`playerName[mayor]` while `mayor` is `''`). In a game that gives an
-  empty value and a warning, so a missing name doesn't stop play. In a test it's a mistake to fix.
+- Any warning the engine logs. In a game it carries on past these; in a test they're a mistake to fix:
+  - reading a map with an unset key (`playerName[mayor]` while `mayor` is `''`), which gives an empty value
+  - an `include_passage` whose target doesn't exist, which includes nothing
+  - an `input` for a variable or field that isn't declared, which takes text
+
+## The play check
+
+`playcheck` shows that modules play through without errors. It runs each module's passage tests, then
+plays the module by random walks in every locale. Run it on every module before a release, and on a
+module when finishing a round of changes to it.
+
+```powershell
+dotnet run -c Release --project src/Masterwork.ModulePacker -- playcheck ../Masterwork-Modules
+dotnet run -c Release --project src/Masterwork.ModulePacker -- playcheck <module-directory> [asset-pack-directory ...]
+```
+
+Give it modules and the asset packs they depend on, or a folder that holds them. Voice packs are
+ignored.
+
+| Option | Effect |
+|---|---|
+| `--walks <n>` | Random walks per locale, default 200. More of them reach rarer passages. |
+| `--max-steps <n>` | The most choices one walk makes, default 400. |
+| `--seed <n>` | Plays only the walk with this seed, and no passage tests, to repeat a failure. |
+
+| Exit code | Meaning |
+|---|---|
+| 0 | Every module passed |
+| 1 | Something failed |
+| 2 | Bad arguments, or a file that can't be read, a passage test file with a mistake in it included |
+
+### Walks
+
+Walk `n` plays a new game with seed `n`, for the module's draws and for the walk's own choices. It
+fills inputs as `record`'s walks do ([renames.md](renames.md)): the first option, the lowest number,
+an unchecked box, and `P1`, `P2`, … for text.
+
+Unlike `record`'s, it presses only what the app would let a player press. A popup without a label
+opens by itself, an open popup covers what's behind it, and one without an `okay:` can't be accepted.
+On each screen it takes everything once before it repeats anything, so it soon moves on. `record`
+doesn't follow these rules, so the same seed gives a different walk there.
+
+### What fails
+
+| Failure | When |
+|---|---|
+| Passage test | As with `test` |
+| Exception | The module throws, or passages go to each other without ever showing a screen. The walk ends there. |
+| Engine warning | The engine logs a warning (see [What else fails a test](#what-else-fails-a-test)). The walk goes on. |
+| Dead end | A screen has no way forward and isn't an ending. The walk ends there. |
+| Locales part | The same walk takes other passages in another locale than in the first one |
+
+**An ending is a link or popup that leads to `app::gameover`**, by its `target:` or a `goto` it runs. A
+module has no other way to end a game. Any other screen has to lead to another one: by a link or an `okay:` with a `target:`, or by a
+`goto` in an `onclick:` or `onclose:`, through whatever popups that takes. A `goto` under a condition
+counts, but 200 choices on one screen without leaving it are a dead end too.
+
+### The report
+
+Each different failure is listed once, with the locales, how many walks ran into it, and the steps of
+the shortest one from the start of a new game:
+
+```text
+renegade.fear_of_the_unknown: 1 failure in en-US, fr. 0 of 0 passage tests passed; 400 walks made 89756 choices, and 380 reached an ending.
+  dead end at JunkPalaceMeet: nothing on the screen leads to another one
+    In en-US, fr, on 20 of 400 walks. The shortest is seed 89 in en-US, after 145 steps:
+      1. Setup_01_PlayerCountSelect: follow "2 Players" (link_0)
+      …
+      145. JunkPalaceSignIn: follow "P1" (link_0)
+    Repeat: playcheck "fear-of-the-unknown" "mwf-common-assets" --seed 89
+```
+
+A step names the passage it's taken in, what is entered and pressed, and the action's ID in its
+render. The `Repeat:` line plays the same walk again. That holds for the same module and tools: a
+change to either can send the same seed another way.
+
+Reachable passages that no walk or test reached are listed too, as information. Reachable means what
+the `unreachable-passage` check means by it, so a passage behind a condition that is never true is
+listed. Write a passage test for one that matters.

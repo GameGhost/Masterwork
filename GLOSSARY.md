@@ -120,6 +120,14 @@ _Avoid_: refactor, no-op change, cosmetic change
 A scripted check of a module's logic: it sets up the state and the outcome of each random draw it cares about, plays one or more passages by taking the links and popups they show, and checks what is shown and stored along the way. It runs in every language the module ships.
 _Avoid_: unit test, walkthrough, scenario test
 
+**Play check**:
+Playing modules through automatically, by their passage tests and by random walks in every language, to show that nothing fails and no screen is a dead end.
+_Avoid_: smoke test, soak test, fuzzing
+
+**Dead end**:
+A screen with no way forward that isn't an ending.
+_Avoid_: stuck screen, softlock
+
 **Module check**:
 One rule run over a module's source, such as "numbered keys only in runs". The module turns each check on and gives it a severity. A passage can suppress named checks for itself.
 _Avoid_: analyzer, lint, rule

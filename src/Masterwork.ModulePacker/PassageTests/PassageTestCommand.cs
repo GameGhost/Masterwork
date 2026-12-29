@@ -49,7 +49,7 @@ public static class PassageTestCommand
             stdout.WriteLine(failure);
         }
 
-        var failed = report.Failures.DistinctBy(f => (f.File, f.Test)).Count();
+        var failed = report.FailedTests;
         stdout.WriteLine(report.Tests == 0
             ? $"{module.Id}: no passage tests."
             : $"{module.Id}: {report.Tests - failed} of {report.Tests} passage tests passed in {string.Join(", ", report.Locales)}.");

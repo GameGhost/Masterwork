@@ -8,12 +8,13 @@ namespace Masterwork.Authoring.Traces;
 /// <summary>
 /// One walk through a module: a <see cref="GameSession"/> with the fixed policy a recording and its
 /// replay share, so the same choices fill the same inputs the same way.
+/// The play check walks with it too.
 /// </summary>
-internal sealed class Playthrough(LoadedModule module, int seed)
+internal sealed class Playthrough(LoadedModule module, int seed, EngineWarnings? warnings = null)
 {
     private int _textInputs;
 
-    public GameSession Session { get; } = new(module, seed);
+    public GameSession Session { get; } = warnings?.Start(module, seed) ?? new GameSession(module, seed);
 
     /// <summary>
     /// What the player can choose now: each link that goes somewhere or does something, and each
@@ -33,7 +34,14 @@ internal sealed class Playthrough(LoadedModule module, int seed)
     /// <returns>The exception taking it threw, or <see langword="null"/>.</returns>
     public Exception? Choose(RenderedAction choice)
     {
-        FillInputs(Session.CurrentRender.Actions);
+        FillInputs();
+        return Take(choice);
+    }
+
+    /// <summary>Takes <paramref name="choice"/> with the inputs as they are.</summary>
+    /// <returns>The exception taking it threw, or <see langword="null"/>.</returns>
+    public Exception? Take(RenderedAction choice)
+    {
         try
         {
             if (choice is RenderedPopup)
@@ -72,6 +80,9 @@ internal sealed class Playthrough(LoadedModule module, int seed)
             }
         }
     }
+
+    /// <summary>Fills every showing input by the fixed policy.</summary>
+    public void FillInputs() => FillInputs(Session.CurrentRender.Actions);
 
     // The first option of a choice, the lowest allowed number (2 when there's no minimum, a usual
     // player count), an unchecked box, and P1, P2, … for text, counted per walk.

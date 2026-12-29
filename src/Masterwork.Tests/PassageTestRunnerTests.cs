@@ -315,6 +315,11 @@ public sealed class PassageTestRunnerTests
         Assert.Contains(expected, Found($"start: Well\ndraws: {{ {pin} }}\nsteps:\n- expect: {{ passage: Well }}"));
 
     [Fact]
+    public void AnyOtherEngineWarning_FailsTheTest() =>
+        Assert.Contains("'Missing' does not exist; nothing was inlined", Found("start: End\nsteps:\n- expect: { passage: End }",
+            ("passages/End.mws.yaml", End + "\n- { type: 'include_passage', target: 'Missing' }")));
+
+    [Fact]
     public void ReadingAMapWithAnUnsetKey_FailsTheTest_ButNotWhenOnlyTheTestReadsIt()
     {
         var reading = Hub.Replace("if: 'mayor != \"\"'", "if: 'true'");

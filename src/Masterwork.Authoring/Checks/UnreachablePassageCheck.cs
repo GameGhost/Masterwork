@@ -30,21 +30,34 @@ public sealed class UnreachablePassageCheck : IModuleCheck
                 "The module has no start: its manifest's entry: names no passage it has, and no passage is tagged Begins-Here. So no passage can be reached.")];
         }
 
-        // A value counts once a passage that assigns it is reached, which can lead to more passages.
-        var reached = new HashSet<string>(StringComparer.Ordinal) { start };
         var lost = new Issues();
-        for (var before = 0; before < reached.Count;)
-        {
-            before = reached.Count;
-            Follow(module, reached, lost);
-        }
-
+        var reached = From(start, module, lost);
         return lost.All.Count > 0 ? lost.All
             : from passage in passages.Values
               where !reached.Contains(passage.Id!)
               select new CheckIssue(passage.File, passage.IdLine,
                   $"'{passage.Id}' can't be reached from the module's start, '{start}'. Link to it, delete it, or suppress this check in it if it's kept on purpose.",
                   passage.Id);
+    }
+
+    /// <summary>The passages the module's start can lead to, or <see langword="null"/> when that can't be worked out.</summary>
+    internal static IReadOnlySet<string>? Reachable(ModuleCheckContext module)
+    {
+        var lost = new Issues();
+        return new PassageTargets(module).First is { } start && From(start, module, lost) is var reached && lost.All.Count == 0 ? reached : null;
+    }
+
+    // A value counts once a passage that assigns it is reached, which can lead to more passages.
+    private static HashSet<string> From(string start, ModuleCheckContext module, Issues lost)
+    {
+        var reached = new HashSet<string>(StringComparer.Ordinal) { start };
+        for (var before = 0; before < reached.Count;)
+        {
+            before = reached.Count;
+            Follow(module, reached, lost);
+        }
+
+        return reached;
     }
 
     // Adds every passage the reached ones, and the layouts drawn around them, lead to. Targets that could lead

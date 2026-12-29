@@ -5,7 +5,6 @@ using Masterwork.Engine;
 using Masterwork.Engine.Expressions;
 using Masterwork.Engine.Rendering;
 using Masterwork.ModuleFormat;
-using Microsoft.Extensions.Logging;
 using YamlDotNet.RepresentationModel;
 
 namespace Masterwork.Authoring.PassageTests;
@@ -23,7 +22,7 @@ internal sealed class PassageTestRun
     private readonly string _locale;
     private readonly TestValues _values;
     private readonly PinnedDraws _draws;
-    private readonly UnsetKeyLog _unsetKeys = new();
+    private readonly EngineWarnings _warnings = new();
     private readonly List<PassageTestFailure> _failures = [];
 
     // Popups that display by themselves close when accepted, though the render still holds them.
@@ -98,8 +97,8 @@ internal sealed class PassageTestRun
             variables[name] = WithName(name, () => _values.Read(value, _values.Declared(name), _values.StartingValues[name]));
         }
 
-        _session = new GameSession(_module, MasterSeed, variables, _test.Start, logger: _unsetKeys, draws: _draws);
-        FailOnUnsetKeys();
+        _session = _warnings.Start(_module, MasterSeed, variables, _test.Start, _draws);
+        FailOnWarnings();
     }
 
     private void Take(TestStep step)
@@ -192,7 +191,7 @@ internal sealed class PassageTestRun
             _closedPopups.Add(match.Action.Id);
         }
 
-        FailOnUnsetKeys();
+        FailOnWarnings();
     }
 
     // As the app does, an input with options starts on the one its variable already holds.
@@ -208,9 +207,9 @@ internal sealed class PassageTestRun
         }
     }
 
-    private void FailOnUnsetKeys()
+    private void FailOnWarnings()
     {
-        foreach (var warning in _unsetKeys.TakeAll())
+        foreach (var warning in _warnings.TakeAll())
         {
             Fail(warning);
         }
@@ -280,7 +279,7 @@ internal sealed class PassageTestRun
         }
 
         // The test's own texts can read a map by a role nobody holds, which says nothing about the module.
-        _unsetKeys.TakeAll();
+        _warnings.TakeAll();
     }
 
     // One expectation that can't be read doesn't hide the others.
@@ -464,31 +463,6 @@ internal sealed class PassageTestRun
         catch (TestValueException ex) when (!ex.Message.StartsWith(variable, StringComparison.Ordinal))
         {
             throw new TestValueException($"{variable}: {ex.Message}");
-        }
-    }
-
-    /// <summary>Keeps the engine's warnings about a map read with an unset key, and drops everything else it logs.</summary>
-    private sealed class UnsetKeyLog : ILogger<GameSession>
-    {
-        private readonly List<string> _warnings = [];
-
-        public List<string> TakeAll()
-        {
-            var warnings = _warnings.Distinct(StringComparer.Ordinal).ToList();
-            _warnings.Clear();
-            return warnings;
-        }
-
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => logLevel == LogLevel.Warning;
-
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
-        {
-            if (eventId == ExpressionEvaluator.UnsetMapKey)
-            {
-                _warnings.Add(formatter(state, exception));
-            }
         }
     }
 }
