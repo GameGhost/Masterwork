@@ -139,20 +139,20 @@ public class AssetPackPackageTests
         {
             var bytes = AssetPackPackage.WriteToBytes(dir);
             var seen = new List<AssetPackPackageEntryKind>();
-            var lastProgress = (Done: 0, Total: 0);
+            var progress = new RecordingProgress<(int Done, int Total)>();
 
             await AssetPackPackage.ExtractEntriesAsync(bytes, entry =>
             {
                 seen.Add(entry.Kind);
                 return ValueTask.CompletedTask;
-            }, new Progress<(int Done, int Total)>(p => lastProgress = p));
+            }, progress);
 
             Assert.Contains(AssetPackPackageEntryKind.Manifest, seen);
             Assert.Contains(AssetPackPackageEntryKind.Variables, seen);
             Assert.Contains(AssetPackPackageEntryKind.Restext, seen);
             Assert.Contains(AssetPackPackageEntryKind.Layout, seen);
             Assert.Contains(AssetPackPackageEntryKind.Asset, seen);
-            Assert.Equal(lastProgress.Total, lastProgress.Done);
+            Assert.Equal((seen.Count, seen.Count), progress.Reports[^1]);
         }
         finally
         {

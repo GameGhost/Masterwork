@@ -49,15 +49,11 @@ public class ModuleHasherTests
     public async Task ComputeHashAsync_ReportsProgressFromZeroToTotalBytes()
     {
         var bytes = new byte[2 * 1024 * 1024 + 5];
-        var reports = new List<(int Done, int Total)>();
-        var progress = new Progress<(int Done, int Total)>(reports.Add);
+        var progress = new RecordingProgress<(int Done, int Total)>();
 
         await ModuleHasher.ComputeHashAsync(bytes, progress);
-        // Progress<T> posts back through the captured SynchronizationContext — xunit's default
-        // context has no special draining, but Progress<T> without one invokes synchronously, so no
-        // extra wait is needed here for the reports list to be fully populated.
 
-        Assert.Equal((0, bytes.Length), reports[0]);
-        Assert.Equal((bytes.Length, bytes.Length), reports[^1]);
+        Assert.Equal((0, bytes.Length), progress.Reports[0]);
+        Assert.Equal((bytes.Length, bytes.Length), progress.Reports[^1]);
     }
 }

@@ -267,8 +267,7 @@ public class ModulePackageTests
             var expected = ModulePackage.ReadFromBytes(bytes);
 
             var entries = new List<ModulePackageEntry>();
-            var progressReports = new List<(int Done, int Total)>();
-            var progress = new Progress<(int Done, int Total)>(p => progressReports.Add(p));
+            var progress = new RecordingProgress<(int Done, int Total)>();
 
             await ModulePackage.ExtractEntriesAsync(bytes, entry =>
             {
@@ -292,9 +291,9 @@ public class ModulePackageTests
 
             // Progress is reported at least once at the start (0 done) and once at the end (all done),
             // and the reported total matches how many entries the zip actually contains.
-            Assert.NotEmpty(progressReports);
-            Assert.Equal(0, progressReports[0].Done);
-            var finalReport = progressReports[^1];
+            Assert.NotEmpty(progress.Reports);
+            Assert.Equal(0, progress.Reports[0].Done);
+            var finalReport = progress.Reports[^1];
             Assert.Equal(finalReport.Total, finalReport.Done);
         }
         finally
