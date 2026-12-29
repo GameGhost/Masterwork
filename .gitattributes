@@ -1,8 +1,3 @@
-* text=auto
-
-*.cs text eol=crlf
-*.csproj text eol=crlf
-*.slnx text eol=crlf
-*.sln text eol=crlf
-*.json text eol=crlf
-*.editorconfig text eol=crlf
+# LF everywhere, on every platform: tests compare text from C# raw strings, which take the line
+# endings of the source file. .editorconfig says the same to editors.
+* text=auto eol=lf

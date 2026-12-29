@@ -317,7 +317,7 @@ partial class Program
             yaml = InjectSentinelComments(yaml);
             yaml = InjectSourceComments(yaml, passage, relSourcePath);
             yaml = RestextPreviews.Regenerate(yaml, FindEntry);
-            File.WriteAllText(outPath, yaml.Replace("\n", "\r\n"), Encoding.UTF8);
+            File.WriteAllText(outPath, yaml, Encoding.UTF8);
         }
 
         report.PrintSummary();
