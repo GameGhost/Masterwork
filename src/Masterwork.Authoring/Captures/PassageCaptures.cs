@@ -66,6 +66,11 @@ public static class PassageCaptures
         try
         {
             var session = new GameSession(module, MasterSeed, new TestValues(module).Given(capture.Vars), capture.Start);
+            if (session.CurrentRender.PassageId is var shown && shown != capture.Start)
+            {
+                throw new TestValueException($"it goes on to {shown} from this state");
+            }
+
             var popups = session.CurrentRender.Actions.OfType<RenderedPopup>().ToList();
             var covered = popups.Any(p => p.AutoDisplay);
             var trigger = capture.Popup is { } popup ? Trigger(popup, popups, covered) : null;

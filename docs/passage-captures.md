@@ -21,7 +21,8 @@ module from its source as it is now, so nothing needs building or packing first.
 Microsoft Edge, or Chrome with `--browser chrome`.
 
 The images and `index.html` go in `artifacts/captures/<module id>/`, which git ignores, or in the `--out`
-directory. Never commit them. A new run writes over the last one, so give `--out` to keep both and compare.
+directory. Never commit them. A new run writes over the last one, so give `--out` to keep both and compare. It
+doesn't delete images, so those of passages no longer listed stay in the directory, off the page.
 
 | Exit code | Meaning |
 |---|---|
@@ -48,7 +49,7 @@ captures:
 | Field | Required | Description |
 |---|---|---|
 | `name` | yes | What the capture shows, unique in its file |
-| `start` | yes | The passage to open |
+| `start` | yes | The passage to open. One that goes on to another passage (`goto`) from the listed state is a failure |
 | `vars` | no | Variables to set before the passage renders, as in a passage test ([Values](passage-tests.md#values)). Any other starts at its declared default |
 | `popup` | no | A popup to open first, by the restext key of its label |
 

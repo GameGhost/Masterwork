@@ -84,6 +84,7 @@ public sealed class PassageCaptureTests
     [InlineData("start: Hall, vars: { visitz: 1 }", "visitz isn't a declared variable")]
     [InlineData("start: Hall, vars: { visits: 'many' }", "visits: 'many' isn't a whole number")]
     [InlineData("start: Broken", "zero")]
+    [InlineData("start: Gate", "goes on to Yard")]
     [InlineData("start: Hall, vars: { ready: true }, popup: Hall_Setup", "no popup labelled Hall_Setup")]
     [InlineData("start: Hall, popup: Hall_Vote", "covers it")]
     [InlineData("start: Yard, popup: Hall_Vote", "2 popups labelled Hall_Vote")]
@@ -148,6 +149,7 @@ public sealed class PassageCaptureTests
         ["passages/Yard.mws.yaml"] = "format: 'mws/0.6'\npassage_id: 'Yard'\nlayout: 'narration'\nnodes:\n" + string.Concat(new[] { "setup", "prompt" }.Select(layout =>
             $"- {{ type: 'popup', layout: '{layout}', label: 'restext://Hall_Vote', okay: 'restext://Hall_SetupOkay', content: [{{ type: 'text', value: 'restext://Hall_Setup' }}] }}\n")),
         ["passages/Broken.mws.yaml"] = "format: 'mws/0.6'\npassage_id: 'Broken'\nlayout: 'narration'\nnodes:\n- { type: 'assign', var: 'visits', expr: '1 / visits' }\n",
+        ["passages/Gate.mws.yaml"] = "format: 'mws/0.6'\npassage_id: 'Gate'\nlayout: 'narration'\nnodes:\n- { type: 'goto', target: 'Yard' }\n",
         ["town.mwcaptures.yaml"] = $"format: 'mwcaptures/0.1'\ncaptures:\n{captures}\n",
     }.Select(f => new SourceFile(f.Key, f.Value)));
 }

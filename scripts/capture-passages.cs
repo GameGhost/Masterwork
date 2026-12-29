@@ -9,7 +9,7 @@
 //
 // Every passage is opened as a player would resume it: the module is packed from its source and uploaded
 // on Manage Modules, and a save that has just reached the passage is put in the browser's storage and
-// resumed on Continue. So the app needs nothing of its own for this.
+// resumed on Continue.
 
 using System.Collections.Concurrent;
 using System.Diagnostics;
@@ -139,12 +139,26 @@ async Task CaptureAllAsync(IBrowser browser, string url, Size size)
         ServiceWorkers = ServiceWorkerPolicy.Block,
     });
     var tab = await context.NewPageAsync();
-    await InstallAsync(tab);
+    try
+    {
+        await InstallAsync(tab);
+    }
+    catch (Exception ex) when (ex is CaptureException or PlaywrightException or TimeoutException)
+    {
+        foreach (var (i, _) in captures.Index())
+        {
+            shots[(i, size.Id)] = new Shot([], $"The module wasn't installed: {ex.Message}");
+        }
+
+        return;
+    }
+
     Console.WriteLine($"{clock.Elapsed.TotalSeconds,5:0.0}s installed {size.Id}");
 
     // The language the app is running in, or null when it has to be loaded again: starting it takes far
     // longer than anything else here, so that's done once per locale.
     string? running = null;
+    var tabFailed = false;
     foreach (var (i, capture) in captures.Index().OrderBy(c => c.Item.Locale, StringComparer.Ordinal))
     {
         Shot shot;
@@ -153,6 +167,14 @@ async Task CaptureAllAsync(IBrowser browser, string url, Size size)
             if (capture.Save is null)
             {
                 throw new CaptureException(capture.Error!);
+            }
+
+            if (tabFailed)
+            {
+                // Whatever went wrong stays behind with its tab.
+                await tab.CloseAsync();
+                tab = await context.NewPageAsync();
+                tabFailed = false;
             }
 
             var isRunning = running == capture.Locale;
@@ -165,6 +187,7 @@ async Task CaptureAllAsync(IBrowser browser, string url, Size size)
         catch (Exception ex) when (ex is CaptureException or PlaywrightException or TimeoutException)
         {
             shot = new Shot([], ex.Message);
+            tabFailed |= capture.Save is not null;
         }
 
         shots[(i, size.Id)] = shot;
@@ -186,7 +209,7 @@ async Task InstallAsync(IPage tab)
     await installed.Or(refused).First.WaitForAsync(new() { Timeout = 120_000 });
     if (await installed.CountAsync() == 0)
     {
-        throw new InvalidOperationException($"The app didn't install the module: {await refused.First.InnerTextAsync()}");
+        throw new CaptureException(await refused.First.InnerTextAsync());
     }
 }
 
@@ -199,10 +222,15 @@ async Task OpenAsync(IPage tab, PassageCapture capture, bool isRunning)
         await tab.Locator(".mws-dialog .mws-quit-button").ClickAsync();
         await tab.Locator(".mws-main-menu").WaitForAsync();
     }
+    else
+    {
+        // A file of the site's, so that its storage can be written with no app running to write there too.
+        await tab.GotoAsync("/_content/theme/theme.css");
+    }
 
     // Through the app's own stores, starting empty: an earlier capture's autosave would be newer than this
-    // save, and the app would ask about it. Importing the save on Continue instead would race the page,
-    // which reads the installed modules in the background and shows nothing when it has them.
+    // save, and the app would ask about it. Not through Import on Continue, which does nothing until the page
+    // has read the installed modules, and the page shows no sign of when it has.
     await tab.EvaluateAsync("localStorage.clear()");
     var storage = new TabStorage(tab);
     await new LocalStorageAppSettingsStore(storage).SaveAsync(AppSettings.Default with
@@ -274,7 +302,7 @@ async Task<IReadOnlyList<string>> ScreenshotsAsync(IPage tab, string name)
         });
         files.Add(file);
     }
-    while (files.Count < 12 && await tab.EvaluateAsync<bool>("""
+    while (await tab.EvaluateAsync<bool>("""
         () => {
             const root = [...document.querySelectorAll('.mws-popup-overlay')].pop() ?? document.querySelector('.mws-passage');
             const scroller = [document.scrollingElement, root, ...root.querySelectorAll('*')].find(e =>
@@ -372,7 +400,7 @@ sealed record Size(string Id, string Label, int Width, int Height, float Scale, 
 /// <summary>The images of one capture, top to bottom, or why it failed.</summary>
 sealed record Shot(IReadOnlyList<string> Files, string? Error);
 
-/// <summary>The app didn't open a passage; the message is what it showed.</summary>
+/// <summary>The app didn't install the module or open a passage; the message is what it showed.</summary>
 sealed class CaptureException(string message) : Exception(message);
 
 /// <summary>A tab's local storage, for the app's own stores to write to.</summary>
