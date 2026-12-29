@@ -191,8 +191,10 @@ public static partial class ModulePackage
         }
     }
 
-    /// <summary>Zips an extractor-output-shaped directory (passages + <c>_variables.yaml</c> + one or more <c>{locale}.restext</c> files at its root, plus <c>manifest.yaml</c> and an optional <c>assets/</c> folder) into <c>.mwm</c> bytes. Excludes <c>.source/</c> (a module's own copy of the CC BY-NC-SA Cradle source it was extracted from — never distributable), a root <c>README.md</c>, a root <c>VIEW-REQUIREMENTS.md</c>, a leftover <see cref="RetiredLogicLintAllowlist"/>, any <c>*.mwproj</c> project file, and any <c>*.mwtest.yaml</c> passage tests — none belong in a distributable bundle.</summary>
-    public static byte[] WriteToBytes(string sourceDirectory)
+    /// <summary>Zips an extractor-output-shaped directory (passages + <c>_variables.yaml</c> + one or more <c>{locale}.restext</c> files at its root, plus <c>manifest.yaml</c> and an optional <c>assets/</c> folder) into <c>.mwm</c> bytes. Excludes <c>.source/</c> (a module's own copy of the CC BY-NC-SA Cradle source it was extracted from — never distributable), markdown other than a root licence or notice, a leftover <see cref="RetiredLogicLintAllowlist"/>, any <c>*.mwproj</c> project file, and any <c>*.mwtest.yaml</c> passage tests — none belong in a distributable bundle.</summary>
+    /// <param name="sourceDirectory">The module's directory.</param>
+    /// <param name="includeMarkdown">Whether to pack a markdown file, by its path relative to the module, that would otherwise be left out: what the module's project file includes.</param>
+    public static byte[] WriteToBytes(string sourceDirectory, Func<string, bool>? includeMarkdown = null)
     {
         using var stream = new MemoryStream();
         using (var archive = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
@@ -200,7 +202,7 @@ public static partial class ModulePackage
             foreach (var file in Directory.EnumerateFiles(sourceDirectory, "*", SearchOption.AllDirectories))
             {
                 var relativeName = Path.GetRelativePath(sourceDirectory, file).Replace('\\', '/');
-                if (IsExcludedFromPackage(relativeName))
+                if (IsExcludedFromPackage(relativeName, includeMarkdown))
                 {
                     continue;
                 }
@@ -218,15 +220,30 @@ public static partial class ModulePackage
     /// <summary>The ending of a passage test file's name. Passage tests stay with a module's source and are never packed.</summary>
     public const string PassageTestExtension = ".mwtest.yaml";
 
-    /// <summary>Whether a file at <paramref name="relativeName"/> (relative to a module or asset-pack directory, <c>/</c>-separated) stays out of a packed bundle. Shared by both packers.</summary>
-    internal static bool IsExcludedFromPackage(string relativeName)
+    // Packed by convention, from the root of a bundle only.
+    private static readonly string[] PackedMarkdown = ["LICENSE.md", "LICENCE.md", "NOTICE.md"];
+
+    /// <summary>
+    /// Whether a file at <paramref name="relativeName"/> (relative to a module or asset-pack directory,
+    /// <c>/</c>-separated) stays out of a packed bundle. Shared by both packers. Markdown is notes for the
+    /// designers, so every <c>*.md</c> stays out except a licence or notice at the root and what
+    /// <paramref name="includeMarkdown"/> accepts, which is never asked about <c>.source/</c>.
+    /// </summary>
+    internal static bool IsExcludedFromPackage(string relativeName, Func<string, bool>? includeMarkdown = null)
     {
         var separatorIndex = relativeName.IndexOf('/');
         var firstSegment = separatorIndex < 0 ? relativeName : relativeName[..separatorIndex];
-        return firstSegment.Equals(".source", StringComparison.OrdinalIgnoreCase) ||
-               relativeName.Equals("README.md", StringComparison.OrdinalIgnoreCase) ||
-               relativeName.Equals("VIEW-REQUIREMENTS.md", StringComparison.OrdinalIgnoreCase) ||
-               relativeName.Equals(RetiredLogicLintAllowlist, StringComparison.OrdinalIgnoreCase) ||
+        if (firstSegment.Equals(".source", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (relativeName.EndsWith(".md", StringComparison.OrdinalIgnoreCase))
+        {
+            return !PackedMarkdown.Contains(relativeName, StringComparer.OrdinalIgnoreCase) && includeMarkdown?.Invoke(relativeName) != true;
+        }
+
+        return relativeName.Equals(RetiredLogicLintAllowlist, StringComparison.OrdinalIgnoreCase) ||
                relativeName.EndsWith(PassageTestExtension, StringComparison.OrdinalIgnoreCase) ||
                relativeName.EndsWith(".mwproj", StringComparison.OrdinalIgnoreCase);
     }
@@ -243,7 +260,7 @@ public static partial class ModulePackage
     /// alone rather than key-merged. Used for manual-install testing of a module without also
     /// installing its dependencies separately — not the format modules ship in for real.
     /// </summary>
-    public static byte[] WriteStandaloneToBytes(string moduleSourceDirectory, IReadOnlyList<string> assetPackSourceDirectories)
+    public static byte[] WriteStandaloneToBytes(string moduleSourceDirectory, IReadOnlyList<string> assetPackSourceDirectories, Func<string, bool>? includeMarkdown = null)
     {
         var manifestPath = Path.Combine(moduleSourceDirectory, "manifest.yaml");
         var manifestYaml = File.Exists(manifestPath) ? File.ReadAllText(manifestPath) : null;
@@ -259,7 +276,7 @@ public static partial class ModulePackage
             foreach (var file in Directory.EnumerateFiles(moduleSourceDirectory, "*", SearchOption.AllDirectories))
             {
                 var relativeName = Path.GetRelativePath(moduleSourceDirectory, file).Replace('\\', '/');
-                if (IsExcludedFromPackage(relativeName))
+                if (IsExcludedFromPackage(relativeName, includeMarkdown))
                 {
                     continue;
                 }
@@ -294,6 +311,11 @@ public static partial class ModulePackage
                     foreach (var file in Directory.EnumerateFiles(sourceDir, "*", SearchOption.AllDirectories))
                     {
                         var relativeName = $"{subfolder}/{Path.GetRelativePath(sourceDir, file).Replace('\\', '/')}";
+                        if (IsExcludedFromPackage(relativeName))
+                        {
+                            continue;
+                        }
+
                         if (!writtenPaths.Add(relativeName))
                         {
                             continue; // the module's own file at this path wins

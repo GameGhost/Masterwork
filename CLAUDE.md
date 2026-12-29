@@ -357,7 +357,7 @@ Keep these files updated as the project evolves:
 - `docs/extractor.md` — extractor usage and pipeline description
 - `docs/engine.md` — session/timeline model, seeded randomness, and the popup sandbox-transaction mechanism (GameSession/VariableStore/SessionPrng)
 - `docs/translation-checks.md` — the `checktranslation` command: every check id, per-locale rules, the term-base format and the JSON report
-- `docs/module-project.md` — the project file (`.mwproj`), every module check with its default and options, `suppress:`, and the `check` and `previews` commands
+- `docs/module-project.md` — the project file (`.mwproj`), every module check with its default and options, `suppress:`, which markdown is packed (`pack:`), and the `check` and `previews` commands
 - `docs/passage-tests.md` — the `test` command: the `*.mwtest.yaml` format, how a test names links, popups and draws, and what fails one
 - `docs/naming-convention.md` — the naming convention for passages, restext keys, variables, types, logic values and seed keys, written for module authors, and which parts of it the naming checks enforce
 - `docs/renames.md` — the `rename` command: the rename-map format, where names are renamed, deletions, and the verification checks; and the `record`/`replay` behaviour check and its workflow

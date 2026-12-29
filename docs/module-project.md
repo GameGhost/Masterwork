@@ -1,7 +1,7 @@
 # Module project file and module checks
 
-A module's **project file** holds its design-time configuration: for now, which **module checks** it
-runs and how strictly. A module check is one rule run over a module's source, such as "numbered keys
+A module's **project file** holds its design-time configuration: which **module checks** it
+runs and how strictly, and which markdown files are packed with it. A module check is one rule run over a module's source, such as "numbered keys
 only in runs". The engine never reads the project file, and the packer never packs it, so it's
 specified here rather than in the MWS spec (`docs/mws-format-latest.md`).
 
@@ -32,6 +32,7 @@ checks:
 |---|---|---|
 | `format` | yes | Always `mwproj/0.1`. A file with any other value, or none, is an error and is otherwise ignored. |
 | `checks` | no | Maps each check id to a severity, or to a map with `severity:` (optional, defaulting to the check's own), `options:` (a mapping, whose fields each check documents), or both. A check the file doesn't name runs at its default with no options. |
+| `pack` | no | A map with `include:`, a list of the markdown files to pack, by path or pattern. See [Markdown and packing](#markdown-and-packing). |
 
 Severities are `off`, `warning` and `error`, written in lower case:
 
@@ -49,8 +50,37 @@ What's wrong with the project file is reported as a `project-file` finding:
 |---|---|
 | More than one `*.mwproj`, YAML that doesn't parse, a missing or unknown `format`, or `checks:` that isn't a mapping | error; every check runs at its default |
 | A severity that isn't `off`, `warning` or `error`, or `options:` that isn't a mapping | error; that check runs at its default |
+| `pack:` that isn't a mapping, or `include:` that isn't a list of paths | error; nothing is packed until it's fixed |
 | A check id no check has | warning; the entry is ignored |
-| An unknown field, at the top or in a check's map | warning; the field is ignored |
+| An unknown field, at the top, in a check's map or in `pack:` | warning; the field is ignored |
+
+## Markdown and packing
+
+A module can keep **module notes** beside its source: markdown for its designers, about the module or
+about one passage. Any `*.md` in the module is a note. They're found rather than listed, and `notes/` is the usual
+folder but not a required one. A note about one passage sits next to it under the same name,
+`passages/Hall.md` for `passages/Hall.mws.yaml`, and [the `rename` command](renames.md) moves it with
+the passage.
+
+The packer leaves every `*.md` out of the bundle, in any folder, except `LICENSE.md`, `LICENCE.md` and
+`NOTICE.md` at the root. `pack:` adds others:
+
+```yaml
+pack:
+  include:
+  - 'docs/credits.md'      # a path
+  - 'docs/thanks/*.md'     # or a pattern
+```
+
+- Paths are relative to the module, with `/` separators, and case doesn't matter.
+- `*` and `?` match within one folder or file name. `**` matches across folders, so `docs/**/*.md` is every
+  `.md` under `docs/`. A folder's name alone matches nothing.
+- `include:` only adds markdown. `.source/`, the project file and passage tests are never packed, whatever a
+  pattern matches.
+- An entry that matches nothing isn't reported, so check the bundle after adding one.
+
+Asset packs and voice packs have no project file, so they follow the convention only. A standalone bundle takes
+no markdown from its asset packs.
 
 ## The checks
 
@@ -67,6 +97,7 @@ What's wrong with the project file is reported as a `project-file` finding:
 | `unreachable-passage` | warning | none | A passage that nothing leads to from the module's start. |
 | `duplicate-seed-key` | error | none | A seed key used by more than one random call. |
 | `stale-preview` | warning | none | A generated preview comment that points at the wrong restext line or shows the wrong text. |
+| `orphan-note` | warning | none | A markdown note in the passages folder that matches no passage. |
 | `passage-id-key-form` | error | none | A passage ID that isn't a valid restext key. |
 | `passage-file-name` | error | none | A passage file not named `<PassageId>.mws.yaml`. |
 | `passage-key-role` | warning | none | A passage key whose passage ID isn't followed by a role word. |
@@ -312,6 +343,14 @@ The extractor and the [`previews` command](#regenerating-previews) put a comment
 that shows its value and links to its line. The check reports one that points at the wrong line, shows the wrong text, or
 isn't above a reference to that key. A reference with no preview isn't reported. Run the command to put them
 right.
+
+### `orphan-note`
+
+A markdown file directly in the passages folder, or the overrides folder, is a note about the passage it's named
+after. The check reports one that matches no passage, usually because the passage was renamed or deleted
+by hand. A note matches when its name is the ID of a passage the module loads, case included, or the name of a
+passage file beside it. Markdown anywhere else isn't checked, and neither is a module that keeps
+its passages at its root, since its README sits there too. No passage can suppress a finding.
 
 ### The naming checks
 

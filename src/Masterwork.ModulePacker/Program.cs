@@ -1,4 +1,6 @@
 using System.Security.Cryptography.X509Certificates;
+using Masterwork.Authoring;
+using Masterwork.Authoring.Checks;
 using Masterwork.ModuleFormat;
 using Masterwork.ModulePacker;
 using Masterwork.ModulePacker.Checks;
@@ -313,6 +315,7 @@ if (!Directory.Exists(sourceDir))
 }
 
 var assetPackDirs = args[3..];
+Func<string, bool>? includeMarkdown = null;
 if (mode is "module" or "standalone")
 {
     foreach (var dir in assetPackDirs)
@@ -329,6 +332,11 @@ if (mode is "module" or "standalone")
         if (!CheckCommand.PackGate(sourceDir, assetPackDirs, Console.Error))
         {
             return 1;
+        }
+
+        if (ProjectFile.Of(ModuleSource.Load(sourceDir)) is { } project)
+        {
+            includeMarkdown = project.Packs;
         }
     }
     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
@@ -406,7 +414,7 @@ switch (mode)
         break;
 
     case "module":
-        bytes = ModulePackage.WriteToBytes(sourceDir);
+        bytes = ModulePackage.WriteToBytes(sourceDir, includeMarkdown);
         break;
 
     case "standalone":
@@ -416,7 +424,7 @@ switch (mode)
             return 1;
         }
 
-        bytes = ModulePackage.WriteStandaloneToBytes(sourceDir, assetPackDirs);
+        bytes = ModulePackage.WriteStandaloneToBytes(sourceDir, assetPackDirs, includeMarkdown);
         break;
 
     default:

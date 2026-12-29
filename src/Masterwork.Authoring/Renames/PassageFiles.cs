@@ -14,7 +14,7 @@ internal sealed record PassageFile(string Path, string PassageId, string? NewPat
 internal static partial class PassageFiles
 {
     internal const string PassageExtension = ".mws.yaml";
-    private const string NoteExtension = ".md";
+    internal const string NoteExtension = ".md";
 
     /// <summary>The files of the passages that <paramref name="map"/> renames in or deletes from a module.</summary>
     public static List<PassageFile> Of(RenameMap map, ModuleSource module, ModuleScan scan)

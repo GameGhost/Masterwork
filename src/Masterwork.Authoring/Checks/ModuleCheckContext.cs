@@ -110,6 +110,9 @@ public sealed class ModuleCheckContext
     /// <summary>The module's passages as it loads them.</summary>
     public IEnumerable<ModuleDocument> Passages => Documents.Where(d => d.Kind == DocumentKind.Passage);
 
+    /// <summary>The folders passages load from: the passages folder, empty for the module root, and the overrides folder.</summary>
+    internal IReadOnlyList<string> PassageFolders { get; private set; } = [];
+
     /// <summary>The module's passages by id.</summary>
     internal IReadOnlyDictionary<string, ModuleDocument> PassagesById => _byId.Value;
 
@@ -129,6 +132,8 @@ public sealed class ModuleCheckContext
             // Without a passages folder the app reads passages from the module root.
             passagesFolder = "";
         }
+
+        PassageFolders = [passagesFolder, overridesFolder];
 
         var documents = new List<ModuleDocument>();
         if (manifest is not null)
@@ -278,7 +283,7 @@ public sealed class ModuleCheckContext
         return roots;
     }
 
-    private static bool InFolder(string path, string folder, string extension)
+    internal static bool InFolder(string path, string folder, string extension)
     {
         var prefix = folder.Length == 0 ? "" : folder.TrimEnd('/') + "/";
         return path.StartsWith(prefix, StringComparison.Ordinal) && path.IndexOf('/', prefix.Length) < 0 &&

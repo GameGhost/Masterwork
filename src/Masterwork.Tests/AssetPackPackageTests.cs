@@ -77,8 +77,7 @@ public class AssetPackPackageTests
             using var archive = new System.IO.Compression.ZipArchive(stream, System.IO.Compression.ZipArchiveMode.Read);
             Assert.DoesNotContain(archive.Entries, e => e.FullName.StartsWith(".source/", StringComparison.OrdinalIgnoreCase));
             Assert.DoesNotContain(archive.Entries, e => e.FullName.Equals("README.md", StringComparison.OrdinalIgnoreCase));
-            // Only a root README is excluded; content under assets/ is packed whatever its name.
-            Assert.Contains(archive.Entries, e => e.FullName.Equals("assets/README.md", StringComparison.OrdinalIgnoreCase));
+            Assert.DoesNotContain(archive.Entries, e => e.FullName.Equals("assets/README.md", StringComparison.OrdinalIgnoreCase));
             Assert.Contains(archive.Entries, e => e.FullName.Equals("manifest.yaml", StringComparison.OrdinalIgnoreCase));
         }
         finally

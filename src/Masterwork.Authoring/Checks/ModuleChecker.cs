@@ -110,7 +110,7 @@ public static class ModuleChecker
     // The settings of the module's one project file, or none (the defaults) when it has none or more than one.
     private static IReadOnlyDictionary<string, CheckSetting> ReadProjectFile(ModuleSource module, HashSet<string> known, List<CheckFinding> findings)
     {
-        var projectFiles = module.Files.Values.Where(f => ProjectFile.IsProjectFile(f.Path)).ToList();
+        var projectFiles = ProjectFile.FilesOf(module);
         switch (projectFiles.Count)
         {
             case 0:

@@ -22,6 +22,7 @@ public static class ModuleChecks
         new DuplicateSeedKeyCheck(),
         new PassageIdKeyFormCheck(),
         new PassageFileNameCheck(),
+        new OrphanNoteCheck(),
         new StalePreviewCheck(),
     ];
 }

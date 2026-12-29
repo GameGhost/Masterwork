@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using YamlDotNet.Core;
 using YamlDotNet.RepresentationModel;
 
@@ -13,7 +14,7 @@ public sealed record CheckSetting(CheckSeverity? Severity, YamlMappingNode Optio
 /// A module's project file (<c>&lt;module-dir&gt;.mwproj</c> at its root): its design-time
 /// configuration, kept with its source and never packed. Specified in <c>docs/module-project.md</c>.
 /// </summary>
-public sealed class ProjectFile
+public sealed partial class ProjectFile
 {
     /// <summary>The value of the file's <c>format:</c> field.</summary>
     public const string Format = "mwproj/0.1";
@@ -21,10 +22,11 @@ public sealed class ProjectFile
     /// <summary>The extension that marks a file as a project file.</summary>
     public const string Extension = ".mwproj";
 
-    private ProjectFile(string path, IReadOnlyDictionary<string, CheckSetting> checks, IReadOnlyList<CheckFinding> problems)
+    private ProjectFile(string path, IReadOnlyDictionary<string, CheckSetting> checks, IReadOnlyList<string> packIncludes, IReadOnlyList<CheckFinding> problems)
     {
         Path = path;
         Checks = checks;
+        PackIncludes = packIncludes;
         Problems = problems;
     }
 
@@ -34,11 +36,27 @@ public sealed class ProjectFile
     /// <summary>The checks it configures, by id.</summary>
     public IReadOnlyDictionary<string, CheckSetting> Checks { get; }
 
+    /// <summary>The paths and patterns under <c>pack: include:</c>: the markdown it packs beyond the convention.</summary>
+    public IReadOnlyList<string> PackIncludes { get; }
+
     /// <summary>
     /// What's wrong with the file itself, as <see cref="ModuleChecker.ProjectFileCheck"/> findings. An
     /// entry that can't be read is left out of <see cref="Checks"/>, so its check keeps its defaults.
     /// </summary>
     public IReadOnlyList<CheckFinding> Problems { get; }
+
+    /// <summary>The module's project file, or null when it has none, or more than one.</summary>
+    public static ProjectFile? Of(ModuleSource module) =>
+        FilesOf(module) is [var file] ? Parse(file.Path, file.Text) : null;
+
+    /// <summary>
+    /// Whether <see cref="PackIncludes"/> names the file at <paramref name="path"/>, relative to the module,
+    /// ignoring case. <c>*</c> and <c>?</c> match within one folder or file name, and <c>**</c> across folders.
+    /// </summary>
+    public bool Packs(string path) => PackIncludes.Any(p => Regex.IsMatch(path, ToRegex(p), RegexOptions.IgnoreCase | RegexOptions.CultureInvariant));
+
+    /// <summary>The files of <paramref name="module"/> that are project files. It may have one.</summary>
+    internal static List<SourceFile> FilesOf(ModuleSource module) => module.Files.Values.Where(f => IsProjectFile(f.Path)).ToList();
 
     /// <summary>Whether <paramref name="path"/>, relative to a module, is a project file: a <c>*.mwproj</c> at its root.</summary>
     public static bool IsProjectFile(string path) =>
@@ -51,6 +69,7 @@ public sealed class ProjectFile
     {
         var problems = new List<CheckFinding>();
         var checks = new Dictionary<string, CheckSetting>(StringComparer.Ordinal);
+        var packIncludes = new List<string>();
         void Problem(CheckSeverity severity, YamlNode? at, string message) =>
             problems.Add(new CheckFinding(ModuleChecker.ProjectFileCheck, severity, path, at is null ? 0 : (int)at.Start.Line, message));
 
@@ -62,13 +81,13 @@ public sealed class ProjectFile
         catch (YamlException ex)
         {
             problems.Add(new CheckFinding(ModuleChecker.ProjectFileCheck, CheckSeverity.Error, path, (int)ex.Start.Line, $"Isn't valid YAML: {ex.Message}"));
-            return new ProjectFile(path, checks, problems);
+            return new ProjectFile(path, checks, packIncludes, problems);
         }
 
         if (stream.Documents.Count == 0 || stream.Documents[0].RootNode is not YamlMappingNode root)
         {
             Problem(CheckSeverity.Error, null, $"Must be a YAML mapping starting with format: '{Format}'.");
-            return new ProjectFile(path, checks, problems);
+            return new ProjectFile(path, checks, packIncludes, problems);
         }
 
         var format = Child(root, "format");
@@ -78,12 +97,12 @@ public sealed class ProjectFile
                 format is YamlScalarNode { Value: { } other }
                     ? $"Has format '{other}'; this version of the tools reads '{Format}'."
                     : $"Has no format: '{Format}'.");
-            return new ProjectFile(path, checks, problems);
+            return new ProjectFile(path, checks, packIncludes, problems);
         }
 
         foreach (var (keyNode, _) in root.Children)
         {
-            if (keyNode is YamlScalarNode { Value: not ("format" or "checks") } unknown)
+            if (keyNode is YamlScalarNode { Value: not ("format" or "checks" or "pack") } unknown)
             {
                 Problem(CheckSeverity.Warning, unknown, $"Has an unknown field '{unknown.Value}', which is ignored.");
             }
@@ -109,8 +128,55 @@ public sealed class ProjectFile
                 break;
         }
 
-        return new ProjectFile(path, checks, problems);
+        if (Child(root, "pack") is { } pack)
+        {
+            ReadPack(pack, packIncludes, Problem);
+        }
+
+        return new ProjectFile(path, checks, packIncludes, problems);
     }
+
+    private static void ReadPack(YamlNode pack, List<string> includes, Action<CheckSeverity, YamlNode?, string> problem)
+    {
+        if (pack is not YamlMappingNode map)
+        {
+            problem(CheckSeverity.Error, pack, "pack: must be a mapping with include:.");
+            return;
+        }
+
+        foreach (var (keyNode, _) in map.Children)
+        {
+            if (keyNode is YamlScalarNode { Value: not "include" } unknown)
+            {
+                problem(CheckSeverity.Warning, unknown, $"pack: has an unknown field '{unknown.Value}', which is ignored.");
+            }
+        }
+
+        if (Child(map, "include") is not { } include)
+        {
+            return;
+        }
+
+        if (include is not YamlSequenceNode list || list.Children.Any(c => c is not YamlScalarNode { Value.Length: > 0 }))
+        {
+            problem(CheckSeverity.Error, include, "pack: include: must be a list of paths or patterns, relative to the module.");
+            return;
+        }
+
+        includes.AddRange(list.Children.Cast<YamlScalarNode>().Select(c => c.Value!));
+    }
+
+    private static string ToRegex(string pattern) =>
+        @"\A" + Wildcard().Replace(Regex.Escape(pattern), m => m.Value switch
+        {
+            @"\*\*/" => "(?:[^/]+/)*",
+            @"\*\*" => ".*",
+            @"\*" => "[^/]*",
+            _ => "[^/]",
+        }) + @"\z";
+
+    [GeneratedRegex(@"\\\*\\\*/|\\\*\\\*|\\\*|\\\?")]
+    private static partial Regex Wildcard();
 
     private static CheckSetting? ReadSetting(YamlNode idNode, string id, YamlNode value, Action<CheckSeverity, YamlNode?, string> problem)
     {
