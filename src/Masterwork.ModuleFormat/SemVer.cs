@@ -21,6 +21,9 @@ public static class SemVer
         return va.Major != vb.Major || va.Minor != vb.Minor;
     }
 
+    /// <summary>True if <paramref name="version"/> can be read as a version, rather than comparing as 0.0.0.</summary>
+    public static bool IsValid(string version) => NuGetVersion.TryParse(version, out _);
+
     // Falls back to 0.0.0 for anything NuGetVersion can't parse, rather than throwing — a module
     // author's malformed version string shouldn't crash the upload flow, just compare as unknown.
     private static NuGetVersion Parse(string version) =>

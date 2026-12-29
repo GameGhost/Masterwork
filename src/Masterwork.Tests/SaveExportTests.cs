@@ -58,4 +58,18 @@ public class SaveExportTests
 
         Assert.Null(RoundTrip(SaveExport.Of(old, Session)).ModuleMetadata);
     }
+
+    [Fact]
+    public void TheAppVersionThatWroteTheSave_SurvivesExportAndImport()
+    {
+        var export = RoundTrip(SaveExport.Of(Autosave with { AppVersion = "1.1.0" }, Session));
+
+        Assert.Equal("1.1.0", export.AppVersion);
+        Assert.Equal("1.1.0", export.ToEntry("imported").AppVersion);
+    }
+
+    // Exporting an old save doesn't rewrite it, so it must not claim this app wrote it.
+    [Fact]
+    public void ASaveWithNoRecordedAppVersion_ExportsWithNone() =>
+        Assert.Null(RoundTrip(SaveExport.Of(Autosave, Session)).AppVersion);
 }

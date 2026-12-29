@@ -1,5 +1,4 @@
 @page "/new-game"
-@using System.Text.Json
 @using Masterwork.App.Shared.Chrome
 @using Masterwork.App.Shared.Resources
 @using Masterwork.App.Shared.Services
@@ -8,6 +7,7 @@
 @using Microsoft.Extensions.Logging
 @inject IModuleStore ModuleStore
 @inject ISaveStore SaveStore
+@inject SaveResumer Resumer
 @inject IAppSettingsStore SettingsStore
 @inject GameSessionState State
 @inject IAudioPlayer AudioPlayer
@@ -161,6 +161,19 @@
                     </div>
                 }
 
+                @if (_resumeError is not null)
+                {
+                    <div class="mws-dialog-overlay">
+                        <div class="mws-dialog mws-dialog--sm">
+                            <h3>@AppStrings.ContinueList_ResumeErrorTitle</h3>
+                            <p>@_resumeError</p>
+                            <div class="mws-dialog-actions">
+                                <ChromeButton class="mws-btn-sm style-btn-brown" OnClick="() => _resumeError = null">@AppStrings.Common_Ok</ChromeButton>
+                            </div>
+                        </div>
+                    </div>
+                }
+
                 <VoicePackPrompt @ref="_voicePrompt" />
                 <LoadingOverlay Show="@_loading" Message="@_loadingMessage" Done="@_loadingDone" Total="@_loadingTotal" />
             </div>
@@ -203,6 +216,7 @@
     // into /play.
     private bool _busy;
     private string? _installError;
+    private string? _resumeError;
 
     // Carousel back/forward + click-to-select scrolling, same "hide the native scrollbar, scroll
     // the selected element into view via JS" technique PauseBar.razor's own timeline scrubber
@@ -476,9 +490,9 @@
             // Whichever save (autosave or named) was actually played most recently wins — a manual
             // save taken after the autosave supersedes it here, same as it does everywhere else now
             // (see Play.razor's Save-and-Quit/Abandon, which both leave the autosave in place, and
-            // ContinueList's own newer-autosave check).
+            // ContinueList's own newer-autosave check). One too old to resume is never offered.
             var saves = await SaveStore.ListAsync();
-            var mostRecent = saves.Where(s => s.ModuleId == module.ModuleId).OrderByDescending(s => s.LastPlayedUtc).FirstOrDefault();
+            var mostRecent = SaveCompatibility.MostRecentReadable(saves, module);
             if (mostRecent is not null)
             {
                 _conflictModule = module;
@@ -509,33 +523,6 @@
             _conflictModule = null;
             _conflictSave = null;
 
-            var json = await SaveStore.LoadAsync(saveEntry.Id);
-            if (json is null)
-            {
-                await StartFreshAsync(module, _selectedLanguage);
-                return;
-            }
-
-            SessionSave? save;
-            try
-            {
-                save = JsonSerializer.Deserialize<SessionSave>(json);
-            }
-            catch (JsonException)
-            {
-                // A save from an incompatible/older save-format revision — treat exactly like no
-                // save existing rather than crashing the app on a stale format the player can't do
-                // anything about (see SnapshotKind's remarks for a concrete example of how this
-                // happens).
-                save = null;
-            }
-
-            if (save is null)
-            {
-                await StartFreshAsync(module, _selectedLanguage);
-                return;
-            }
-
             // The playthrough keeps its own voice language, even when played without narration
             // for now, so resuming asks again while its pack is missing. A save made before voice
             // languages were saved has none, and narration picks one from the settings.
@@ -554,15 +541,14 @@
             _loadingTotal = null;
             try
             {
-                var loaded = await ModuleStore.LoadAsync(module.ModuleId, saveEntry.Language);
-                loaded = await PreloadAssetsAsync(loaded);
-                var session = GameSession.Restore(loaded.Module, save, logger: GameSessionLogger);
-                State.Start(module.ModuleId, module.Version, saveEntry.Language, loaded, session, voice);
-                await StyleInjector.ApplyAsync(loaded.StyleCss);
-                // See MainLayout.SyncThemeMusicAsync's remarks — stopped explicitly rather than
-                // waiting for its own route-change handler to catch up a tick later.
-                await AudioPlayer.StopBgmAsync();
-                Nav.NavigateTo("/play");
+                // A save that can't be resumed never turns into a fresh game by itself: that would
+                // overwrite the autosave. The player can still pick Restart.
+                var progress = new Progress<(int Done, int Total)>(p => ReportProgress(p, AppStrings.Common_PreparingAssetsPercent));
+                _resumeError = await Resumer.ResumeAsync(saveEntry, progress);
+                if (_resumeError is null)
+                {
+                    Nav.NavigateTo("/play");
+                }
             }
             finally
             {

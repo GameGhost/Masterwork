@@ -47,6 +47,17 @@ public sealed record InstalledModule(
     [JsonIgnore]
     public PackageMetadata Metadata { get; init; } = PackageMetadata.None;
 
+    /// <summary>The oldest module version whose saves the module still reads (<see cref="ModuleManifest.SavesMinVersion"/>), or <see langword="null"/> for no floor. Never persisted, like <see cref="Metadata"/>.</summary>
+    [JsonIgnore]
+    public string? SavesMinVersion { get; init; }
+
+    /// <summary>This entry with everything that isn't persisted read from the module's stored manifest. An unreadable or missing manifest gives none of it.</summary>
+    public InstalledModule WithStoredManifest(string? manifestYaml)
+    {
+        var manifest = StoredManifests.Read(manifestYaml, y => new ManifestParser().Parse(y));
+        return this with { Metadata = manifest?.Metadata ?? PackageMetadata.None, SavesMinVersion = manifest?.SavesMinVersion };
+    }
+
     /// <summary>The title in <paramref name="locale"/>, falling back as <see cref="PackageMetadata.TitleIn"/> does, else <see cref="ModuleId"/>.</summary>
     public string TitleIn(string? locale) => Metadata.TitleIn(locale) ?? ModuleId;
 

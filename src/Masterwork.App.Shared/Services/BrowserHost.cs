@@ -37,6 +37,7 @@ public static class BrowserHost
         services.AddScoped<NarrationService>();
         services.AddScoped<KnownLanguagesService>();
         services.AddScoped<GameSessionState>();
+        services.AddScoped<SaveResumer>();
         services.AddScoped<AppNavigationHistory>();
         services.AddScoped<ISaveStore, LocalStorageSaveStore>();
         services.AddScoped<IAppSettingsStore, LocalStorageAppSettingsStore>();

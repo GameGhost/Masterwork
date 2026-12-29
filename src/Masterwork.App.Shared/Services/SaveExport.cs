@@ -13,6 +13,7 @@ namespace Masterwork.App.Shared.Services;
 /// that type at export time — <c>ISaveStore</c> only ever deals in save JSON as opaque strings.
 /// </summary>
 /// <param name="ModuleMetadata">The save's frozen module metadata, or <see langword="null"/> for a save made before module metadata was captured.</param>
+/// <param name="AppVersion">The version of the app that wrote the save (<see cref="Services.AppVersion.Display"/>), or <see langword="null"/> for a save made before v1.1. See <see cref="SaveCompatibility"/>.</param>
 public sealed record SaveExport(
     string ModuleId,
     string ModuleVersion,
@@ -22,13 +23,14 @@ public sealed record SaveExport(
     string? Language,
     JsonElement Session,
     SessionVoice? Voice = null,
-    IReadOnlyList<ModuleMetadataItem>? ModuleMetadata = null
+    IReadOnlyList<ModuleMetadataItem>? ModuleMetadata = null,
+    string? AppVersion = null
 )
 {
     /// <summary>The export of <paramref name="entry"/> with its session JSON. A save without a name is exported without one.</summary>
     public static SaveExport Of(SaveEntry entry, JsonElement session) =>
         new(entry.ModuleId, entry.ModuleVersion, SaveHeading.NameOf(entry), entry.LastStateLabel,
-            entry.LastPlayedUtc, entry.Language, session, entry.Voice, entry.ModuleMetadata);
+            entry.LastPlayedUtc, entry.Language, session, entry.Voice, entry.ModuleMetadata, entry.AppVersion);
 
     /// <summary>
     /// The entry this export imports as, under <paramref name="id"/>. Always a named save, never the
@@ -37,5 +39,5 @@ public sealed record SaveExport(
     /// </summary>
     public SaveEntry ToEntry(string id) =>
         new(id, ModuleId, ModuleVersion, IsAutosave: false, DisplayName, LastStateLabel,
-            LastPlayedUtc, Language, Voice, ModuleMetadata);
+            LastPlayedUtc, Language, Voice, ModuleMetadata, AppVersion);
 }

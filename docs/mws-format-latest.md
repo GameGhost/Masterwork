@@ -2021,6 +2021,31 @@ that predates it warns about an unrecognized `save_metadata` field and ignores i
 
 `save_metadata` was added to `mws/0.6` without a version bump: it is purely additive.
 
+### Old saves
+
+Resuming a save renders its whole timeline again, so a save fails once the module no longer has a
+passage or variable it names. A module that makes such a change refuses the saves it can no longer
+read with an optional top-level `saves:` block:
+
+| Field | Type | Description |
+|---|---|---|
+| `saves.min_version` | string | Optional. The oldest version of this module whose saves it still reads. Without it, no save is refused. A value that isn't a version is ignored, and one newer than the module's own `version` would refuse the saves it writes: each gets a manifest warning |
+
+```yaml
+version: '1.2.0'
+saves:
+  min_version: '1.0.0'
+```
+
+A save records the module version its playthrough started on, and keeps it when resumed on a newer
+one. When that version is older than `min_version`, the saves list shows the reason and disables
+Resume, but the save can still be exported and deleted. Importing it is refused with the same
+reason, and starting a new game doesn't offer it. Nothing is migrated. The app has a floor of its
+own for the app version that wrote a save, which works the same way.
+
+`saves` was added to `mws/0.6` without a version bump: it is purely additive. An app that predates
+it warns about an unrecognized `saves` field and refuses nothing.
+
 ### Town Records
 
 > **Design note (TBD):** Town Records are a persistent history of narrative events from a playthrough — "memories" the players discover that are stored per-session and persist in the module's town history across sessions. They are categorised and may be presented in a collection view. A `town_record` manifest entry defines each discoverable record (id, category, label, descriptive text); a node type (distinct from `record`) triggers writing a town record entry during play. The exact structure is deferred until the module packaging format is complete.

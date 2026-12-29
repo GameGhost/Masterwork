@@ -30,14 +30,14 @@ public sealed class FileModuleStore(IModuleLoader loader, IAssetPackStore assetP
     /// <inheritdoc/>
     public async Task<IReadOnlyList<InstalledModule>> ListAsync()
     {
-        // Metadata isn't in the index; it's read from each module's stored manifest.
+        // Metadata and the saves floor aren't in the index; they're read from each module's stored manifest.
         var index = await ReadIndexAsync();
         var result = new List<InstalledModule>(index.Count);
         foreach (var entry in index)
         {
             var manifestPath = Path.Combine(ModuleDir(entry.ModuleId), "manifest.yaml");
             var yaml = File.Exists(manifestPath) ? await File.ReadAllTextAsync(manifestPath) : null;
-            result.Add(entry with { Metadata = StoredManifests.MetadataOf(yaml, y => new ManifestParser().Parse(y).Metadata) });
+            result.Add(entry.WithStoredManifest(yaml));
         }
 
         return result;
@@ -170,6 +170,7 @@ public sealed class FileModuleStore(IModuleLoader loader, IAssetPackStore assetP
         var entryRecord = new InstalledModule(manifest.Id, manifest.Version, languages, sha256, thumbnailUrl, manifest.Dependencies, manifest.DefaultLocale, InstalledModule.VoiceLanguagesOf(manifest))
         {
             Metadata = manifest.Metadata,
+            SavesMinVersion = manifest.SavesMinVersion,
         };
         var index = await ReadIndexAsync();
         var updated = index.Where(m => m.ModuleId != entryRecord.ModuleId).Append(entryRecord).ToList();

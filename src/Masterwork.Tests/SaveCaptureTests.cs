@@ -81,6 +81,7 @@ public class SaveCaptureTests
         Assert.Equal(playedUtc, entry.LastPlayedUtc);
         Assert.Equal("en-US", entry.Language);
         Assert.Equal(new SessionVoice("en-US", "reader"), entry.Voice);
+        Assert.Equal(AppVersion.Display, entry.AppVersion);
     }
 
     [Fact]

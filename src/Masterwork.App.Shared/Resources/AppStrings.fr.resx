@@ -321,4 +321,6 @@
   <data name="TimelineScrubber_ResumeConfirmBody" xml:space="preserve"><value>Reprendre à partir d'ici annulera tous les instantanés et l'état, et réinitialisera la partie à cet instantané. Cette action est irréversible.</value></data>
   <data name="TimelineScrubber_ResumeConfirmQuestion" xml:space="preserve"><value>Voulez-vous vraiment reprendre à partir d'ici ?</value></data>
   <data name="TimelineScrubber_ResumeFromHere" xml:space="preserve"><value>Reprendre à partir d'ici</value></data>
+  <data name="ContinueList_Blocked_ModuleVersion" xml:space="preserve"><value>Sauvegardée avec le module v{0}. Le module installé ne lit que les sauvegardes de la v{1} ou d'une version ultérieure.</value></data>
+  <data name="ContinueList_Blocked_AppVersion" xml:space="preserve"><value>Sauvegardée avec une ancienne version de l'application. Cette version ne lit que les sauvegardes de la v{0} ou d'une version ultérieure.</value></data>
 </root>

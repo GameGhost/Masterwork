@@ -10,6 +10,7 @@ namespace Masterwork.App.Shared.Services;
 /// <param name="DisplayName">The name the player gave the save, or <see langword="null"/>: a name is optional, and <see cref="SaveHeading"/> heads a save without one by its date.</param>
 /// <param name="Voice">The playthrough's voice, or <see langword="null"/> for a save made before voices were saved.</param>
 /// <param name="ModuleMetadata">The module metadata frozen when the save was written (see <see cref="SaveCapture"/>), or <see langword="null"/> for a save made before module metadata was captured.</param>
+/// <param name="AppVersion">The version of the app that wrote the save (<see cref="Services.AppVersion.Display"/>), or <see langword="null"/> for a save made before v1.1. See <see cref="SaveCompatibility"/>.</param>
 public sealed record SaveEntry(
     string Id,
     string ModuleId,
@@ -20,5 +21,6 @@ public sealed record SaveEntry(
     DateTimeOffset LastPlayedUtc,
     string? Language,
     SessionVoice? Voice = null,
-    IReadOnlyList<ModuleMetadataItem>? ModuleMetadata = null
+    IReadOnlyList<ModuleMetadataItem>? ModuleMetadata = null,
+    string? AppVersion = null
 );

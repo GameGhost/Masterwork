@@ -221,6 +221,8 @@
   <data name="ContinueList_DeleteConfirmBody" xml:space="preserve"><value>This can't be undone.</value></data>
   <data name="ContinueList_VersionWarning_Newer" xml:space="preserve"><value>Saved with module v{0}, installed is v{1} — this save is newer than the installed module and may not load correctly.</value></data>
   <data name="ContinueList_VersionWarning_Moved" xml:space="preserve"><value>Saved with module v{0}, installed is v{1} — the module has moved on since this save and it may not be compatible.</value></data>
+  <data name="ContinueList_Blocked_ModuleVersion" xml:space="preserve"><value>Saved with module v{0}. The installed module only reads saves from v{1} or later.</value></data>
+  <data name="ContinueList_Blocked_AppVersion" xml:space="preserve"><value>Saved with an older version of the app. This version only reads saves from v{0} or later.</value></data>
   <data name="ContinueList_ResumeError_ModuleMissing" xml:space="preserve"><value>This save's module isn't installed anymore. Uninstalling a module doesn't remove its saves automatically — delete this one manually if it's no longer needed.</value></data>
   <data name="ContinueList_ResumeError_Exception" xml:space="preserve"><value>Couldn't resume this save: {0}</value></data>
   <data name="ContinueList_ImportSave" xml:space="preserve"><value>Import Save</value></data>

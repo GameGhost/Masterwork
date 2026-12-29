@@ -115,6 +115,9 @@ public sealed record ModuleManifest
     /// <summary>The module metadata captured with every save (<c>save_metadata:</c>), in manifest order. Empty if not declared.</summary>
     public IReadOnlyList<ModuleMetadataDefinition> SaveMetadata { get; init; } = [];
 
+    /// <summary>The oldest version of this module whose saves it still reads (<c>saves: min_version:</c>), or <see langword="null"/> when it refuses none.</summary>
+    public string? SavesMinVersion { get; init; }
+
     /// <summary>
     /// Entry passage id, if declared. Authoritative over the <c>Begins-Here</c>
     /// tag scan <see cref="ModuleLoader"/> falls back to — <c>LoadedModuleContent.BuildAsync</c>

@@ -81,6 +81,7 @@ public sealed class IndexedDbModuleStore(IJSRuntime js, IModuleLoader loader, IA
             result.Add(new InstalledModule(m.Id, m.Version, m.Languages, m.Sha256, thumbnailUrl, manifest?.Dependencies ?? [], manifest?.DefaultLocale ?? ModuleLocales.Default, InstalledModule.VoiceLanguagesOf(manifest))
             {
                 Metadata = manifest?.Metadata ?? PackageMetadata.None,
+                SavesMinVersion = manifest?.SavesMinVersion,
             });
         }
 
@@ -206,6 +207,7 @@ public sealed class IndexedDbModuleStore(IJSRuntime js, IModuleLoader loader, IA
         return new InstalledModule(manifest.Id, manifest.Version, languages, sha256, Dependencies: manifest.Dependencies, DefaultLocale: manifest.DefaultLocale, VoiceLanguages: InstalledModule.VoiceLanguagesOf(manifest))
         {
             Metadata = manifest.Metadata,
+            SavesMinVersion = manifest.SavesMinVersion,
         };
     }
 

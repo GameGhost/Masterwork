@@ -33,7 +33,8 @@ public static class SaveCapture
             LastPlayedUtc: playedUtc,
             Language: state.Language,
             Voice: state.VoiceChoice,
-            ModuleMetadata: ModuleMetadata(state, logger));
+            ModuleMetadata: ModuleMetadata(state, logger),
+            AppVersion: AppVersion.Display);
     }
 
     /// <summary>
