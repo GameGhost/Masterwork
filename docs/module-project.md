@@ -76,8 +76,8 @@ pack:
 - Paths are relative to the module, with `/` separators, and case doesn't matter.
 - `*` and `?` match within one folder or file name. `**` matches across folders, so `docs/**/*.md` is every
   `.md` under `docs/`. A folder's name alone matches nothing.
-- `include:` only adds markdown. `.source/`, the project file and passage tests are never packed, whatever a
-  pattern matches.
+- `include:` only adds markdown. `.source/`, the project file, passage tests and capture lists are never packed,
+  whatever a pattern matches.
 - An entry that matches nothing isn't reported, so check the bundle after adding one.
 
 Asset packs and voice packs have no project file, so they follow the convention only. A standalone bundle takes

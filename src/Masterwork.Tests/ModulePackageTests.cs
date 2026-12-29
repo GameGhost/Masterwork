@@ -193,6 +193,7 @@ public class ModulePackageTests
             File.WriteAllText(Path.Combine(dir, "module.mwproj"), "format: 'mwproj/0.1'");
             Directory.CreateDirectory(Path.Combine(dir, "tests"));
             File.WriteAllText(Path.Combine(dir, "tests", "hub.mwtest.yaml"), "format: 'mwtest/0.1'");
+            File.WriteAllText(Path.Combine(dir, "module.mwcaptures.yaml"), "format: 'mwcaptures/0.1'");
 
             var bytes = ModulePackage.WriteToBytes(dir);
 
@@ -204,6 +205,7 @@ public class ModulePackageTests
             Assert.DoesNotContain(archive.Entries, e => e.FullName.Equals(ModulePackage.RetiredLogicLintAllowlist, StringComparison.OrdinalIgnoreCase));
             Assert.DoesNotContain(archive.Entries, e => e.FullName.EndsWith(".mwproj", StringComparison.OrdinalIgnoreCase));
             Assert.DoesNotContain(archive.Entries, e => e.FullName.EndsWith(ModulePackage.PassageTestExtension, StringComparison.OrdinalIgnoreCase));
+            Assert.DoesNotContain(archive.Entries, e => e.FullName.EndsWith(ModulePackage.CaptureListExtension, StringComparison.OrdinalIgnoreCase));
             // Confirm the package isn't just empty — other root content still made it in.
             Assert.Contains(archive.Entries, e => e.FullName.Equals("manifest.yaml", StringComparison.OrdinalIgnoreCase));
         }

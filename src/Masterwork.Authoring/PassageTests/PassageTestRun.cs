@@ -97,14 +97,7 @@ internal sealed class PassageTestRun
 
     private void Start()
     {
-        var variables = new Dictionary<string, StoryValue>(StringComparer.Ordinal);
-        foreach (var (nameNode, value) in Entries(_test.Vars))
-        {
-            var name = nameNode.ToString();
-            variables[name] = WithName(name, () => _values.Read(value, _values.Declared(name), _values.StartingValues[name]));
-        }
-
-        _session = _warnings.Start(_module, MasterSeed, variables, _test.Start, _draws);
+        _session = _warnings.Start(_module, MasterSeed, _values.Given(_test.Vars), _test.Start, _draws);
         FailOnWarnings();
     }
 
@@ -236,7 +229,7 @@ internal sealed class PassageTestRun
         foreach (var (nameNode, value) in Entries(expect.Vars))
         {
             var name = nameNode.ToString();
-            Each(() => WithName(name, () =>
+            Each(() => TestValues.WithName(name, () =>
             {
                 var type = _values.Declared(name);
                 var actual = variables[name];
@@ -460,16 +453,4 @@ internal sealed class PassageTestRun
 
     private static IEnumerable<KeyValuePair<YamlNode, YamlNode>> Entries(YamlMappingNode? map) =>
         map?.Children ?? Enumerable.Empty<KeyValuePair<YamlNode, YamlNode>>();
-
-    private static StoryValue WithName(string variable, Func<StoryValue> read)
-    {
-        try
-        {
-            return read();
-        }
-        catch (TestValueException ex) when (!ex.Message.StartsWith(variable, StringComparison.Ordinal))
-        {
-            throw new TestValueException($"{variable}: {ex.Message}");
-        }
-    }
 }

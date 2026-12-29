@@ -127,7 +127,7 @@ following lets and loop variables. `villager.name: fullName` renames `elder.name
 | Every literal `target:`, on a `goto` or `include_passage` too | `target: 'TakeSides'` |
 | The manifest's `entry` | `entry: 'TakeSides'` |
 | Text that equals the ID exactly: a string literal in an expression or placeholder, a `match:` pattern, an input option's `value:`, a variable's `default:`, a `literals:` entry in the project file | `expr: '"TakeSides"'` |
-| Passage tests: `start:`, `passage:`, `target:`, and values under `vars:`, `draws:`, `input:` and `with:` | `start: TakeSides` |
+| Passage tests and capture lists: `start:`, `passage:`, `target:`, and values under `vars:`, `draws:`, `input:` and `with:` | `start: TakeSides` |
 
 A computed target reaches a passage through text like that (`nextPassage = "TakeSides"`), but the same text could
 mean something else. So **every one outside a `target:` is listed in the report**, with its place after the rename,
@@ -138,8 +138,9 @@ updated wherever they're mentioned: the `# ./00200-MonumentVote.mws.yaml` pointe
 markdown notes. An entry that keeps the ID (`Setup_Intro: Setup_Intro`) renames only the file. A **module note** beside a
 passage, an `.md` named after the passage's ID or its file, is renamed with it.
 
-**Passage tests** (`*.mwtest.yaml`) get their restext keys and passages renamed, but not the
-variables, fields and types in them. Change those by hand: a test that names an old one fails.
+**Passage tests** (`*.mwtest.yaml`) and lists of passages to capture (`*.mwcaptures.yaml`) get their restext
+keys and passages renamed, but not the variables, fields and types in them. Change those by hand: a test
+or capture that names an old one fails.
 
 **Left alone, and reported:**
 

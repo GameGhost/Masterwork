@@ -151,6 +151,19 @@ public class PassageRenameTests
     }
 
     [Fact]
+    public void Plan_RenamesACaptureListsPassages_AndCountsItsVariablesAsUses()
+    {
+        var module = Town(("town.mwcaptures.yaml", "format: 'mwcaptures/0.1'\ncaptures:\n- name: 'Hospital2'\n  start: Hospital2\n  vars: { spare: 'Hospital2' }\n"));
+
+        var renamed = Apply("passages:\n  Hospital2: Hub\n", module, out _);
+
+        Assert.Equal("format: 'mwcaptures/0.1'\ncaptures:\n- name: 'Hospital2'\n  start: Hub\n  vars: { spare: 'Hub' }\n",
+            renamed.Files["town.mwcaptures.yaml"].Text);
+        AssertRejected("passages:\n  Extra Code: ~\nkeys:\n  Extra_Text: ~\nvariables:\n  spare: ~\n", module,
+            "test.town: town.mwcaptures.yaml:5 uses the variable 'spare', which the map deletes.");
+    }
+
+    [Fact]
     public void Plan_RenamesAModuleNoteWithItsPassage_AndLinksToIt()
     {
         var module = Town(
