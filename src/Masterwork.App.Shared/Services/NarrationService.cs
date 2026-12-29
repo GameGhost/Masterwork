@@ -42,7 +42,8 @@ public sealed class NarrationService(
             packs = [];
         }
 
-        var moduleVersion = state.ModuleVersion ?? "0.0.0";
+        // The installed version, not GameSessionState.ModuleVersion: a resumed save keeps an older one.
+        var moduleVersion = module.Version ?? "0.0.0";
         foreach (var pack in packs.Where(p => !VoiceSelection.SupportsModuleVersion(p.Manifest, moduleVersion)))
         {
             _logger.LogInformation("Voice pack {PackId} needs {ModuleId} {MinVersion} or later (installed: {ModuleVersion}); not offering its tracks",

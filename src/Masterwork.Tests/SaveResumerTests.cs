@@ -52,7 +52,9 @@ public class SaveResumerTests
 
     private sealed class NoStyles : IModuleStyleInjector
     {
-        public Task ApplyAsync(string? css) => Task.CompletedTask;
+        public Exception? Failure { get; set; }
+
+        public Task ApplyAsync(string? css) => Failure is null ? Task.CompletedTask : Task.FromException(Failure);
     }
 
     private sealed class ErrorLog : ILogger<SaveResumer>
@@ -74,10 +76,11 @@ public class SaveResumerTests
     private readonly MemorySaveStore _saves = new();
     private readonly GameSessionState _state = new();
     private readonly ErrorLog _log = new();
+    private readonly NoStyles _styles = new();
 
     // No JS runtime: only the previous session's preloaded assets need one, and there's no such session here.
     private SaveResumer Resumer() =>
-        new(_saves, new OneModuleStore(), _state, new NoStyles(), new FakeAudioPlayer(), js: null!, NullLogger<GameSession>.Instance, _log);
+        new(_saves, new OneModuleStore(), _state, _styles, new FakeAudioPlayer(), js: null!, NullLogger<GameSession>.Instance, _log);
 
     private static SaveEntry OldEntry => JsonSerializer.Deserialize<SaveEntry>(V100Entry)!;
 
@@ -131,5 +134,53 @@ public class SaveResumerTests
 
         Assert.NotNull(await Resumer().ResumeAsync(OldEntry));
         Assert.NotNull(Assert.Single(_log.Errors));
+    }
+
+    [Fact]
+    public async Task AFailureOnceTheSaveIsRestored_LeavesNoSessionActive()
+    {
+        _saves.Data["old"] = V100Session("Town");
+        _styles.Failure = new InvalidOperationException("no page");
+
+        Assert.NotNull(await Resumer().ResumeAsync(OldEntry));
+        Assert.Null(_state.Session);
+    }
+
+    private sealed class OnePack : IInstalledVoicePacks
+    {
+        public Task<IReadOnlyList<InstalledVoicePack>> ListAsync() => throw new NotSupportedException();
+
+        public Task<IReadOnlyList<InstalledVoicePack>> ListForModuleAsync(string moduleId) =>
+            Task.FromResult<IReadOnlyList<InstalledVoicePack>>([new InstalledVoicePack(new VoicePackManifestParser().Parse("""
+                type: 'voices'
+                id: 'm.voices'
+                title: 'Voices'
+                version: '1.0.0'
+                for:
+                  id: 'm'
+                  min_version: '1.0.0'
+                voices:
+                  en-US:
+                  - id: 'reader'
+                    name: 'Reader'
+                """), EmptyModuleAssetSource.Instance)]);
+    }
+
+    private sealed class DefaultSettings : IAppSettingsStore
+    {
+        public Task<AppSettings> LoadAsync() => Task.FromResult(AppSettings.Default);
+        public Task SaveAsync(AppSettings settings) => throw new NotSupportedException();
+    }
+
+    // The save started on 0.7.0, but the pack plays with the installed 1.0.0.
+    [Fact]
+    public async Task AVoicePackThatFitsTheInstalledModule_NarratesASaveFromAnOlderOne()
+    {
+        _saves.Data["old"] = V100Session("Town");
+        await Resumer().ResumeAsync(OldEntry);
+
+        await new NarrationService(_state, new OnePack(), new DefaultSettings()).ActivateAsync();
+
+        Assert.Equal("reader", Assert.Single(_state.Voices).Track.Id);
     }
 }

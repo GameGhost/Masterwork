@@ -2,7 +2,6 @@
 @using Masterwork.App.Shared.Chrome
 @using Masterwork.App.Shared.Resources
 @using Masterwork.App.Shared.Services
-@using Masterwork.Engine.Session
 @using Masterwork.ModuleFormat
 @using Microsoft.Extensions.Logging
 @inject IModuleStore ModuleStore
@@ -561,7 +560,7 @@
         }
     }
 
-    // Fetches every asset the module ships before Play/Resume navigates, with progress — a passage's
+    // Fetches every asset the module ships before a new game starts, with progress — a passage's
     // images/fonts are already resident by the time it first renders instead of popping in one at a
     // time as IAssetResolver's own lazy, per-reference fetches would otherwise complete.
     private async Task<LoadedModuleContent> PreloadAssetsAsync(LoadedModuleContent loaded)

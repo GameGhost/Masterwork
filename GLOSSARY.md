@@ -102,6 +102,10 @@ _Avoid_: built-in metadata, engine metadata
 Save metadata a module declares in its manifest, such as the town's name or the current generation.
 _Avoid_: custom metadata, save fields
 
+**Blocked save**:
+A save made by a module or app version older than the oldest one the module or the app still reads. It stays in the saves list, where it can be exported and deleted but not resumed.
+_Avoid_: incompatible save, expired save, broken save
+
 ### Verifying content
 
 **Trace**:

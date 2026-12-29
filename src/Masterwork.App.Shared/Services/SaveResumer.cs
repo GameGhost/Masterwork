@@ -22,6 +22,7 @@ public sealed class SaveResumer(
     /// <param name="assetProgress">Told (done, total) as the module's assets are fetched.</param>
     public async Task<string?> ResumeAsync(SaveEntry entry, IProgress<(int Done, int Total)>? assetProgress = null)
     {
+        var started = false;
         try
         {
             var json = await saves.LoadAsync(entry.Id) ?? throw new InvalidOperationException("The save's data is missing.");
@@ -30,19 +31,20 @@ public sealed class SaveResumer(
             var loaded = await modules.LoadAsync(entry.ModuleId, entry.Language);
             var session = GameSession.Restore(loaded.Module, save, logger: sessionLogger);
 
-            // Only once the save is known to restore: the previous session's preloaded object URLs
-            // are unreachable when this module's assets replace them, and would leak their blobs.
+            // Every asset is fetched before play, so images and fonts don't pop in one at a time.
+            loaded = await loaded.WithPreloadedAssetsAsync(assetProgress);
+
+            // Only now that the save restored and its assets are in: the previous session's preloaded
+            // object URLs are unreachable once this module's assets replace them, and would leak.
             if (state.Assets is PreloadedModuleAssetSource previous)
             {
                 await previous.RevokeAllAsync(js);
             }
 
-            // Every asset is fetched before play, so images and fonts don't pop in one at a time.
-            loaded = await loaded.WithPreloadedAssetsAsync(assetProgress);
-
             // The save's own module version, not the installed one: its earlier passages were played
             // on that version, which is what a module's saves floor is about.
             state.Start(entry.ModuleId, entry.ModuleVersion, entry.Language, loaded, session, entry.Voice);
+            started = true;
             await styles.ApplyAsync(loaded.StyleCss);
             // Stopped here rather than waiting for MainLayout's own route-change handler to catch up
             // a tick later. See MainLayout.SyncThemeMusicAsync's remarks.
@@ -51,6 +53,11 @@ public sealed class SaveResumer(
         }
         catch (Exception ex)
         {
+            if (started)
+            {
+                state.Clear();
+            }
+
             logger.LogError(ex, "Couldn't resume save {Id} of {ModuleId} v{ModuleVersion}, written by app {AppVersion}",
                 entry.Id, entry.ModuleId, entry.ModuleVersion, entry.AppVersion ?? "(not recorded)");
             // ex.Message is internal English text, though it shows in the player's dialog.

@@ -21,7 +21,7 @@ public sealed class GameSessionState
     /// <summary>The installed-module id the active session belongs to (see <see cref="IModuleStore"/>) — needed to key its autosave (<see cref="SaveIds.Autosave"/>).</summary>
     public string? ModuleId { get; private set; }
 
-    /// <summary>The installed module's version at the time this session started — recorded into every save (see <see cref="SaveEntry.ModuleVersion"/>) for the Continue List's compatibility check.</summary>
+    /// <summary>The module version the playthrough started on, which a resumed save keeps even on a newer installed version — recorded into every save (see <see cref="SaveEntry.ModuleVersion"/>) for the Continue List's compatibility check.</summary>
     public string? ModuleVersion { get; private set; }
 
     /// <summary>
