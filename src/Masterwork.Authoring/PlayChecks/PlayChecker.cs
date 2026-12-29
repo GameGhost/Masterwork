@@ -53,10 +53,11 @@ public sealed record PlayFailure(PlayFailureKind Kind, string Passage, string Fo
 /// <param name="Walks">The walks played, counting each locale's.</param>
 /// <param name="Choices">The choices made across them.</param>
 /// <param name="Endings">How many walks reached the end of the game.</param>
+/// <param name="Unfinished">The seeds of the walks that made as many choices as they may without an ending or a dead end. They may be going around a loop.</param>
 /// <param name="Failures">What the walks ran into, each different failure once, by passage.</param>
 /// <param name="Unreached">The passages the module's start can lead to that no walk or test reached.</param>
 public sealed record PlayCheckReport(ModuleSource Module, IReadOnlyList<string> Locales, PassageTestReport? Tests, int Walks, int Choices,
-    int Endings, IReadOnlyList<PlayFailure> Failures, IReadOnlyList<string> Unreached)
+    int Endings, IReadOnlyList<int> Unfinished, IReadOnlyList<PlayFailure> Failures, IReadOnlyList<string> Unreached)
 {
     /// <summary>Whether nothing failed. Unreached passages don't count.</summary>
     public bool Passed => Failures.Count == 0 && Tests is not { Failures.Count: > 0 };
@@ -110,11 +111,11 @@ public static class PlayChecker
         public void Walk(int index, int seed)
         {
             var walks = _locales.Select(l => (l.Locale, Walk: PlayerWalk.Take(l.Module, seed, _options.MaxSteps))).ToList();
-            var found = walks.SelectMany(w => w.Walk.Problems.Select(p => Found(p, w.Locale, w.Walk)))
-                .Concat(walks.Skip(1).Select(w => Difference(walks[0].Locale, walks[0].Walk, w.Walk) is { } p ? Found(p, w.Locale, w.Walk) : null))
+            var found = walks.SelectMany(w => w.Walk.Problems.Select(p => Failure(p, w.Locale, w.Walk)))
+                .Concat(walks.Skip(1).Select(w => Difference(walks[0].Locale, walks[0].Walk, w.Walk) is { } p ? Failure(p, w.Locale, w.Walk) : null))
                 .OfType<PlayFailure>()
                 .ToList();
-            _results[index] = new SeedResult(found, walks.Sum(w => w.Walk.Steps.Count), walks.Count(w => w.Walk.End == WalkEnd.GameOver),
+            _results[index] = new SeedResult(found, walks.Sum(w => w.Walk.Steps.Count), walks.Count(w => w.Walk.End == WalkEnd.GameOver), walks.Any(w => w.Walk.End == WalkEnd.MaxSteps),
                 walks.SelectMany(w => w.Walk.Steps.SelectMany(s => s.Entered).Concat(w.Walk.Started)).ToHashSet(StringComparer.Ordinal));
         }
 
@@ -130,7 +131,7 @@ public static class PlayChecker
                 .OrderBy(f => f.Passage, StringComparer.Ordinal).ThenBy(f => f.Kind).ThenBy(f => f.Found, StringComparer.Ordinal)
                 .ToList();
             return new PlayCheckReport(_module, _locales.Select(l => l.Locale).ToList(), _tests, Seeds.Count * _locales.Count,
-                _results.Sum(r => r.Choices), _results.Sum(r => r.Endings), failures, Unreached());
+                _results.Sum(r => r.Choices), _results.Sum(r => r.Endings), Seeds.Where((_, i) => _results[i].IsUnfinished).ToList(), failures, Unreached());
         }
 
         private List<string> Unreached()
@@ -143,11 +144,11 @@ public static class PlayChecker
                 .ToList();
         }
 
-        private static PlayFailure Found(WalkProblem problem, string locale, PlayerWalk walk) =>
+        private static PlayFailure Failure(WalkProblem problem, string locale, PlayerWalk walk) =>
             new(problem.Kind, problem.Passage, problem.Found, [locale], 1, locale, walk.Seed, walk.Steps.Take(problem.Steps).Select(s => s.ToString()).ToList());
 
-        // Where a walk first takes other passages than the same walk in the first locale. After one that failed, the
-        // other has nothing to be compared with.
+        // Where a walk first takes other passages than the same walk in the first locale. The step an
+        // exception stopped, and what follows a dead end, have nothing to be compared with.
         private static WalkProblem? Difference(string firstLocale, PlayerWalk first, PlayerWalk walk)
         {
             if (!walk.Started.SequenceEqual(first.Started))
@@ -159,17 +160,19 @@ public static class PlayChecker
             {
                 if (!walk.Steps[i].Entered.SequenceEqual(first.Steps[i].Entered))
                 {
-                    return (i == walk.Steps.Count - 1 && walk.End == WalkEnd.Failed) || (i == first.Steps.Count - 1 && first.End == WalkEnd.Failed)
+                    return (i == walk.Steps.Count - 1 && walk.End == WalkEnd.Exception) || (i == first.Steps.Count - 1 && first.End == WalkEnd.Exception)
                         ? null
                         : Parted(walk.Steps[i].From, walk.Steps[i].Entered, first.Steps[i].Entered, i + 1);
                 }
             }
 
             var last = Math.Min(first.Steps.Count, walk.Steps.Count);
-            return first.Steps.Count == walk.Steps.Count || first.End == WalkEnd.Failed || walk.End == WalkEnd.Failed
+            return first.Steps.Count == walk.Steps.Count || HasFailed(first) || HasFailed(walk)
                 ? null
                 : new WalkProblem(PlayFailureKind.LocalesDiffer, walk.Steps.Count > last ? walk.Steps[last].From : first.Steps[last].From,
                     walk.Steps.Count > last ? $"goes on where {firstLocale} ends" : $"ends where {firstLocale} goes on", last);
+
+            static bool HasFailed(PlayerWalk walk) => walk.End is WalkEnd.DeadEnd or WalkEnd.Exception;
 
             WalkProblem Parted(string from, IReadOnlyList<string> entered, IReadOnlyList<string> firstEntered, int steps) =>
                 new(PlayFailureKind.LocalesDiffer, from, $"goes to {Listed(entered)} where {firstLocale} goes to {Listed(firstEntered)}", steps);
@@ -178,5 +181,5 @@ public static class PlayChecker
         }
     }
 
-    private sealed record SeedResult(IReadOnlyList<PlayFailure> Found, int Choices, int Endings, IReadOnlySet<string> Reached);
+    private sealed record SeedResult(IReadOnlyList<PlayFailure> Found, int Choices, int Endings, bool IsUnfinished, IReadOnlySet<string> Reached);
 }

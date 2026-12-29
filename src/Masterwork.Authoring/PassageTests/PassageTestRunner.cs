@@ -1,4 +1,3 @@
-using Masterwork.Authoring.PlayChecks;
 using Masterwork.Authoring.Traces;
 using Masterwork.ModuleFormat;
 
@@ -54,8 +53,7 @@ public static class PassageTestRunner
             names.Add(locale);
             foreach (var test in tests)
             {
-                failures.AddRange(PassageTestRun.Play(test, EnteredPassages.Note(loaded, out var entered), locale));
-                reached.UnionWith(entered.All);
+                failures.AddRange(PassageTestRun.Play(test, loaded, locale, reached));
             }
         }
 

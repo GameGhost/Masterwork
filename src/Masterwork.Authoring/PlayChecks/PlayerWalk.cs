@@ -12,11 +12,14 @@ internal enum WalkEnd
     /// <summary>The game ended.</summary>
     GameOver,
 
-    /// <summary>It made as many choices as it may.</summary>
+    /// <summary>It made as many choices as it may, and reached another screen.</summary>
     MaxSteps,
 
-    /// <summary>It couldn't go on: a dead end or an exception.</summary>
-    Failed,
+    /// <summary>Its screen has no way forward.</summary>
+    DeadEnd,
+
+    /// <summary>The module threw, partway through its last step.</summary>
+    Exception,
 }
 
 /// <summary>One thing a walk ran into.</summary>
@@ -42,7 +45,7 @@ internal sealed record WalkStep(string From, string Taken, IReadOnlyList<string>
 /// </summary>
 internal sealed class PlayerWalk
 {
-    /// <summary>The most choices made on one screen before it's called a dead end: enough to take everything on it more than once.</summary>
+    /// <summary>The most choices made on one screen before it's called a dead end.</summary>
     private const int MostOnOneScreen = 200;
 
     private readonly EngineWarnings _warnings = new();
@@ -92,7 +95,9 @@ internal sealed class PlayerWalk
         catch (Exception ex)
         {
             Started = _entered.TakeAll();
-            return Fail(PlayFailureKind.Exception, Started.LastOrDefault() ?? _module.StartPassageId ?? "", Describe(ex));
+            var start = Started.LastOrDefault() ?? _module.StartPassageId ?? "";
+            NoteWarnings(start);
+            return Fail(PlayFailureKind.Exception, start, Describe(ex));
         }
 
         Started = _entered.TakeAll();
@@ -129,7 +134,7 @@ internal sealed class PlayerWalk
                 return Fail(PlayFailureKind.DeadEnd, passage, $"{MostOnOneScreen} choices on the screen didn't lead to another one");
             }
 
-            if (_steps.Count == _maxSteps)
+            if (_steps.Count >= _maxSteps && screen.IsNew)
             {
                 return WalkEnd.MaxSteps;
             }
@@ -144,12 +149,12 @@ internal sealed class PlayerWalk
             var error = Do(play, screen, press);
             var entered = _entered.TakeAll();
             _steps[^1] = _steps[^1] with { Entered = entered };
+            NoteWarnings(entered.LastOrDefault() ?? passage);
             if (error is not null)
             {
                 return Fail(PlayFailureKind.Exception, entered.LastOrDefault() ?? passage, Describe(error));
             }
 
-            NoteWarnings(entered.LastOrDefault() ?? passage);
             screen.Refresh();
         }
     }
@@ -197,7 +202,7 @@ internal sealed class PlayerWalk
     private WalkEnd Fail(PlayFailureKind kind, string passage, string found)
     {
         _problems.Add(new WalkProblem(kind, passage, found, _steps.Count));
-        return WalkEnd.Failed;
+        return kind == PlayFailureKind.Exception ? WalkEnd.Exception : WalkEnd.DeadEnd;
     }
 
     private void NoteWarnings(string passage) =>

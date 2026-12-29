@@ -23,6 +23,7 @@ internal sealed class PassageTestRun
     private readonly TestValues _values;
     private readonly PinnedDraws _draws;
     private readonly EngineWarnings _warnings = new();
+    private readonly EnteredPassages _entered;
     private readonly List<PassageTestFailure> _failures = [];
 
     // Popups that display by themselves close when accepted, though the render still holds them.
@@ -35,17 +36,22 @@ internal sealed class PassageTestRun
     private PassageTestRun(PassageTest test, LoadedModule module, string locale)
     {
         _test = test;
-        _module = module;
+        _module = EnteredPassages.Note(module, out _entered);
         _locale = locale;
         _values = new TestValues(module);
         _draws = new PinnedDraws(test.Draws, _values);
     }
 
     /// <summary>What failed: every failure of the first step that has one, or nothing when the test passes.</summary>
-    public static IReadOnlyList<PassageTestFailure> Play(PassageTest test, LoadedModule module, string locale)
+    /// <param name="test">The test.</param>
+    /// <param name="module">The module, loaded in <paramref name="locale"/>.</param>
+    /// <param name="locale">The locale.</param>
+    /// <param name="reached">Where the passages the test entered are added.</param>
+    public static IReadOnlyList<PassageTestFailure> Play(PassageTest test, LoadedModule module, string locale, ISet<string> reached)
     {
         var run = new PassageTestRun(test, module, locale);
         run.Play();
+        reached.UnionWith(run._entered.All);
         return run._failures;
     }
 
@@ -72,6 +78,7 @@ internal sealed class PassageTestRun
     {
         _step = step;
         _line = line;
+        _entered.TakeAll();
         try
         {
             action();

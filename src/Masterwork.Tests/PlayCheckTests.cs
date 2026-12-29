@@ -25,7 +25,7 @@ public sealed class PlayCheckTests
     [Fact]
     public void ABlankPageAfterAPopup_IsADeadEndWithTheStepsToIt()
     {
-        // The shape of The Cost of Disease's EnvPasscode, whose else branch was lost.
+        // The passage comes back to itself with nothing left to show.
         var report = Run(Module(Next, """
             - type: 'conditional'
               if: '!asked'
@@ -58,7 +58,7 @@ public sealed class PlayCheckTests
     [InlineData("- { type: 'link', label: 'Go', onclick: [{ type: 'conditional', if: 'asked', then: [{ type: 'goto', target: 'First' }] }] }")]
     public void AScreenWhoseActionsLeadNowhere_IsADeadEnd(string second)
     {
-        var failure = Assert.Single(Run(Module(Next, second), Few with { MaxSteps = 300 }).Failures);
+        var failure = Assert.Single(Run(Module(Next, second)).Failures);
 
         Assert.Equal((PlayFailureKind.DeadEnd, "Second"), (failure.Kind, failure.Passage));
     }
@@ -145,6 +145,34 @@ public sealed class PlayCheckTests
         Assert.Equal(["fr"], failure.Locales);
         Assert.Contains("goes to Third where en-US goes to Second", failure.Found);
         Assert.Single(failure.Steps);
+    }
+
+    [Fact]
+    public void ADeadEndInOneLocaleOnly_IsAlsoWhereTheLocalesPart()
+    {
+        var first = "- { type: 'link', label: 'Next', onclick: [{ type: 'conditional', if: '\"restext://Side\" == \"Left\"', then: [{ type: 'goto', target: 'Second' }], else: [{ type: 'goto', target: 'Third' }] }] }";
+        var report = Run(Module(first, "[]", ("passages/Third.mws.yaml", Passage("Third", Finish)),
+            ("en-US.restext", "Side=Left\n"), ("fr.restext", "Side=Gauche\n")));
+
+        Assert.Equal([PlayFailureKind.LocalesDiffer, PlayFailureKind.DeadEnd], report.Failures.Select(f => f.Kind));
+    }
+
+    [Fact]
+    public void WalksThatNeverEnd_AreListedWithoutFailing()
+    {
+        var report = Run(Module(Next, "- { type: 'link', label: 'Back', target: 'First' }"));
+
+        Assert.True(report.Passed);
+        Assert.Equal((12, 0), (report.Unfinished.Count, report.Endings));
+        Assert.Empty(Run(Module(Next, Finish)).Unfinished);
+    }
+
+    [Fact]
+    public void APageWithOnlyAnImage_IsntCalledBlank()
+    {
+        var failure = Assert.Single(Run(Module(Next, "- { type: 'image', asset: 'asset://map.png' }")).Failures);
+
+        Assert.DoesNotContain("blank", failure.Found);
     }
 
     [Fact]

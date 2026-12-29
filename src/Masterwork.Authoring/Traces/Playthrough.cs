@@ -6,9 +6,8 @@ using Masterwork.ModuleFormat;
 namespace Masterwork.Authoring.Traces;
 
 /// <summary>
-/// One walk through a module: a <see cref="GameSession"/> with the fixed policy a recording and its
-/// replay share, so the same choices fill the same inputs the same way.
-/// The play check walks with it too.
+/// One walk through a module: a <see cref="GameSession"/> with the fixed policy for filling inputs that a
+/// recording, its replay and the play check share, so the same choices fill the same inputs the same way.
 /// </summary>
 internal sealed class Playthrough(LoadedModule module, int seed, EngineWarnings? warnings = null)
 {

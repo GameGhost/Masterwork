@@ -31,7 +31,7 @@ public sealed class UnreachablePassageCheck : IModuleCheck
         }
 
         var lost = new Issues();
-        var reached = From(start, module, lost);
+        var reached = ReachedFrom(start, module, lost);
         return lost.All.Count > 0 ? lost.All
             : from passage in passages.Values
               where !reached.Contains(passage.Id!)
@@ -44,11 +44,11 @@ public sealed class UnreachablePassageCheck : IModuleCheck
     internal static IReadOnlySet<string>? Reachable(ModuleCheckContext module)
     {
         var lost = new Issues();
-        return new PassageTargets(module).First is { } start && From(start, module, lost) is var reached && lost.All.Count == 0 ? reached : null;
+        return new PassageTargets(module).First is { } start && ReachedFrom(start, module, lost) is var reached && lost.All.Count == 0 ? reached : null;
     }
 
     // A value counts once a passage that assigns it is reached, which can lead to more passages.
-    private static HashSet<string> From(string start, ModuleCheckContext module, Issues lost)
+    private static HashSet<string> ReachedFrom(string start, ModuleCheckContext module, Issues lost)
     {
         var reached = new HashSet<string>(StringComparer.Ordinal) { start };
         for (var before = 0; before < reached.Count;)

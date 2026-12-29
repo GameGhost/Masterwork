@@ -1,4 +1,3 @@
-using Masterwork.Authoring.PassageTests;
 using Masterwork.Authoring.Traces;
 using Masterwork.Engine;
 using Masterwork.Engine.Rendering;
@@ -123,7 +122,7 @@ internal sealed class Screen
     {
         foreach (var popup in Enumerable.Reverse(Open()))
         {
-            if (LeadsOn(popup, isOpen: true))
+            if (PopupLeads(popup, isOpen: true))
             {
                 return true;
             }
@@ -134,14 +133,22 @@ internal sealed class Screen
             }
         }
 
-        return LeadOn(_session.CurrentRender.Actions, areShown: true);
+        return AnyLeads(_session.CurrentRender.Actions, areShown: true);
     }
 
     /// <summary>Whether the passage has nothing on it now, whatever its layout puts around it.</summary>
     public bool IsBlank()
     {
-        var closed = _selfOpened.Except(_session.ViewState.ExpandedPopups).ToHashSet(StringComparer.Ordinal);
-        return ShownTexts.Of(_session.CurrentRender with { Title = null, Subtitle = null, LocationName = null, Chrome = RenderedLayoutChrome.Empty }, closed).Count == 0;
+        return IsNothing(_session.CurrentRender.Nodes);
+
+        bool IsNothing(IEnumerable<RenderedNode> nodes) => nodes.All(node => node switch
+        {
+            RenderedBreak => true,
+            RenderedText text => text.Value.Length == 0,
+            RenderedSection section => string.IsNullOrEmpty(section.Title) && IsNothing(section.Content),
+            RenderedPopup popup => _selfOpened.Contains(popup.Id) && !_session.ViewState.ExpandedPopups.Contains(popup.Id),
+            _ => false,
+        });
     }
 
     // The open popups, the topmost last: the app draws them in the order they're written, an inner one over its outer.
@@ -171,15 +178,15 @@ internal sealed class Screen
     }
 
     // A shown popup that opened by itself is either open, and looked at on its own, or gone.
-    private bool LeadOn(IEnumerable<RenderedAction> actions, bool areShown) => actions.Any(action => action switch
+    private bool AnyLeads(IEnumerable<RenderedAction> actions, bool areShown) => actions.Any(action => action switch
     {
         RenderedLink link => link.Target is not null || CanGo(link.OnClickRaw),
-        RenderedPopup popup => !(areShown && _selfOpened.Contains(popup.Id)) && LeadsOn(popup, isOpen: false),
+        RenderedPopup popup => !(areShown && _selfOpened.Contains(popup.Id)) && PopupLeads(popup, isOpen: false),
         _ => false,
     });
 
-    private bool LeadsOn(RenderedPopup popup, bool isOpen) =>
-        (popup.Okay is not null && (popup.Target is not null || CanGo(popup.OnCloseRaw))) || LeadOn(popup.Actions, areShown: isOpen);
+    private bool PopupLeads(RenderedPopup popup, bool isOpen) =>
+        (popup.Okay is not null && (popup.Target is not null || CanGo(popup.OnCloseRaw))) || AnyLeads(popup.Actions, areShown: isOpen);
 
     // An included passage could hold a goto, so it counts as one.
     private static bool CanGo(IEnumerable<Node> nodes) => nodes.Any(node => node switch

@@ -68,7 +68,7 @@ public static class PlayCheckCommand
         List<ModuleSource> packs;
         try
         {
-            var sources = directories.SelectMany(PackagesIn).Select(d => (Source: ModuleSource.Load(d), Type: TypeOf(d))).ToList();
+            var sources = directories.SelectMany(PackagesIn).Select(ModuleSource.Load).Select(s => (Source: s, Type: TypeOf(s))).ToList();
             packs = sources.Where(s => s.Type == "assets").Select(s => s.Source).ToList();
             var modules = sources.Where(s => s.Type == "module").Select(s => s.Source).ToList();
             if (modules.Count == 0)
@@ -118,6 +118,11 @@ public static class PlayCheckCommand
                 (maxSteps is null ? "" : $" --max-steps {maxSteps}"));
         }
 
+        if (report.Unfinished.Count > 0)
+        {
+            stdout.WriteLine($"  {report.Unfinished.Count} seeds made the most choices allowed without reaching an ending, so check they aren't in a loop: {string.Join(", ", report.Unfinished)}");
+        }
+
         if (report.Tests is not null && report.Unreached.Count > 0)
         {
             stdout.WriteLine($"  {report.Unreached.Count} reachable passages that no walk or test reached: {string.Join(", ", report.Unreached)}");
@@ -138,8 +143,7 @@ public static class PlayCheckCommand
         : Directory.EnumerateDirectories(directory).Where(d => File.Exists(Path.Combine(d, "manifest.yaml"))).Order(StringComparer.Ordinal);
 
     // A manifest without a type is a module's.
-    private static string TypeOf(string directory) =>
-        new ManifestParser().Parse(File.ReadAllText(Path.Combine(directory, "manifest.yaml"))).ModuleType;
+    private static string TypeOf(ModuleSource source) => new ManifestParser().Parse(source.Files["manifest.yaml"].Text).ModuleType;
 
     private static int UsageError(TextWriter stderr, string message)
     {

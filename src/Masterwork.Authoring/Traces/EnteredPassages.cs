@@ -2,7 +2,7 @@ using System.Collections;
 using System.Diagnostics.CodeAnalysis;
 using Masterwork.ModuleFormat;
 
-namespace Masterwork.Authoring.PlayChecks;
+namespace Masterwork.Authoring.Traces;
 
 /// <summary>
 /// A module's passages, noting each one the engine asks for by ID: those shown, those a <c>goto</c> only
@@ -10,7 +10,7 @@ namespace Masterwork.Authoring.PlayChecks;
 /// </summary>
 internal sealed class EnteredPassages(IReadOnlyDictionary<string, MwsPassageDoc> passages) : IReadOnlyDictionary<string, MwsPassageDoc>
 {
-    // More than any screen needs. Beyond it, passages are going to or including each other without end.
+    // Far more than a screen enters. Beyond it, passages are going to or including each other without end.
     private const int Most = 1000;
 
     private readonly HashSet<string> _all = new(StringComparer.Ordinal);
@@ -26,7 +26,7 @@ internal sealed class EnteredPassages(IReadOnlyDictionary<string, MwsPassageDoc>
         return module with { Passages = entered };
     }
 
-    /// <summary>The passages entered since the last call, in order.</summary>
+    /// <summary>The passages entered since the last call, in order. Call it between actions: too many without a call are taken for a loop.</summary>
     public IReadOnlyList<string> TakeAll()
     {
         var entered = _entered;

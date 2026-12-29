@@ -223,7 +223,7 @@ ignored.
 | Option | Effect |
 |---|---|
 | `--walks <n>` | Random walks per locale, default 200. More of them reach rarer passages. |
-| `--max-steps <n>` | The most choices one walk makes, default 400. |
+| `--max-steps <n>` | About how many choices one walk makes at most, default 400. It stops at the next new screen after that. |
 | `--seed <n>` | Plays only the walk with this seed, and no passage tests, to repeat a failure. |
 
 | Exit code | Meaning |
@@ -254,9 +254,17 @@ doesn't follow these rules, so the same seed gives a different walk there.
 | Locales part | The same walk takes other passages in another locale than in the first one |
 
 **An ending is a link or popup that leads to `app::gameover`**, by its `target:` or a `goto` it runs. A
-module has no other way to end a game. Any other screen has to lead to another one: by a link or an `okay:` with a `target:`, or by a
-`goto` in an `onclick:` or `onclose:`, through whatever popups that takes. A `goto` under a condition
-counts, but 200 choices on one screen without leaving it are a dead end too.
+module has no other way to end a game. Any other screen has to lead to another one: by a link or an `okay:` with
+a `target:`, or by a `goto` in an `onclick:` or `onclose:`, through whatever popups that takes. A
+`goto` under a condition counts, but 200 choices on one screen without leaving it are a dead end too.
+
+**Screens that only lead to each other** aren't a dead end by this rule. The report lists the seeds of
+walks that ran out of choices without an ending, which is what such a loop looks like. They don't fail
+the check, but look into each one.
+
+Only what happens while playing counts. Problems found in loading the module, such as a missing
+restext key or an unknown field, don't fail the play check. The module checks
+([module-project.md](module-project.md)) read the source.
 
 ### The report
 
