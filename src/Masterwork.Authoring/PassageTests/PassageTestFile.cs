@@ -1,5 +1,4 @@
 using Masterwork.ModuleFormat;
-using YamlDotNet.Core;
 using YamlDotNet.RepresentationModel;
 
 namespace Masterwork.Authoring.PassageTests;
@@ -73,41 +72,15 @@ internal static class PassageTestFile
 
     private static List<PassageTest> Read(string path, string text)
     {
-        var stream = new YamlStream();
-        try
-        {
-            stream.Load(new StringReader(text));
-        }
-        catch (YamlException ex)
-        {
-            throw new InvalidDataException($"{path}:{ex.Start.Line}: isn't valid YAML: {ex.Message}", ex);
-        }
-
         var reader = new Reader(path);
-        if (stream.Documents.Count == 0 || stream.Documents[0].RootNode is not YamlMappingNode root)
-        {
-            throw new InvalidDataException($"{path}:1: must be a YAML mapping starting with format: '{Format}'.");
-        }
-
-        var format = reader.Text(root, "format");
-        if (format != Format)
-        {
-            throw reader.Error(root, format is null ? $"has no format: '{Format}'." : $"has format '{format}'; this version of the tools reads '{Format}'.");
-        }
-
-        reader.AllowOnly(root, "a passage test file", "format", "tests");
-        var tests = reader.List(root, "tests").Select(reader.Test).ToList();
-        if (tests.GroupBy(t => t.Name, StringComparer.Ordinal).FirstOrDefault(g => g.Count() > 1) is { } repeated)
-        {
-            throw new InvalidDataException($"{path}:{repeated.Last().Line}: another test in this file is named '{repeated.Key}' too.");
-        }
-
+        var tests = reader.Items(text, "a passage test file", Format, "tests").Select(reader.Test).ToList();
+        reader.RequireUniqueNames("test", tests.Select(t => (t.Name, t.Line)));
         return tests;
     }
 
-    private sealed class Reader(string path)
+    private sealed class Reader(string path) : ListFileReader(path)
     {
-        public InvalidDataException Error(YamlNode at, string message) => new($"{path}:{at.Start.Line}: {message}");
+        private readonly string _path = path;
 
         public PassageTest Test(YamlNode node)
         {
@@ -124,7 +97,7 @@ internal static class PassageTestFile
             }
 
             return new PassageTest(
-                path,
+                _path,
                 Text(map, "name") ?? throw Error(map, "a test needs a name:."),
                 Text(map, "start") ?? throw Error(map, "a test needs a start: passage."),
                 OptionalMapping(map, "vars"),
@@ -193,38 +166,5 @@ internal static class PassageTestFile
             AllowOnly(map, "a text", "key", "with");
             return new TestReference(Text(map, "key") ?? throw Error(map, "a text is named by its key:."), null, OptionalMapping(map, "with"));
         }
-
-        public void AllowOnly(YamlMappingNode map, string what, params string[] fields)
-        {
-            if (map.Children.Keys.FirstOrDefault(k => !fields.Contains(k.ToString())) is { } unknown)
-            {
-                throw Error(unknown, $"{what} has no field '{unknown}'; its fields are {string.Join(", ", fields)}.");
-            }
-        }
-
-        public string? Text(YamlMappingNode map, string field) => Child(map, field) switch
-        {
-            null => null,
-            YamlScalarNode { Value: { Length: > 0 } value } => value,
-            var other => throw Error(other, $"{field}: must be a text."),
-        };
-
-        public IEnumerable<YamlNode> List(YamlMappingNode map, string field) => Child(map, field) switch
-        {
-            null => [],
-            YamlSequenceNode list => list.Children,
-            var other => throw Error(other, $"{field}: must be a list."),
-        };
-
-        private YamlMappingNode? OptionalMapping(YamlMappingNode map, string field) =>
-            Child(map, field) is { } value ? Mapping(value, $"{field}:") : null;
-
-        private YamlMappingNode Mapping(YamlNode node, string what) =>
-            node as YamlMappingNode ?? throw Error(node, $"{what} must be a mapping.");
-
-        private static YamlNode? Child(YamlMappingNode map, string field) => 
-            map.Children.TryGetValue(new YamlScalarNode(field), out var value) ? value : null;
-
-        private static int Line(YamlNode node) => (int)node.Start.Line;
     }
 }

@@ -1,3 +1,5 @@
+using Masterwork.ModuleFormat;
+
 namespace Masterwork.Authoring.Names;
 
 /// <summary>What a module file is, which decides where names can appear in it.</summary>
@@ -24,7 +26,10 @@ internal enum FileRole
     /// </summary>
     History,
 
-    /// <summary>A passage test (<c>*.mwtest.yaml</c>): restext keys, and the passages it starts on, goes to and expects.</summary>
+    /// <summary>
+    /// A passage test (<c>*.mwtest.yaml</c>): restext keys, and the passages it starts on, goes to and
+    /// expects. A list of passages to capture (<c>*.mwcaptures.yaml</c>) names them the same way.
+    /// </summary>
     PassageTest,
 
     /// <summary>The project file (<c>*.mwproj</c>): restext keys, and the words a check's <c>literals:</c> allows.</summary>
@@ -53,7 +58,7 @@ internal static class FileRoles
             : path == "_variables.yaml" || (path.StartsWith("variables/", StringComparison.Ordinal) && name.EndsWith(".yaml", StringComparison.Ordinal)) ? FileRole.Variables
             : path == "manifest.yaml" ? FileRole.Manifest
             : name.EndsWith(".restext", StringComparison.Ordinal) ? FileRole.Restext
-            : name.EndsWith(".mwtest.yaml", StringComparison.Ordinal) ? FileRole.PassageTest
+            : name.EndsWith(ModulePackage.PassageTestExtension, StringComparison.Ordinal) || name.EndsWith(ModulePackage.CaptureListExtension, StringComparison.Ordinal) ? FileRole.PassageTest
             : name.EndsWith(".mwproj", StringComparison.Ordinal) ? FileRole.Project
             : name.EndsWith(".yaml", StringComparison.Ordinal) || name.EndsWith(".yml", StringComparison.Ordinal) ? FileRole.OtherYaml
             : FileRole.OtherText;

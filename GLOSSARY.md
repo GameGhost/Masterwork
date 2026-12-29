@@ -120,6 +120,10 @@ _Avoid_: refactor, no-op change, cosmetic change
 A scripted check of a module's logic: it sets up the state and the outcome of each random draw it cares about, plays one or more passages by taking the links and popups they show, and checks what is shown and stored along the way. It runs in every language the module ships.
 _Avoid_: unit test, walkthrough, scenario test
 
+**Passage capture**:
+Screenshots of one passage in a chosen state, taken in the real app in every language the module ships and at a phone and a desktop size, for a person to look through. Each module lists the passages worth capturing.
+_Avoid_: snapshot (that's the timeline's), visual test, golden image
+
 **Play check**:
 Playing modules through automatically, by their passage tests and by random walks in every language, to show that nothing fails and no screen is a dead end.
 _Avoid_: smoke test, soak test, fuzzing

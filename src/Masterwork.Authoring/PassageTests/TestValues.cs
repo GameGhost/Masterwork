@@ -22,6 +22,33 @@ internal sealed class TestValues(LoadedModule module)
     public IReadOnlyDictionary<string, StoryValue> StartingValues { get; } =
         module.Variables.ToDictionary(v => v.Key, v => Engine.StartingValues.Default(v.Value), StringComparer.Ordinal);
 
+    /// <summary>The values a <c>vars:</c> gives variables to start with. A field or entry it leaves out has its default.</summary>
+    /// <exception cref="TestValueException">A variable isn't declared, or its value doesn't fit it.</exception>
+    public IReadOnlyDictionary<string, StoryValue> Given(YamlMappingNode? vars)
+    {
+        var given = new Dictionary<string, StoryValue>(StringComparer.Ordinal);
+        foreach (var (nameNode, value) in vars?.Children ?? Enumerable.Empty<KeyValuePair<YamlNode, YamlNode>>())
+        {
+            var name = nameNode.ToString();
+            given[name] = WithName(name, () => Read(value, Declared(name), StartingValues[name]));
+        }
+
+        return given;
+    }
+
+    /// <summary>Reads a variable's value, naming the variable in any error.</summary>
+    public static StoryValue WithName(string variable, Func<StoryValue> read)
+    {
+        try
+        {
+            return read();
+        }
+        catch (TestValueException ex) when (!ex.Message.StartsWith(variable, StringComparison.Ordinal))
+        {
+            throw new TestValueException($"{variable}: {ex.Message}");
+        }
+    }
+
     /// <summary>The declaration of a variable a test names.</summary>
     /// <exception cref="TestValueException">The module declares no such variable.</exception>
     public VarDef Declared(string variable) =>
