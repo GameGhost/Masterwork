@@ -112,11 +112,21 @@
                         case VoicePackOfferState.UpdateAvailable:
                             <ChromeButton class="mws-btn-sm style-btn-green" disabled="@_busy" OnClick="() => InstallOffer(offer)">@string.Format(AppStrings.EffectiveCulture, AppStrings.StartNewGame_UpdateTo, offer.Entry.Version)</ChromeButton>
                             break;
+                        case VoicePackOfferState.NeedsAppUpdate:
+                            <span class="mws-version-warning">@AppRequirement.BlockReason(offer.Entry)</span>
+                            break;
                         default:
                             <span class="mws-version-warning">@string.Format(AppStrings.EffectiveCulture, AppStrings.ManageModules_VoicePackNeedsModule, offer.Module.Title, offer.MinModuleVersion)</span>
                             @if (offer.ModuleUpdate is { } moduleEntry)
                             {
-                                <ChromeButton class="mws-btn-sm style-btn-green" disabled="@_busy" OnClick="() => UpdateModule(new ModuleUpdate(offer.Snapshot, moduleEntry))">@string.Format(AppStrings.EffectiveCulture, AppStrings.StartNewGame_UpdateTo, moduleEntry.Version)</ChromeButton>
+                                @if (AppRequirement.BlockReason(moduleEntry) is { } appReason)
+                                {
+                                    <span class="mws-version-warning">@appReason</span>
+                                }
+                                else
+                                {
+                                    <ChromeButton class="mws-btn-sm style-btn-green" disabled="@_busy" OnClick="() => UpdateModule(new ModuleUpdate(offer.Snapshot, moduleEntry))">@string.Format(AppStrings.EffectiveCulture, AppStrings.StartNewGame_UpdateTo, moduleEntry.Version)</ChromeButton>
+                                }
                             }
                             break;
                     }
@@ -145,8 +155,12 @@
             <div class="mws-dialog mws-dialog--sm">
                 <h3>@AppStrings.ManageModules_VoicePackRefusedTitle</h3>
                 <p>@refusal.Message</p>
+                @if (refusal.Update is { } blockedUpdate && AppRequirement.BlockReason(blockedUpdate.Entry) is { } updateReason)
+                {
+                    <p class="mws-version-warning">@updateReason</p>
+                }
                 <div class="mws-dialog-actions">
-                    @if (refusal.Update is { } update)
+                    @if (refusal.Update is { } update && AppRequirement.BlockReason(update.Entry) is null)
                     {
                         <ChromeButton class="mws-btn-sm style-btn-green" disabled="@_busy" OnClick="() => UpdateModule(update)">@string.Format(AppStrings.EffectiveCulture, AppStrings.StartNewGame_UpdateTo, update.Entry.Version)</ChromeButton>
                     }
@@ -679,6 +693,13 @@
         }
 
         var manifest = new ManifestParser().Parse(manifestYaml);
+        if (AppRequirement.BlockReason(manifest.AppMinVersion) is { } appReason)
+        {
+            Logger.LogWarning("Upload: {Id} v{Version} needs app v{MinVersion}", manifest.Id, manifest.Version, manifest.AppMinVersion);
+            _infoDialog = (AppStrings.AppRequirement_Title, appReason);
+            return;
+        }
+
         var isAssetPack = manifest.ModuleType == "assets";
         var isVoicePack = manifest.ModuleType == VoicePackManifestParser.PackageType;
 

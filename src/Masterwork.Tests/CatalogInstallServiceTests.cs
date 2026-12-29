@@ -291,6 +291,79 @@ public class CatalogInstallServiceTests
         Assert.Equal(AssetPackInstallSource.Manual, Assert.Single(packs.InstallSources));
     }
 
+    // ── App version ─────────────────────────────────────────────────────────
+
+    private static readonly CatalogAppRequirement NewerApp = new("999.0.0");
+
+    [Theory]
+    [InlineData("module")]
+    [InlineData("assets")]
+    [InlineData("voices")]
+    public async Task AnEntryNeedingANewerApp_IsRefusedWithTheVersion_BeforeDownloadingAnything(string type)
+    {
+        var (service, downloader, modules, packs) = Build(out var voices, out _);
+        var dependency = Entry("dep.pack", Package("dep.pack", "assets"), "v1/dep.mwassets", "assets") with { Version = "0.1.0" };
+        var entry = (type == "voices"
+            ? VoiceEntry("voices.en", VoicePackage("voices.en", "en-US"), "en-US")
+            : Entry("x", Package("x", type), "v1/x.zip", type, new ModuleDependency { Id = "dep.pack", Version = "0.1.0" })) with { App = NewerApp };
+
+        var ex = await Assert.ThrowsAsync<CatalogInstallException>(
+            () => service.InstallAsync(Snapshot(PackageTrustDecision.Trusted, dependency, entry), entry));
+
+        Assert.Contains("999.0.0", ex.Message);
+        Assert.Empty(downloader.Requested);
+        Assert.Empty(modules.Installed);
+        Assert.Empty(packs.Installed);
+        Assert.Empty(voices.Installed);
+    }
+
+    [Fact]
+    public async Task ADependencyNeedingANewerApp_RefusesTheModule_WithTheVersion()
+    {
+        var (service, downloader, modules, packs) = Build();
+        var packEntry = Entry("dep.pack", Package("dep.pack", "assets"), "v1/dep.mwassets", "assets") with { Version = "0.1.0", App = NewerApp };
+        var moduleEntry = Entry("test.module", Package("test.module"), "v1/test.mwm", "module",
+            new ModuleDependency { Id = "dep.pack", Version = "0.1.0" });
+
+        var ex = await Assert.ThrowsAsync<CatalogInstallException>(
+            () => service.InstallAsync(Snapshot(PackageTrustDecision.Trusted, packEntry, moduleEntry), moduleEntry));
+
+        Assert.Contains("999.0.0", ex.Message);
+        Assert.Empty(downloader.Requested);
+        Assert.Empty(packs.Installed);
+        Assert.Empty(modules.Installed);
+    }
+
+    [Fact]
+    public async Task AnEntryThisAppIsNewEnoughFor_Installs()
+    {
+        var (service, downloader, modules, _) = Build();
+        var bytes = Package("test.module");
+        downloader.Files["https://example.com/dl/v1/test.mwm"] = bytes;
+        var entry = Entry("test.module", bytes, "v1/test.mwm") with { App = new CatalogAppRequirement(AppVersion.Display) };
+
+        await service.InstallAsync(Snapshot(PackageTrustDecision.Trusted, entry), entry);
+
+        Assert.Single(modules.Installed);
+    }
+
+    [Fact]
+    public async Task InstallingAModule_LeavesOutAVoicePackNeedingANewerApp()
+    {
+        var (service, downloader, modules, _) = Build(out var voices, out _);
+        var moduleBytes = Package("test.module");
+        var english = VoicePackage("voices.en", "en-US");
+        downloader.Files["https://example.com/dl/v1/test.mwm"] = moduleBytes;
+        downloader.Files["https://example.com/dl/v1/voices.en.mwassets"] = english;
+        var moduleEntry = Entry("test.module", moduleBytes, "v1/test.mwm");
+
+        await service.InstallAsync(
+            Snapshot(PackageTrustDecision.Trusted, moduleEntry, VoiceEntry("voices.en", english, "en-US") with { App = NewerApp }), moduleEntry);
+
+        Assert.Single(modules.Installed);
+        Assert.Empty(voices.Installed);
+    }
+
     // ── Voice packs ─────────────────────────────────────────────────────────
 
     [Fact]

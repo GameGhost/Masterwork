@@ -323,4 +323,7 @@
   <data name="TimelineScrubber_ResumeFromHere" xml:space="preserve"><value>Reprendre à partir d'ici</value></data>
   <data name="ContinueList_Blocked_ModuleVersion" xml:space="preserve"><value>Sauvegardée avec le module v{0}. Le module installé ne lit que les sauvegardes de la v{1} ou d'une version ultérieure.</value></data>
   <data name="ContinueList_Blocked_AppVersion" xml:space="preserve"><value>Sauvegardée avec une ancienne version de l'application. Cette version ne lit que les sauvegardes de la v{0} ou d'une version ultérieure.</value></data>
+  <data name="AppRequirement_Title" xml:space="preserve"><value>Version plus récente de l'application requise</value></data>
+  <data name="VoicePackPrompt_NeedsAppBody" xml:space="preserve"><value>La narration en {0} de {1} nécessite la version {2} ou ultérieure de l'application.</value></data>
+  <data name="AppRequirement_NeedsVersion" xml:space="preserve"><value>Nécessite la version {0} ou ultérieure de l'application. Version actuelle : {1}.</value></data>
 </root>

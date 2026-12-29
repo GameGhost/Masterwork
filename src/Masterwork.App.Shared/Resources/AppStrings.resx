@@ -324,4 +324,7 @@
   <data name="TimelineScrubber_ResumeConfirmBody" xml:space="preserve"><value>Resuming from here will discard all snapshots and state and reset the game to this snapshot. This cannot be undone.</value></data>
   <data name="TimelineScrubber_ResumeConfirmQuestion" xml:space="preserve"><value>Are you sure you want to resume from here?</value></data>
   <data name="TimelineScrubber_ResumeFromHere" xml:space="preserve"><value>Resume From Here</value></data>
+  <data name="AppRequirement_Title" xml:space="preserve"><value>Newer app needed</value></data>
+  <data name="AppRequirement_NeedsVersion" xml:space="preserve"><value>Needs v{0} or later of the app. This is v{1}.</value></data>
+  <data name="VoicePackPrompt_NeedsAppBody" xml:space="preserve"><value>Narration in {0} for {1} needs v{2} or later of the app.</value></data>
 </root>

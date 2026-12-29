@@ -146,6 +146,7 @@ public sealed class ManifestParser : IManifestParser
             Voices = VoicesBlock.Parse(root, ctx),
             SaveMetadata = SaveMetadataBlock.Parse(root, ctx),
             SavesMinVersion = SavesBlock.ParseMinVersion(root, version, ctx),
+            AppMinVersion = AppBlock.ParseMinVersion(root, ctx),
             Entry = root.GetString("entry", ctx),
             PassagesPath = root.GetString("passages", ctx) ?? "passages",
             PassagesOverridePath = root.GetString("passages_override", ctx) ?? "passages-override",
@@ -156,7 +157,7 @@ public sealed class ManifestParser : IManifestParser
         root.WarnUnmatchedFields(ctx, "manifest.yaml",
             "type", "format", "id", "title", "version", "description", "dependencies",
             "languages", "thumbnail", "info", "audio", "voices", "entry", "passages", "passages_override", "style",
-            "default_locale", "save_metadata", "saves");
+            "default_locale", "save_metadata", "saves", "app");
 
         _logger.LogDebug("Parsed manifest '{Id}' v{Version} ({DependencyCount} dependencies)", manifest.Id, manifest.Version, dependencies.Count);
         return manifest;

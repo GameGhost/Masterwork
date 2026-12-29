@@ -128,6 +128,10 @@
                                                 : string.Format(AppStrings.EffectiveCulture, AppStrings.StartNewGame_UpdateTo, _selected.Catalog!.Version))
                                         </ChromeButton>
                                     }
+                                    else if (_selected.AppBlockReason is { } appReason)
+                                    {
+                                        <span class="mws-version-warning">@appReason</span>
+                                    }
                                     else
                                     {
                                         @* Its source isn't trusted, so an install could only fail. *@

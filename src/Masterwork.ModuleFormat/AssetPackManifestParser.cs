@@ -33,6 +33,7 @@ public sealed class AssetPackManifestParser : IAssetPackManifestParser
             Version = root.GetRequiredString("version", ctx),
             DefaultLocale = defaultLocale,
             Format = format,
+            AppMinVersion = AppBlock.ParseMinVersion(root, ctx),
         };
 
         // "type" isn't captured onto AssetPackManifest — an asset pack's type is always implicitly
@@ -40,7 +41,7 @@ public sealed class AssetPackManifestParser : IAssetPackManifestParser
         // flagged as unmatched) since callers that need to tell a module and an asset pack
         // manifest.yaml apart before knowing which parser to use (e.g. an upload flow accepting
         // either) read this same field via ManifestParser's ModuleType first.
-        root.WarnUnmatchedFields(ctx, "manifest.yaml", "type", "format", "id", "title", "description", "version", "default_locale");
+        root.WarnUnmatchedFields(ctx, "manifest.yaml", "type", "format", "id", "title", "description", "version", "default_locale", "app");
 
         return manifest;
     }

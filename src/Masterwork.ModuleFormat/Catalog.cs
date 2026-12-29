@@ -20,6 +20,14 @@ public sealed record CatalogPlayers(int? Min, int? Max);
 /// </param>
 public sealed record CatalogThumbnail(string Path, string Hash);
 
+/// <summary>What a package needs of the app installing it, mirroring a manifest's <c>app:</c> block.</summary>
+/// <param name="MinVersion">The oldest app version that can install it.</param>
+public sealed record CatalogAppRequirement(string? MinVersion = null)
+{
+    /// <summary>The requirement for <paramref name="minVersion"/>, or <see langword="null"/> without one, so the entry omits the block.</summary>
+    public static CatalogAppRequirement? From(string? minVersion) => minVersion is null ? null : new(minVersion);
+}
+
 /// <summary>One locale's entry in <see cref="CatalogEntry.Localized"/>. A field left null falls back to the entry's top-level one.</summary>
 public sealed record CatalogLocalizedText(string? Title = null, string? Description = null, string? Playtime = null);
 
@@ -111,6 +119,9 @@ public sealed record CatalogEntry
 
     /// <summary>The module a voice pack voices (<see cref="VoicePackManifest.For"/>). Set only for a <c>voices</c> entry.</summary>
     public VoicePackTarget? For { get; init; }
+
+    /// <summary>The app version the package needs, or <see langword="null"/> when any will do. An app before v1.1 ignores it.</summary>
+    public CatalogAppRequirement? App { get; init; }
 }
 
 /// <summary>

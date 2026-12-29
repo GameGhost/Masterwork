@@ -71,7 +71,7 @@ public sealed class CatalogInstallService(
     /// language, if one is needed (<see cref="VoicePackOffers.ForModuleInstall"/>). That part never
     /// fails the install: a pack that can't be fetched is logged, and narration uses what's installed.
     /// </summary>
-    /// <exception cref="CatalogInstallException">The catalog isn't trusted, a dependency is unavailable, a download failed, or a hash didn't match.</exception>
+    /// <exception cref="CatalogInstallException">The catalog isn't trusted, the entry or a dependency needs a newer app, a dependency is unavailable, a download failed, or a hash didn't match.</exception>
     /// <exception cref="VoicePackRefusedException">A voice pack entry was refused by <see cref="VoicePackInstallRules"/>.</exception>
     public async Task InstallAsync(
         CatalogSnapshot snapshot,
@@ -86,6 +86,9 @@ public sealed class CatalogInstallService(
         {
             throw new CatalogInstallException("This catalog isn't from a trusted publisher, so its content can't be installed.");
         }
+
+        // Before the dependencies, so nothing is downloaded for an entry that can't be installed.
+        ThrowIfAppTooOld(entry);
 
         if (entry.Type == VoicePackManifestParser.PackageType)
         {
@@ -209,8 +212,19 @@ public sealed class CatalogInstallService(
                 $"This needs asset pack '{dependency.Id}' v{dependency.Version}, which this source doesn't publish.");
         }
 
+        ThrowIfAppTooOld(dependencyEntry);
+
         logger.LogInformation("Catalog install: auto-installing dependency {Id} v{Version}", dependency.Id, dependency.Version);
         await InstallEntryAsync(snapshot.Source, dependencyEntry, AssetPackInstallSource.Auto, progress, cancellationToken);
+    }
+
+    private void ThrowIfAppTooOld(CatalogEntry entry)
+    {
+        if (AppRequirement.BlockReason(entry) is { } reason)
+        {
+            logger.LogWarning("Catalog install: {Id} v{Version} needs app v{MinVersion}", entry.Id, entry.Version, entry.App?.MinVersion);
+            throw new CatalogInstallException(reason);
+        }
     }
 
     // Installs a module (returned) or an asset pack (null).

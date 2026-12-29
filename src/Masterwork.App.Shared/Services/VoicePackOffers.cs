@@ -13,6 +13,9 @@ public enum VoicePackOfferState
 
     /// <summary>The pack needs a newer version of its module than the one installed, so it can't be installed yet.</summary>
     NeedsModuleUpdate,
+
+    /// <summary>The pack needs a newer app than this one (<see cref="AppRequirement"/>), so it can't be installed.</summary>
+    NeedsAppUpdate,
 }
 
 /// <summary>A catalog voice pack for an installed module.</summary>
@@ -54,6 +57,12 @@ public static class VoicePackOffers
                 var current = installed.FirstOrDefault(p => p.Id == entry.Id);
                 if (current is not null && SemVer.Compare(current.Version, entry.Version) >= 0)
                 {
+                    continue;
+                }
+
+                if (AppRequirement.BlockReason(entry) is not null)
+                {
+                    offers.Add(new VoicePackOffer(snapshot, entry, module, VoicePackOfferState.NeedsAppUpdate));
                     continue;
                 }
 
@@ -147,7 +156,7 @@ public static class VoicePackOffers
         installed.Where(p => p.For.ModuleId == module.ModuleId && VoiceSelection.SupportsModuleVersion(p, module.Version));
 
     private static IEnumerable<VoicePackOffer> Installable(InstalledModule module, IReadOnlyList<VoicePackOffer> offers) =>
-        offers.Where(o => o.Module.ModuleId == module.ModuleId && o.State != VoicePackOfferState.NeedsModuleUpdate);
+        offers.Where(o => o.Module.ModuleId == module.ModuleId && o.State is VoicePackOfferState.Available or VoicePackOfferState.UpdateAvailable);
 
     private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 }
@@ -169,5 +178,5 @@ public enum VoicePackNeedKind
 }
 
 /// <summary>What playing with a voice needs, with the offer that would provide it.</summary>
-/// <param name="Offer">The update (<see cref="VoicePackNeedKind.UpdateAvailable"/>) or pack (<see cref="VoicePackNeedKind.Missing"/>) to install; for <see cref="VoicePackNeedKind.Unavailable"/>, a pack that needs a newer module, if one is listed.</param>
+/// <param name="Offer">The update (<see cref="VoicePackNeedKind.UpdateAvailable"/>) or pack (<see cref="VoicePackNeedKind.Missing"/>) to install; for <see cref="VoicePackNeedKind.Unavailable"/>, a pack that needs a newer module or app, if one is listed.</param>
 public sealed record VoicePackNeed(VoicePackNeedKind Kind, VoicePackOffer? Offer = null);

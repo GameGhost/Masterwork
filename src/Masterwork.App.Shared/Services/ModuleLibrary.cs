@@ -64,9 +64,12 @@ public sealed record LibraryEntry(
         : Catalog is not null && SemVer.Compare(Catalog.Version, Installed.Version) > 0 ? LibraryEntryState.UpdateAvailable
         : LibraryEntryState.Installed;
 
-    /// <summary>Whether this can be installed or updated from a catalog right now — false unless its source is trusted.</summary>
+    /// <summary>Why the listed version can't be installed or updated to by this app (<see cref="AppRequirement"/>), or <see langword="null"/> if the app is new enough.</summary>
+    public string? AppBlockReason => Catalog is null ? null : AppRequirement.BlockReason(Catalog);
+
+    /// <summary>Whether this can be installed or updated from a catalog right now — false unless its source is trusted and the app is new enough.</summary>
     public bool CanInstall =>
-        Catalog is not null && Snapshot is { Decision: PackageTrustDecision.Trusted };
+        Catalog is not null && Snapshot is { Decision: PackageTrustDecision.Trusted } && AppBlockReason is null;
 }
 
 /// <summary>

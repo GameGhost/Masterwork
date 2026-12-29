@@ -33,4 +33,7 @@ public sealed record AssetPackManifest
     /// present — optional, same as <see cref="ModuleManifest.Format"/>, and for the same reason.
     /// </summary>
     public string? Format { get; init; }
+
+    /// <summary>The oldest app version that can install this package (<c>app: min_version:</c>), or <see langword="null"/> when any can.</summary>
+    public string? AppMinVersion { get; init; }
 }

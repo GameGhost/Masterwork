@@ -2046,6 +2046,30 @@ own for the app version that wrote a save, which works the same way.
 `saves` was added to `mws/0.6` without a version bump: it is purely additive. An app that predates
 it warns about an unrecognized `saves` field and refuses nothing.
 
+### Minimum app version
+
+Any package (module, asset pack or voice pack) can name the oldest app version it works with, in an
+optional top-level `app:` block of its manifest:
+
+| Field | Type | Description |
+|---|---|---|
+| `app.min_version` | string | Optional. The oldest app version that can install the package. Without it, any app can. A value that isn't a version is ignored, with a manifest warning |
+
+```yaml
+version: '1.3.0'
+app:
+  min_version: '1.2.0'
+```
+
+The version compared is the app's own, which every edition of the app shares. The `catalog` command
+copies the field into the package's entry as `"app": { "min_version": "1.2.0" }`. An older app shows
+the version needed in place of the entry's Install or Update, and refuses the package with the same
+reason when it's installed from a file or as another package's dependency. The check is made only when
+installing, so an older version already installed stays playable.
+
+`app` was added to `mws/0.6` and `mwcatalog/1` without a version bump: it is purely additive. Apps
+before v1.1 ignore it and install the package anyway.
+
 ### Town Records
 
 > **Design note (TBD):** Town Records are a persistent history of narrative events from a playthrough — "memories" the players discover that are stored per-session and persist in the module's town history across sessions. They are categorised and may be presented in a collection view. A `town_record` manifest entry defines each discoverable record (id, category, label, descriptive text); a node type (distinct from `record`) triggers writing a town record entry during play. The exact structure is deferred until the module packaging format is complete.

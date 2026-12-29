@@ -47,6 +47,9 @@ public sealed record VoicePackManifest
 
     /// <summary>The declared MWS format version, if any.</summary>
     public string? Format { get; init; }
+
+    /// <summary>The oldest app version that can install this package (<c>app: min_version:</c>), or <see langword="null"/> when any can.</summary>
+    public string? AppMinVersion { get; init; }
 }
 
 /// <summary>Parses a voice pack's <c>manifest.yaml</c> into a <see cref="VoicePackManifest"/>.</summary>
@@ -102,9 +105,10 @@ public sealed class VoicePackManifestParser
             For = target,
             Voices = VoicesBlock.Parse(root, ctx),
             Format = format,
+            AppMinVersion = AppBlock.ParseMinVersion(root, ctx),
         };
 
-        root.WarnUnmatchedFields(ctx, "manifest.yaml", "type", "format", "id", "title", "description", "version", "for", "voices");
+        root.WarnUnmatchedFields(ctx, "manifest.yaml", "type", "format", "id", "title", "description", "version", "for", "voices", "app");
         return manifest;
     }
 }

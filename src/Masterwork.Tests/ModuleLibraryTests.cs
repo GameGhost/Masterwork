@@ -85,6 +85,30 @@ public class ModuleLibraryTests
         Assert.False(Entry(Installed("m", "1.0.0"), null).CanInstall);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("1.0.0")]
+    public void AnUpdateNeedingANewerApp_CannotBeInstalled_AndSaysWhy(string? installedVersion)
+    {
+        var installed = installedVersion is null ? null : Installed("m", installedVersion);
+        var entry = Entry(installed, Published("m", "1.1.0") with { App = new CatalogAppRequirement("999.0.0") });
+
+        Assert.False(entry.CanInstall);
+        Assert.Contains("999.0.0", entry.AppBlockReason);
+
+        // Still what it was: an installed older version stays installed and playable.
+        Assert.Same(installed, entry.Installed);
+    }
+
+    [Fact]
+    public void AnEntryThisAppIsNewEnoughFor_CanBeInstalled()
+    {
+        var entry = Entry(null, Published("m", "1.0.0") with { App = new CatalogAppRequirement(AppVersion.Display) });
+
+        Assert.True(entry.CanInstall);
+        Assert.Null(entry.AppBlockReason);
+    }
+
     private static InstalledModule InstalledWithManifest(string manifestYaml) =>
         new("m", "1.0.0", [], "sha") { Metadata = new ManifestParser().Parse(manifestYaml).Metadata };
 

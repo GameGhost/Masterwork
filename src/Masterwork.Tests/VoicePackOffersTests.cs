@@ -228,4 +228,39 @@ public class VoicePackOffersTests
 
         Assert.Equal(["en-US", "cs-CZ", "fr-CA"], VoicePackOffers.VoiceLanguages(module, offers, installed));
     }
+
+    // ── App version ─────────────────────────────────────────────────────────
+
+    private static CatalogEntry NeedingANewerApp(CatalogEntry entry) => entry with { App = new CatalogAppRequirement("999.0.0") };
+
+    [Fact]
+    public void APackNeedingANewerApp_IsListed_ButNotAsAnInstallableLanguage()
+    {
+        var module = Module();
+        var offers = VoicePackOffers.From([Snapshot(PackageTrustDecision.Trusted, NeedingANewerApp(VoiceEntry("voices.en", "en-US")))], [module], []);
+
+        Assert.Equal(VoicePackOfferState.NeedsAppUpdate, Assert.Single(offers).State);
+        Assert.Empty(VoicePackOffers.VoiceLanguages(module, offers, []));
+
+        var need = VoicePackOffers.NeedFor(module, "en-US", offers, []);
+        Assert.Equal((VoicePackNeedKind.Unavailable, VoicePackOfferState.NeedsAppUpdate), (need.Kind, need.Offer?.State));
+    }
+
+    [Fact]
+    public void AnUpdateNeedingANewerApp_LeavesTheInstalledPackPlaying()
+    {
+        VoicePackManifest[] installed = [Installed("voices.en", "1.0.0", "en-US")];
+        var need = Need(Module(), "en-US", installed, NeedingANewerApp(VoiceEntry("voices.en", "en-US", version: "1.1.0")));
+
+        Assert.Equal(VoicePackNeedKind.Ready, need.Kind);
+    }
+
+    // Updating the module wouldn't be enough, so the app comes first.
+    [Fact]
+    public void APackNeedingBothANewerAppAndANewerModule_NeedsTheApp()
+    {
+        var entry = NeedingANewerApp(VoiceEntry("voices.en", "en-US", minVersion: "2.0.0"));
+
+        Assert.Equal(VoicePackOfferState.NeedsAppUpdate, Assert.Single(VoicePackOffers.From([Snapshot(PackageTrustDecision.Trusted, entry)], [Module()], [])).State);
+    }
 }

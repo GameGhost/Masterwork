@@ -115,6 +115,9 @@ public sealed record ModuleManifest
     /// <summary>The module metadata captured with every save (<c>save_metadata:</c>), in manifest order. Empty if not declared.</summary>
     public IReadOnlyList<ModuleMetadataDefinition> SaveMetadata { get; init; } = [];
 
+    /// <summary>The oldest app version that can install this package (<c>app: min_version:</c>), or <see langword="null"/> when any can.</summary>
+    public string? AppMinVersion { get; init; }
+
     /// <summary>The oldest version of this module whose saves it still reads (<c>saves: min_version:</c>), or <see langword="null"/> when it refuses none.</summary>
     public string? SavesMinVersion { get; init; }
 

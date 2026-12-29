@@ -111,6 +111,7 @@ public static class CatalogBuilder
                 Languages = [.. pack.Voices.Select(v => v.Language).Distinct(StringComparer.OrdinalIgnoreCase)],
                 Localized = Localize(pack.Metadata),
                 For = pack.For,
+                App = CatalogAppRequirement.From(pack.AppMinVersion),
             }, null);
         }
 
@@ -149,6 +150,7 @@ public static class CatalogBuilder
             Localized = Localize(isAssetPack ? manifest.Metadata with { Playtime = LocalizedText.None } : manifest.Metadata),
             Thumbnail = thumbnail,
             Dependencies = isAssetPack ? [] : manifest.Dependencies,
+            App = CatalogAppRequirement.From(manifest.AppMinVersion),
         }, thumbnailOutput);
     }
 
