@@ -20,7 +20,7 @@ internal static partial class NameUses
     public static IEnumerable<NameUse> Find(ModuleSource module, ModuleScan scan, Func<DeletedKind, IReadOnlySet<string>> names, Removals? removals = null)
     {
         var (passages, keys, variables) = (names(DeletedKind.Passage), names(DeletedKind.Key), names(DeletedKind.Variable));
-        return PassageUses().Concat(KeyUses()).Concat(VariableUses());
+        return PassageUses().Concat(KeyUses()).Concat(VariableUses()).Concat(UnreadUses());
 
         IEnumerable<NameUse> PassageUses() => scan.Passages
             .Where(p => !p.InPreview && passages.Contains(p.Name) && !IsRemoved(p.Path, p.Start))
@@ -44,8 +44,16 @@ internal static partial class NameUses
             .Where(v => !v.InPreview && variables.Contains(v.Name) && !IsRemoved(v.Path, v.Start))
             .Select(v => (v.Path, v.Start, v.Name))
             .Concat(module.Files.Values.Where(f => FileRoles.Of(f.Path) == FileRole.PassageTest)
-                .SelectMany(f => TestVariables(f).Where(v => variables.Contains(v.Value!)).Select(v => (f.Path, (int)v.Start.Index, v.Value!))))
-            .Select(v => new NameUse(Location(module, v.Item1, v.Item2), $"uses the variable '{v.Item3}'"));
+                .SelectMany(f => TestVariables(f).Where(v => variables.Contains(v.Value!)).Select(v => (f.Path, Start: (int)v.Start.Index, Name: v.Value!))))
+            .Select(v => new NameUse(Location(module, v.Path, v.Start), $"uses the variable '{v.Name}'"));
+
+        // What can't be parsed can't be searched for uses, so a name written in it counts as one.
+        IEnumerable<NameUse> UnreadUses() =>
+            from value in scan.Unparsed
+            where !IsRemoved(value.Where.Path, ModuleScanner.OffsetOf(module.Files[value.Where.Path].Text, value.Where.Line))
+            from word in Renamer.VariableToken().Matches(value.Text).Select(m => m.Value).Where(variables.Contains)
+                .Concat(passages.Where(p => value.Text.Contains($"\"{p}\"", StringComparison.Ordinal))).Distinct(StringComparer.Ordinal)
+            select new NameUse(value.Where, $"has '{word}' in a value that can't be read");
 
         bool IsRemoved(string path, int offset) => removals?.Cover(path, offset) == true;
     }

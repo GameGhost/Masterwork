@@ -151,7 +151,7 @@ public class PassageRenameTests
     }
 
     [Fact]
-    public void Plan_RenamesASidecarNoteWithItsPassage_AndLinksToIt()
+    public void Plan_RenamesAModuleNoteWithItsPassage_AndLinksToIt()
     {
         var module = Town(
             ("passages/Hospital2.md", "Why Hospital2 is a hub.\n"),
@@ -294,6 +294,22 @@ public class PassageRenameTests
         Assert.Equal(["en-US.restext:3", "fr.restext:3", "passages/Fever_Start.mws.yaml:5", "passages/Fever_Start.mws.yaml:5", "passages/Fever_Start.mws.yaml:12"],
             plan.PassageWords.Select(w => $"{w.Where.Path}:{w.Where.Line}"));
         Assert.Contains(plan.CommentMentions, m => m.Where is { Path: "passages/Fever_Start.mws.yaml", Line: 14 });
+    }
+
+    [Fact]
+    public void Plan_RejectsADeletedVariableNamedInAnExpressionItCantRead()
+    {
+        var module = Module(Id, ("_variables.yaml", "variables:\n  gone: 'int'\n"), ("passages/a.mws.yaml", "passage_id: 'A'\nnodes:\n- type: 'conditional'\n  if: 'global:gone == 1'\n"));
+
+        AssertRejected("variables:\n  gone: ~\n", module, "test.town: passages/a.mws.yaml:4 has 'gone' in a value that can't be read, which the map deletes.");
+    }
+
+    [Fact]
+    public void Plan_ListsNamesToDeleteThatNoModuleHas()
+    {
+        Apply("passages:\n  Extra Code: ~\n  Extra Cod: ~\nkeys:\n  Extra_Text: ~\n  Extra_Txt: ~\nvariables:\n  spare: ~\n  spair: ~\n", Town(), out var plan);
+
+        Assert.Equal(["Extra Cod", "Extra_Txt", "spair"], plan.NotFound.Select(d => d.Name));
     }
 
     [Fact]

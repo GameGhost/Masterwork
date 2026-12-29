@@ -96,38 +96,27 @@ public sealed partial class NameTranslation
         id.IndexOf(ChromeActions, StringComparison.Ordinal) is > 0 and var end ? Passage(id[..end]) + id[end..] : id;
 
     /// <summary>What the recorded passage <paramref name="recorded"/> is called now, or null when a map deleted it.</summary>
-    public string? CurrentPassage(string recorded)
-    {
-        foreach (var map in _applied)
-        {
-            if (map.DeletedPassages.Contains(recorded))
-            {
-                return null;
-            }
-
-            recorded = map.Passages.GetValueOrDefault(recorded, recorded);
-        }
-
-        return recorded;
-    }
+    public string? CurrentPassage(string recorded) => Current(recorded, m => m.Passages, m => m.DeletedPassages);
 
     /// <summary>Whether any map deleted a variable.</summary>
     public bool DeletesVariables => _applied.Any(m => m.DeletedVariables.Count > 0);
 
     /// <summary>Whether a map deleted the recorded variable <paramref name="recorded"/>.</summary>
-    public bool IsDeletedVariable(string recorded)
+    public bool IsDeletedVariable(string recorded) => Current(recorded, m => m.Variables, m => m.DeletedVariables) is null;
+
+    private string? Current(string recorded, Func<AppliedMap, IReadOnlyDictionary<string, string>> renames, Func<AppliedMap, IReadOnlySet<string>> deleted)
     {
         foreach (var map in _applied)
         {
-            if (map.DeletedVariables.Contains(recorded))
+            if (deleted(map).Contains(recorded))
             {
-                return true;
+                return null;
             }
 
-            recorded = map.Variables.GetValueOrDefault(recorded, recorded);
+            recorded = renames(map).GetValueOrDefault(recorded, recorded);
         }
 
-        return false;
+        return recorded;
     }
 
     /// <summary>The recorded name of restext key <paramref name="key"/>.</summary>

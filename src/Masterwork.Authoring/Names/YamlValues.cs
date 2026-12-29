@@ -91,8 +91,7 @@ internal static class YamlValues
     /// <summary>Whether a value of this role can hold a variable name.</summary>
     public static bool HoldsNames(ScalarRole role) => role is ScalarRole.VariableName or ScalarRole.Declaration or ScalarRole.Expression or ScalarRole.WrappedExpression or ScalarRole.Template;
 
-    // The value: of an input's option is given its list's field, "options", which tells it from the text of a text node.
-    private static IEnumerable<ClassifiedScalar> Passage(YamlNode node, string? field)
+    private static IEnumerable<ClassifiedScalar> Passage(YamlNode node, string? field, bool isWord = false)
     {
         switch (node)
         {
@@ -104,7 +103,7 @@ internal static class YamlValues
                         yield return scalar;
                     }
 
-                    foreach (var scalar in Passage(value, (key as YamlScalarNode)?.Value is var name && field == "options" && name == "value" ? "options" : name))
+                    foreach (var scalar in Passage(value, (key as YamlScalarNode)?.Value, isWord: key is YamlScalarNode { Value: "match" } || (field == "options" && key is YamlScalarNode { Value: "value" })))
                     {
                         yield return scalar;
                     }
@@ -112,7 +111,7 @@ internal static class YamlValues
 
                 break;
             case YamlSequenceNode sequence:
-                foreach (var scalar in sequence.Children.SelectMany(child => Passage(child, field)))
+                foreach (var scalar in sequence.Children.SelectMany(child => Passage(child, field, isWord)))
                 {
                     yield return scalar;
                 }
@@ -122,7 +121,7 @@ internal static class YamlValues
                 yield return new ClassifiedScalar(scalar, NamesPassage(PassageFields, field, scalar) ? ScalarRole.PassageId : PassageRole(field, scalar.Value ?? ""))
                 {
                     Field = field,
-                    IsWord = field is "match" or "options",
+                    IsWord = isWord,
                 };
                 break;
         }

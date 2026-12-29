@@ -7,7 +7,7 @@ namespace Masterwork.Authoring.Renames;
 /// <param name="Path">The file.</param>
 /// <param name="PassageId">The passage's ID before the map.</param>
 /// <param name="NewPath">Where the file goes, or null when the passage is deleted.</param>
-/// <param name="IsNote">Whether it's the sidecar note rather than the passage.</param>
+/// <param name="IsNote">Whether it's the module note beside the passage rather than the passage itself.</param>
 internal sealed record PassageFile(string Path, string PassageId, string? NewPath, bool IsNote);
 
 /// <summary>Which of a module's files a rename map moves or deletes, a passage's file being named after its ID.</summary>

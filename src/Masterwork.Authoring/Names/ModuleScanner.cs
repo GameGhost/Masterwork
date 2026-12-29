@@ -114,6 +114,18 @@ internal static partial class ModuleScanner
         return line;
     }
 
+    /// <summary>Where the 1-based <paramref name="line"/> of <paramref name="text"/> starts.</summary>
+    public static int OffsetOf(string text, int line)
+    {
+        var offset = 0;
+        while (--line > 0 && text.IndexOf('\n', offset) is >= 0 and var end)
+        {
+            offset = end + 1;
+        }
+
+        return offset;
+    }
+
     /// <summary>Parses a module YAML file's documents.</summary>
     /// <exception cref="YamlException">The file isn't valid YAML.</exception>
     public static IEnumerable<YamlNode> Documents(string text)

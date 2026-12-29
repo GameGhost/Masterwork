@@ -200,6 +200,17 @@ public class TraceReplayTests
     }
 
     [Fact]
+    public void Replay_OfADeletionThatLeftThePassage_Fails()
+    {
+        var map = RenameMap.Parse("passages:\n  Old Note: ~\n", "01-test.yaml");
+
+        var report = Replay(Record(HubFixture()), HubFixture(), NameTranslation.BackThrough([map], ModuleId));
+
+        Assert.All(report.Differences, d => Assert.Equal(("Old Note", "still in the module as Old Note"), (d.PassageId, d.Replayed)));
+        Assert.Equal(2, report.Differences.Count);
+    }
+
+    [Fact]
     public void Replay_OfADeletionThatLeftItsVariable_Fails()
     {
         var trace = Record(HubFixture());

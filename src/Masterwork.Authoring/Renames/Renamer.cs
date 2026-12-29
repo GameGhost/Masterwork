@@ -90,7 +90,7 @@ public static partial class Renamer
             }
 
             mentions.AddRange(CommentMentions(module, scan, variables.Keys.Union(map.DeletedFrom(module.Id, DeletedKind.Variable)).ToHashSet(StringComparer.Ordinal), removed)
-                .Concat(NameUses.Mentions(module, map, removed)).Concat(removed.CommentsAbove).Select(m => m with { Where = After(m.Where) }));
+                .Concat(NameUses.Mentions(module, map, removed)).Concat(removed.CommentsAbove).DistinctBy(m => (m.Where, m.Name)).Select(m => m with { Where = After(m.Where) }));
             result.Add(new ModuleSource(module.Id, files, module.Directory));
 
             // Where a place is once the map is applied, for a person to find it.
@@ -110,9 +110,17 @@ public static partial class Renamer
             FieldReferences = fieldReferences,
             PassageReferences = passageReferences,
             DeletedKeyLines = removals.Sum(r => r.KeyLines),
+            NotFound = map.Deletions.Where(d => !modules.Zip(scans).Any(m => (d.ModuleId is null || d.ModuleId == m.First.Id) && Has(m.Second, d))).ToList(),
             DeletedDeclarations = removals.Sum(r => r.Declarations),
         };
     }
+
+    private static bool Has(ModuleScan scan, DeletedName name) => name.Kind switch
+    {
+        DeletedKind.Passage => scan.PassageIds().Contains(name.Name),
+        DeletedKind.Key => scan.DefinedKeys.Contains(name.Name),
+        _ => scan.Variables.Any(v => v.Name == name.Name),
+    };
 
     /// <summary>The whole-token occurrences of <paramref name="keys"/>' old names in <paramref name="text"/>.</summary>
     internal static List<TextEdit> KeyEdits(string text, IReadOnlyDictionary<string, string> keys) =>
@@ -363,5 +371,5 @@ public static partial class Renamer
     }
 
     [GeneratedRegex("[A-Za-z0-9_]+")]
-    private static partial Regex VariableToken();
+    internal static partial Regex VariableToken();
 }

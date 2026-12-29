@@ -206,7 +206,12 @@ public static class TraceReplayer
                 case TraceEntry.Passage when _loaded is not null:
                     if (_names.CurrentPassage(entry.PassageId ?? throw Malformed(entry)) is not { } passageId)
                     {
-                        break; // deleted since
+                        if (_loaded.Passages.Keys.FirstOrDefault(p => _names.Passage(p) == entry.PassageId) is { } kept)
+                        {
+                            Compare(TraceAspect.Output, "(deleted by a rename map)", $"still in the module as {kept}", entry.PassageId, alone: true);
+                        }
+
+                        break;
                     }
 
                     _passages++;

@@ -90,4 +90,7 @@ public sealed class RenamePlan
 
     /// <summary>How many variable declarations were deleted.</summary>
     public int DeletedDeclarations { get; init; }
+
+    /// <summary>The names to delete that no module has, which may be misspelled.</summary>
+    public IReadOnlyList<DeletedName> NotFound { get; init; } = [];
 }

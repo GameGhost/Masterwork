@@ -135,8 +135,8 @@ for a person to check. A seed key is left alone even when it equals a passage ID
 
 The passage's **file** becomes `<PassageId>.mws.yaml` in the folder it was in, and the names of moved files are
 updated wherever they're mentioned: the `# ./00200-MonumentVote.mws.yaml` pointers after targets, and links in
-markdown notes. An entry that keeps the ID (`Setup_Intro: Setup_Intro`) renames only the file. A **sidecar note**,
-the `.md` beside a passage named after its ID or its file, is renamed with it.
+markdown notes. An entry that keeps the ID (`Setup_Intro: Setup_Intro`) renames only the file. A **module note** beside a
+passage, an `.md` named after the passage's ID or its file, is renamed with it.
 
 **Passage tests** (`*.mwtest.yaml`) get their restext keys and passages renamed, but not the
 variables, fields and types in them. Change those by hand: a test that names an old one fails.
@@ -171,12 +171,13 @@ An entry with no new name deletes what it names:
 
 **The map is rejected if anything it doesn't delete still uses the name**, and the report lists each use with its
 file and line. Only what the same map deletes is left out of that, so one map deletes a passage together with the
-keys and variables that only it uses. For a passage, text that equals its ID counts as a use.
+keys and variables that only it uses. For a passage, text that equals its ID counts as a use. So does a deleted name in an expression that can't be read.
+A name to delete that no module has is listed, since it may be misspelled.
 
 A comment, or a line of a markdown or text file, isn't a use. Those that mention a deleted name are listed, as is a
 comment directly above a deleted declaration, which stays because it may be about the ones after it.
 
-**A passage with a sidecar note can't be deleted**, so a note is never lost unnoticed. Move the note or delete it first.
+**A passage with a module note beside it can't be deleted**, so a note is never lost unnoticed. Move the note or delete it first.
 
 Only names go through a map. Remove an unreachable branch by hand, in its own commit.
 
@@ -276,7 +277,7 @@ name. Two variables that print as the same old name,
 such as one a rename missed beside the one it renamed, are each shown with their current name:
 `round (now round) = 1`.
 
-What a map deletes is left out of the comparison: a deleted passage isn't rendered alone, and a deleted variable's
+What a map deletes is left out of the comparison: a deleted passage isn't rendered alone (one that is still in the module is a difference), and a deleted variable's
 lines are dropped from the recorded state, a popup's sandbox included.
 
 A walk is compared up to its first difference, since everything after it differs too. A recorded

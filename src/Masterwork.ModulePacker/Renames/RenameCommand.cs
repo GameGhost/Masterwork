@@ -86,6 +86,11 @@ public static class RenameCommand
             if (map.Deletions.Count > 0)
             {
                 stdout.WriteLine($"  Deleted {plan.DeletedFiles.Count} passage files, {plan.DeletedKeyLines} restext lines and {plan.DeletedDeclarations} variable declarations.");
+                if (plan.NotFound.Count > 0)
+                {
+                    stdout.WriteLine($"  {plan.NotFound.Count} names to delete aren't in any of these modules; check their spelling:");
+                    WriteList(stdout, plan.NotFound.Select(d => $"{d.Kind.ToString().ToLowerInvariant()} '{d.Name}'" + (d.ModuleId is null ? "" : $" (in {d.ModuleId})")));
+                }
             }
 
             var verification = RenameVerifier.Verify(map, modules, plan.Result);
