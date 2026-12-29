@@ -64,7 +64,7 @@ internal static partial class NamingConvention
     public const string Doc = "docs/naming-convention.md";
 
     /// <summary>The role words a passage key's passage ID is followed by, in the convention's order.</summary>
-    public static IReadOnlyList<string> Roles { get; } = ["Title", "Subtitle", "Heading", "Narrative", "Directive", "Click", "Choice", "Prompt", "Button"];
+    public static IReadOnlyList<string> Roles { get; } = ["Title", "Subtitle", "Heading", "Narrative", "Directive", "Click", "Choice", "Prompt", "Button", "Timeline"];
 
     /// <summary>The role words as a list for a message.</summary>
     public static string RoleList { get; } = string.Join(", ", Roles);

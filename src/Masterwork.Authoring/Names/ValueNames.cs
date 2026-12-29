@@ -86,6 +86,41 @@ internal static class ValueNames
         return words;
     }
 
+    /// <summary>The seed key of each random call in an expression, those in the placeholders of its string literals included.</summary>
+    /// <exception cref="ExprParseException">The expression, or a placeholder inside one of its string literals, doesn't parse.</exception>
+    public static List<string> SeedKeysInExpression(string expression)
+    {
+        var keys = new List<string>();
+        Collect(Parser.Parse(expression));
+        return keys;
+
+        void Collect(Expr expr)
+        {
+            switch (expr)
+            {
+                case Expr.StringLiteral literal:
+                    keys.AddRange(SeedKeysInTemplate(literal.Value));
+                    break;
+                case Expr.FunctionCall { Name: "rand_between", Args: [_, _, Expr.StringLiteral seed] }:
+                    keys.Add(seed.Value);
+                    break;
+                case Expr.MethodCall { Method: "shuffled", Args: [Expr.StringLiteral seed] }:
+                    keys.Add(seed.Value);
+                    break;
+            }
+
+            foreach (var part in WordParts(expr))
+            {
+                Collect(part);
+            }
+        }
+    }
+
+    /// <summary>The seed keys (<see cref="SeedKeysInExpression"/>) in the placeholders of display text.</summary>
+    /// <exception cref="ExprParseException">A placeholder doesn't parse.</exception>
+    public static List<string> SeedKeysInTemplate(string template) =>
+        [.. TemplatePlaceholders.Find(template).Where(p => !p.IsIcon).SelectMany(p => SeedKeysInExpression(p.Content))];
+
     /// <summary>
     /// The arguments of a call that hold words, leaving out the seed key of a random draw and the field
     /// <c>toSorted()</c> sorts by.

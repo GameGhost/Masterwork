@@ -151,7 +151,8 @@ variables, fields and types in them. Change those by hand: a test that names an 
 - Hand-written comments that mention an old variable name or passage ID are listed, not rewritten, since a word
   like "round" in prose may not mean the variable. The generated restext previews
   (`# ../en-US.restext:108 | "…{tracker}…"`) are copies of restext values, so their placeholders are
-  rewritten.
+  rewritten. A map that deletes keys moves the lines they point at, so run `previews` after it
+  (`docs/module-project.md`).
 - A line of a markdown or text file that mentions an old passage ID is listed too.
 
 **`.source/`:** `drafts.*.json` and `en-US.common.restext` are rekeyed and their placeholders renamed,

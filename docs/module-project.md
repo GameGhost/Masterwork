@@ -64,16 +64,21 @@ What's wrong with the project file is reported as a `project-file` finding:
 | `snapshot-label-fallback` | warning | none | A timeline entry with no label, on a passage with no title. |
 | `fragment-join` | warning | none | Two pieces of text that meet with no space between them, or with one before a full stop or comma. |
 | `literal-text` | warning | none | Text players read that's written in the YAML rather than in restext. |
+| `unreachable-passage` | warning | none | A passage that nothing leads to from the module's start. |
+| `duplicate-seed-key` | error | none | A seed key used by more than one random call. |
+| `stale-preview` | warning | none | A generated preview comment that points at the wrong restext line or shows the wrong text. |
+| `passage-id-key-form` | error | none | A passage ID that isn't a valid restext key. |
+| `passage-file-name` | error | none | A passage file not named `<PassageId>.mws.yaml`. |
 | `passage-key-role` | warning | none | A passage key whose passage ID isn't followed by a role word. |
 | `numbered-key` | warning | none | A numbered key that isn't a run member or a random-pool member. |
 | `run-numbering` | warning | none | A run whose numbers aren't two digits from `01`, have gaps or repeats, or aren't in reading order. |
 | `variable-camel-case` | warning | none | A declared variable, type or field that isn't camelCase, or a choice value that is neither camelCase nor one capital letter. |
 | `variable-type-marker` | warning | none | A declared variable, type or field that ends in a type marker. |
 
-The last five are the **naming checks**, which enforce the naming convention in
-[`docs/naming-convention.md`](naming-convention.md). They default to `warning`, so a new module gets
-the feedback without being blocked. A module raises them to `error` once its names follow the
-convention.
+The last seven are the **naming checks**, which enforce the naming convention in
+[`docs/naming-convention.md`](naming-convention.md). The two passage checks default to `error`. The
+other five default to `warning`, so a new module gets the feedback without being blocked, and a module
+raises them to `error` once its names follow the convention.
 
 Three kinds of finding come from the checking itself rather than a check. A project file can't
 configure them and a passage can't suppress them:
@@ -272,11 +277,52 @@ The display fields are a passage's `title`, `subtitle` and `location` name; a `t
 `snapshot` label; the `label`, `okay`, `cancel` and `title` of any node; an input option's `label`; and a
 checkpoint's `display`.
 
+### `unreachable-passage`
+
+The check walks from the module's start, the manifest's `entry` (or, without one, the first passage tagged
+`Begins-Here`), and reports every passage it doesn't reach, at its `passage_id`.
+
+- It follows every `target:` of a link, popup, `goto` and `include_passage`, in every branch. Conditions
+  aren't evaluated, so a passage behind one that's never true counts as reached. A layout's targets count
+  too, whichever passages use it.
+- A computed target is followed to every passage it can name: the literals its expression can give, through
+  lets, loop variables, arrays and record fields, and whatever a session variable it reads is given by its
+  default, an `assign` or an `input`'s options. Only the passages reached so far count as assigning.
+- A target that can't be worked out, such as one joined from pieces of text or typed in by players, could
+  lead anywhere. The check then reports that target and no passages. Write out the IDs it can go to.
+  Suppressing the check in that passage hides the finding, and the module's unreachable passages stay
+  unreported.
+- A module with no start gets one finding, at the manifest.
+
+Suppress the check in a passage that's kept on purpose.
+
+### `duplicate-seed-key`
+
+Random calls that share a seed key share its stream of draws, so adding or removing one changes what the
+other gives. They don't get the same value. The check reports each `rand_between()` or `shuffled()` whose seed
+key another call already uses, and names where. To use one result twice, draw it once and store it.
+
+It counts calls as they're written, so a call in a `foreach`, or in a passage that several others include, is
+one call however often it runs. So is a call in a restext value, in all its locales and wherever it's
+referenced.
+
+### `stale-preview`
+
+The extractor and the [`previews` command](#regenerating-previews) put a comment above each restext reference
+that shows its value and links to its line. The check reports one that points at the wrong line, shows the wrong text, or
+isn't above a reference to that key. A reference with no preview isn't reported. Run the command to put them
+right.
+
 ### The naming checks
 
 The convention they enforce, and the parts of it they leave to review, are in
 [`docs/naming-convention.md`](naming-convention.md). Each finding's message names the rule and links
 to its section there.
+
+**Passages.** Both passage checks report at the `passage_id`, and the passage's `suppress:` covers them.
+
+- **`passage-id-key-form`**: an ID has only ASCII letters, digits and `_`, and doesn't start with a digit.
+- **`passage-file-name`**: the file's name is the ID followed by `.mws.yaml`, case included.
 
 **Keys.** The three key checks read every restext key of the module, in every locale, once each. A key
 is reported at its entry in the default locale's restext, or in the first other locale (by name) when
@@ -294,8 +340,8 @@ keys (`A_B` over `A-B`); when neither is (`A-B` and `A B`), the first in ordinal
 Only the owner's `suppress:` covers them, and the collision itself isn't reported.
 
 - **`passage-key-role`**: a passage key's stem is followed by `_` and a role word: `Title`,
-  `Subtitle`, `Heading`, `Narrative`, `Directive`, `Click`, `Choice`, `Prompt` or `Button`, spelled
-  and capitalized exactly so. A key with a random-pool member's shape, `<PassageId>_<Pool>_<N>` (a pool
+  `Subtitle`, `Heading`, `Narrative`, `Directive`, `Click`, `Choice`, `Prompt`, `Button` or `Timeline`,
+  spelled and capitalized exactly so. A key with a random-pool member's shape, `<PassageId>_<Pool>_<N>` (a pool
   name that starts with a letter and isn't a role word, and a number with no leading zero), needs no
   role word.
 - **`numbered-key`**: a key that ends in a digit (after its stem, for a passage key) is either a run
@@ -404,6 +450,28 @@ errors (warnings allowed), **1** at least one error, **2** bad arguments or unre
 
 `file` is relative to the module, with `/` separators, and empty for a finding about the module as a
 whole. `line` is 1-based, or 0 when the finding has no one line.
+
+## Regenerating previews
+
+`previews` rewrites the preview comments in every passage and layout of the modules it's given, in place:
+
+```powershell
+dotnet run --project src\Masterwork.ModulePacker -- previews <module-dir> [<module-dir> ...]
+```
+
+```yaml
+# ../en-US.restext:108 | "The hall"
+value: 'restext://Hall_Title'
+```
+
+Each restext reference gets a current preview, whether or not it had one, and a preview that isn't above a
+reference goes. They show the default locale's text, from its overrides file where that has the key. A
+reference to a key the module doesn't have, such as an asset pack's, gets none. Nothing else in the file
+changes, `.source` pointers and hand-written comments included, so the change is mechanical and a second run
+changes nothing.
+
+Run it after any change that adds, removes or edits restext lines. Exit codes: **0** done, **2** bad arguments or unreadable
+input, in which case nothing is written.
 
 ## Writing a check
 

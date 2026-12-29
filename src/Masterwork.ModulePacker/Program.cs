@@ -3,6 +3,7 @@ using Masterwork.ModuleFormat;
 using Masterwork.ModulePacker;
 using Masterwork.ModulePacker.Checks;
 using Masterwork.ModulePacker.PassageTests;
+using Masterwork.ModulePacker.Previews;
 using Masterwork.ModulePacker.Renames;
 using Masterwork.ModulePacker.Traces;
 using Masterwork.ModulePacker.Translation;
@@ -30,6 +31,7 @@ void PrintUsage()
     Console.Error.WriteLine(PassageTestCommand.Usage);
     Console.Error.WriteLine(TranslationCheckCommand.Usage);
     Console.Error.WriteLine(RenameCommand.Usage);
+    Console.Error.WriteLine(PreviewsCommand.Usage);
     Console.Error.WriteLine(TraceCommands.Usage);
 }
 
@@ -67,6 +69,11 @@ if (mode == "checktranslation")
 if (mode == "rename")
 {
     return RenameCommand.Run(args[1..], Console.Out, Console.Error);
+}
+
+if (mode == "previews")
+{
+    return PreviewsCommand.Run(args[1..], Console.Out, Console.Error);
 }
 
 if (mode == "record")

@@ -1,15 +1,59 @@
-# Naming convention for variables, types and restext keys
+# Naming convention for passages, restext keys, variables, types and seed keys
 
-How to name a module's restext keys, variables, types and logic values, so an editor or translator can tell what a string
-or value is for without tracing the logic. The naming checks (`docs/module-project.md`) enforce the
+How to name a module's passages, restext keys, variables, types, logic values and seed keys, so an editor or
+translator can tell what each is for without tracing the logic. The naming checks (`docs/module-project.md`) enforce the
 mechanical parts of it. The rest is left to review: see
 [What the checks enforce](#what-the-checks-enforce).
+
+## Passages
+
+A passage's file is named after its ID, `<PassageId>.mws.yaml`, and all of them sit in one flat `passages/`
+folder. To find a passage, open the file with its ID.
+
+An ID is a valid restext key: ASCII letters, digits and `_`, not starting with a digit. The passage's keys, seed keys
+and next-passage variables all start with it.
+
+### Coarse to fine
+
+An ID is PascalCase segments joined by `_`, from the coarsest to the finest, so related passages sort
+together. What the segments are is up to the game. *My Father's Work* uses
+`<Part>_<Path>_<Round>_<Name>`:
+
+- `Gen2_Hospital_R2_Hub`: the hub of the second round on Generation 2's Hospital path.
+- `Gen1_TakeSides_R1_Hub`: the hub of Generation 1's first round.
+
+A segment that says nothing about the passage is left out: one played in several rounds has no round.
+
+### Chains
+
+The passages of a chain are `<Chain>_<NN>_<Step>`. `NN` is the step's depth in the chain, in two digits from
+`01`, and steps that are alternatives at the same depth share it:
+
+```text
+Duel_01_Rules
+Duel_02_Denounce
+Duel_03_Accept
+Duel_03_Decline
+Duel_04_Resolution
+```
+
+A step is named for its role in the chain. An event of one passage gets no number.
+
+### One passage per player
+
+Where each player has a passage of their own, its ID ends in the player letter, `_A` to `_D`, as keys do
+([Per-player letters](#per-player-letters)).
+
+### When names may change
+
+Saves hold passage IDs and seed keys, so renaming either breaks saves. Once a module is released, rename them
+only in a release that announces that older saves no longer work.
 
 ## Restext keys
 
 A key has one of two shapes:
 
-- A **passage key** belongs to one passage and starts with that passage's ID, written as a key.
+- A **passage key** belongs to one passage and starts with that passage's ID.
 - A **shared key** isn't tied to one passage: it's used by several, or it names something that is.
   It starts with the string's role or the game noun it names.
 
@@ -19,19 +63,13 @@ A key has one of two shapes:
 <PassageId>_<Role>[_<Detail>]
 ```
 
-The stem is the passage ID written as a key, case included, and never a description of what the
+The stem is the passage ID, case included, and never a description of what the
 passage is about: `RumorCreep_Title`, not `TownRumor_Title`. A detail is optional and says what tells
 this string apart from the passage's other strings of the same role: `RumorCreep_Click_Return`.
 
-A key can hold only ASCII letters, digits and `_`, and can't start with a digit, so a passage ID that
-breaks those rules is written in its **key form**: each other character becomes `_`, and an ID that
-starts with a digit gets a `_` in front. `ATOW-Preparations` gives `ATOW_Preparations_Title`,
-`Variable List CoD` gives `Variable_List_CoD_Title`, and `9Note` gives `_9Note_Narrative`. That's
-how the extractor writes them. An ID that's already a valid key is its own key form.
-
-Two passage IDs can have the same key form, such as `A_B` and `A-B`. The keys then belong to the ID
-that's already written that way (`A_B`), or, when neither is (`A-B` and `A B`), to the first in
-ordinal order (`A B`, since a space sorts before `-`). Give such passages IDs whose key forms differ.
+An ID that isn't a valid key, as one straight from the extractor may be, is written in its **key form**: each
+character a key can't hold becomes `_`, and an ID that starts with a digit gets a `_` in front.
+`ATOW-Preparations` gives `ATOW_Preparations_Title`, and `9Note` gives `_9Note_Narrative`. Rename such a passage.
 
 #### Role words
 
@@ -48,6 +86,10 @@ A passage key's role is one of these words, spelled and capitalized as shown:
 | `Choice` | One of the options in a choice. |
 | `Prompt` | An input's label, or a question put to the players. |
 | `Button` | A button's label. |
+| `Timeline` | A timeline entry's label. |
+
+A `Timeline` key belongs to the passage that holds the link or popup, not the one the entry is on. A label
+that several passages use is a shared key, `Timeline_<Description>`.
 
 ### Shared keys
 
@@ -161,13 +203,33 @@ camelCase description: `{_rnd_townHallScene}`, not `{_rnd_RumorD_0}`.
 A variable whose name starts with `_` is a name the system shares, such as `_ProgressRound`. Never
 rename one.
 
+## Seed keys
+
+```text
+<PassageId>_<What>
+```
+
+A seed key starts with the ID of the passage that holds the random call. The rest is PascalCase and names what's
+drawn: the random pool it picks from, or the variable it fills. `RumorD_TownHallScene` picks from
+`RumorD_TownHallScene_1` to `_4`, and `RumorD_TownHallPeople` shuffles the people in the town hall.
+
+Each random call has a key of its own. Two calls with one key don't get the same result: they take turns
+drawing from it, so changing one changes the other. To use a result twice, draw it once and store it.
+
+A call that moves to another passage takes a key with that passage's ID. Changing a seed key changes what
+it draws, so it's never a mechanical change.
+
 ## What the checks enforce
 
-Five module checks, each defaulting to `warning`, enforce the parts of the convention a tool can tell
-apart. A module raises them to `error` in its project file once its names follow the convention.
+These module checks enforce the parts of the convention a tool can tell apart. The passage and seed-key
+checks default to `error`. The others default to `warning`, and a module raises them to `error` in its project
+file once its names follow the convention.
 
 | Check | Enforces |
 |---|---|
+| `passage-id-key-form` | A passage ID is a valid key. |
+| `passage-file-name` | A passage's file is `<PassageId>.mws.yaml`. |
+| `duplicate-seed-key` | No two random calls share a seed key. |
 | `passage-key-role` | A key that starts with a passage ID's key form (the longest one that matches) follows it with a role word, unless it has a random-pool member's shape. |
 | `numbered-key` | A key that ends in digits is a run member (`<PassageId>_<Role>_<NN>`) or a random-pool member (`<PassageId>_<Pool>_<N>`, unpadded). |
 | `run-numbering` | A run's numbers have two digits, start at `01`, have no gaps or repeats, and follow the order its passage reads them. |
@@ -176,6 +238,8 @@ apart. A module raises them to `error` in its project file once its names follow
 
 These parts are left to review, because a tool can't tell them apart:
 
+- **What a passage ID says**: its segments and their order, a chain's numbers, and player letters.
+- **What a seed key says.** Nothing checks that it starts with its passage's ID or names what's drawn.
 - **Capital-letter suffixes.** A player `A` and a spot `A` look the same.
 - **Shared-key prefixes.** There's no fixed list.
 - **Whole words.** `townname` is valid camelCase.

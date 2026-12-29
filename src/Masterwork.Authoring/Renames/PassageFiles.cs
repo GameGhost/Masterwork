@@ -13,7 +13,7 @@ internal sealed record PassageFile(string Path, string PassageId, string? NewPat
 /// <summary>Which of a module's files a rename map moves or deletes, a passage's file being named after its ID.</summary>
 internal static partial class PassageFiles
 {
-    private const string PassageExtension = ".mws.yaml";
+    internal const string PassageExtension = ".mws.yaml";
     private const string NoteExtension = ".md";
 
     /// <summary>The files of the passages that <paramref name="map"/> renames in or deletes from a module.</summary>

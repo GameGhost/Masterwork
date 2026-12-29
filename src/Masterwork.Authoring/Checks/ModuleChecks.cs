@@ -18,5 +18,10 @@ public static class ModuleChecks
         new SnapshotLabelFallbackCheck(),
         new FragmentJoinCheck(),
         new LiteralTextCheck(),
+        new UnreachablePassageCheck(),
+        new DuplicateSeedKeyCheck(),
+        new PassageIdKeyFormCheck(),
+        new PassageFileNameCheck(),
+        new StalePreviewCheck(),
     ];
 }

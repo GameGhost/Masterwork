@@ -319,7 +319,7 @@ public class PassageBodyVisitor
             // literal on them so each side flushes to its own TextNode with a BreakNode in
             // between (runs of 2+ consolidate into a paragraph break via the existing
             // ConsolidateBreaks pass, same as adjacent lineBreak() calls) instead of
-            // surviving into a multi-line restext value that NormalizeRestextValue would
+            // surviving into a multi-line restext value that RestextPreviews.ToSingleLine would
             // later flatten to a single space, losing the intended break structure.
             if (raw.Contains('\n'))
             {
