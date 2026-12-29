@@ -155,12 +155,12 @@
             <div class="mws-dialog mws-dialog--sm">
                 <h3>@AppStrings.ManageModules_VoicePackRefusedTitle</h3>
                 <p>@refusal.Message</p>
-                @if (refusal.Update is { } blockedUpdate && AppRequirement.BlockReason(blockedUpdate.Entry) is { } updateReason)
+                @if (refusal.UpdateBlockReason is { } updateReason)
                 {
                     <p class="mws-version-warning">@updateReason</p>
                 }
                 <div class="mws-dialog-actions">
-                    @if (refusal.Update is { } update && AppRequirement.BlockReason(update.Entry) is null)
+                    @if (refusal is { Update: { } update, UpdateBlockReason: null })
                     {
                         <ChromeButton class="mws-btn-sm style-btn-green" disabled="@_busy" OnClick="() => UpdateModule(update)">@string.Format(AppStrings.EffectiveCulture, AppStrings.StartNewGame_UpdateTo, update.Entry.Version)</ChromeButton>
                     }
@@ -330,7 +330,11 @@
             .ThenBy(r => r.Version, StringComparer.Ordinal);
 
     /// <summary>A refused voice pack install, with the module update that would allow it, if a source has one.</summary>
-    private sealed record VoicePackRefusalDialog(string Message, ModuleUpdate? Update);
+    private sealed record VoicePackRefusalDialog(string Message, ModuleUpdate? Update)
+    {
+        /// <summary>Why this app can't install <see cref="Update"/>, or <see langword="null"/> if it can or there is none.</summary>
+        public string? UpdateBlockReason => Update is null ? null : AppRequirement.BlockReason(Update.Entry);
+    }
 
     private string VoicePackLabel(string moduleId, IEnumerable<string> languages) =>
         string.Format(AppStrings.EffectiveCulture, AppStrings.ManageModules_VoicePackLabel,

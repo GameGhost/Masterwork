@@ -146,7 +146,7 @@ public sealed class ManifestParser : IManifestParser
             Voices = VoicesBlock.Parse(root, ctx),
             SaveMetadata = SaveMetadataBlock.Parse(root, ctx),
             SavesMinVersion = SavesBlock.ParseMinVersion(root, version, ctx),
-            AppMinVersion = AppBlock.ParseMinVersion(root, ctx),
+            AppMinVersion = MinVersionBlock.Parse(root, "app", ctx),
             Entry = root.GetString("entry", ctx),
             PassagesPath = root.GetString("passages", ctx) ?? "passages",
             PassagesOverridePath = root.GetString("passages_override", ctx) ?? "passages-override",

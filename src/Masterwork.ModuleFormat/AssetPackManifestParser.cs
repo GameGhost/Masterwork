@@ -33,7 +33,7 @@ public sealed class AssetPackManifestParser : IAssetPackManifestParser
             Version = root.GetRequiredString("version", ctx),
             DefaultLocale = defaultLocale,
             Format = format,
-            AppMinVersion = AppBlock.ParseMinVersion(root, ctx),
+            AppMinVersion = MinVersionBlock.Parse(root, "app", ctx),
         };
 
         // "type" isn't captured onto AssetPackManifest — an asset pack's type is always implicitly

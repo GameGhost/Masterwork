@@ -131,7 +131,7 @@
         { Offer: { State: VoicePackOfferState.NeedsModuleUpdate } offer } =>
             Format(AppStrings.VoicePackPrompt_NeedsModuleBody, _language, _moduleTitle, offer.MinModuleVersion),
         { Offer: { State: VoicePackOfferState.NeedsAppUpdate } offer } =>
-            Format(AppStrings.VoicePackPrompt_NeedsAppBody, _language, _moduleTitle, offer.Entry.App!.MinVersion!),
+            Format(AppStrings.VoicePackPrompt_NeedsAppBody, _language, _moduleTitle, offer.MinAppVersion!),
         _ => Format(AppStrings.VoicePackPrompt_UnavailableBody, _language, _moduleTitle),
     };
 

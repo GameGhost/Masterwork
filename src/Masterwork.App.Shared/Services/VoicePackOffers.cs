@@ -27,6 +27,9 @@ public sealed record VoicePackOffer(
     /// <summary>The oldest module version the pack works with.</summary>
     public string MinModuleVersion => Entry.For!.MinVersion;
 
+    /// <summary>The oldest app version that can install the pack, or <see langword="null"/> for any. Always set for <see cref="VoicePackOfferState.NeedsAppUpdate"/>.</summary>
+    public string? MinAppVersion => Entry.App?.MinVersion;
+
     /// <summary>Whether the pack is listed with <paramref name="language"/> among its voice languages (ignoring case).</summary>
     public bool HasLanguage(string language) => Entry.Languages.Contains(language, StringComparer.OrdinalIgnoreCase);
 }

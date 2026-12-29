@@ -11,20 +11,8 @@ internal static class SavesBlock
     /// </summary>
     public static string? ParseMinVersion(YamlMappingNode root, string moduleVersion, YamlParseContext ctx)
     {
-        if (root.GetMapping("saves", ctx) is not { } saves)
+        if (MinVersionBlock.Parse(root, "saves", ctx) is not { } minVersion)
         {
-            return null;
-        }
-
-        saves.WarnUnmatchedFields(ctx, "saves", "min_version");
-        if (saves.GetString("min_version", ctx) is not { } minVersion)
-        {
-            return null;
-        }
-
-        if (!SemVer.IsValid(minVersion))
-        {
-            ctx.Warn("invalid_saves_min_version", $"saves.min_version '{minVersion}' isn't a version; ignoring it");
             return null;
         }
 

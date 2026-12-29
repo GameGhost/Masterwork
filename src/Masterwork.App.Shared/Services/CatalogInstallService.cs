@@ -96,9 +96,10 @@ public sealed class CatalogInstallService(
             return;
         }
 
-        foreach (var dependency in entry.Dependencies)
+        foreach (var dependency in await MissingDependenciesAsync(snapshot, entry))
         {
-            await EnsureDependencyAsync(snapshot, dependency, progress, cancellationToken);
+            logger.LogInformation("Catalog install: auto-installing dependency {Id} v{Version}", dependency.Id, dependency.Version);
+            await InstallEntryAsync(snapshot.Source, dependency, AssetPackInstallSource.Auto, progress, cancellationToken);
         }
 
         var module = await InstallEntryAsync(
@@ -184,38 +185,31 @@ public sealed class CatalogInstallService(
         logger.LogInformation("Catalog install: installed voice pack {PackId} v{Version}", manifest.Id, manifest.Version);
     }
 
-    private async Task EnsureDependencyAsync(
-        CatalogSnapshot snapshot,
-        ModuleDependency dependency,
-        IProgress<CatalogInstallProgress>? progress,
-        CancellationToken cancellationToken)
+    // The listings of the dependencies that still have to be installed. Throws if any of them can't
+    // be, so a refusal never leaves the others installed with nothing using them.
+    private async Task<IReadOnlyList<CatalogEntry>> MissingDependenciesAsync(CatalogSnapshot snapshot, CatalogEntry entry)
     {
-        // A dependency with no pinned version can't be checked for or installed precisely; the
-        // module load path already reports it as a missing_dependency warning rather than failing.
-        if (dependency.Version is null)
-        {
-            return;
-        }
-
         var installed = await assetPackStore.ListAsync();
-        if (installed.Any(p => p.AssetPackId == dependency.Id && p.Version == dependency.Version))
+        var missing = new List<CatalogEntry>();
+        foreach (var dependency in entry.Dependencies)
         {
-            return;
+            // A dependency with no pinned version can't be checked for or installed precisely; the
+            // module load path already reports it as a missing_dependency warning rather than failing.
+            if (dependency.Version is null
+                || installed.Any(p => p.AssetPackId == dependency.Id && p.Version == dependency.Version))
+            {
+                continue;
+            }
+
+            var listing = snapshot.Catalog.Entries.FirstOrDefault(e => e.Id == dependency.Id && e.Version == dependency.Version)
+                ?? throw new CatalogInstallException(
+                    $"This needs asset pack '{dependency.Id}' v{dependency.Version}, which this source doesn't publish.");
+
+            ThrowIfAppTooOld(listing);
+            missing.Add(listing);
         }
 
-        var dependencyEntry = snapshot.Catalog.Entries.FirstOrDefault(
-            e => e.Id == dependency.Id && e.Version == dependency.Version);
-
-        if (dependencyEntry is null)
-        {
-            throw new CatalogInstallException(
-                $"This needs asset pack '{dependency.Id}' v{dependency.Version}, which this source doesn't publish.");
-        }
-
-        ThrowIfAppTooOld(dependencyEntry);
-
-        logger.LogInformation("Catalog install: auto-installing dependency {Id} v{Version}", dependency.Id, dependency.Version);
-        await InstallEntryAsync(snapshot.Source, dependencyEntry, AssetPackInstallSource.Auto, progress, cancellationToken);
+        return missing;
     }
 
     private void ThrowIfAppTooOld(CatalogEntry entry)

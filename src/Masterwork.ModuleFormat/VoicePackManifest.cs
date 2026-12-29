@@ -105,7 +105,7 @@ public sealed class VoicePackManifestParser
             For = target,
             Voices = VoicesBlock.Parse(root, ctx),
             Format = format,
-            AppMinVersion = AppBlock.ParseMinVersion(root, ctx),
+            AppMinVersion = MinVersionBlock.Parse(root, "app", ctx),
         };
 
         root.WarnUnmatchedFields(ctx, "manifest.yaml", "type", "format", "id", "title", "description", "version", "for", "voices", "app");

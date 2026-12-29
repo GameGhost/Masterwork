@@ -335,6 +335,24 @@ public class CatalogInstallServiceTests
     }
 
     [Fact]
+    public async Task WhenOneDependencyIsRefused_NoneIsInstalled()
+    {
+        var (service, downloader, _, packs) = Build();
+        var fineBytes = Package("fine.pack", "assets");
+        downloader.Files["https://example.com/dl/v1/fine.mwassets"] = fineBytes;
+        var fine = Entry("fine.pack", fineBytes, "v1/fine.mwassets", "assets");
+        var blocked = Entry("dep.pack", Package("dep.pack", "assets"), "v1/dep.mwassets", "assets") with { App = NewerApp };
+        var moduleEntry = Entry("test.module", Package("test.module"), "v1/test.mwm", "module",
+            new ModuleDependency { Id = "fine.pack", Version = "1.0.0" }, new ModuleDependency { Id = "dep.pack", Version = "1.0.0" });
+
+        await Assert.ThrowsAsync<CatalogInstallException>(
+            () => service.InstallAsync(Snapshot(PackageTrustDecision.Trusted, fine, blocked, moduleEntry), moduleEntry));
+
+        Assert.Empty(downloader.Requested);
+        Assert.Empty(packs.Installed);
+    }
+
+    [Fact]
     public async Task AnEntryThisAppIsNewEnoughFor_Installs()
     {
         var (service, downloader, modules, _) = Build();
