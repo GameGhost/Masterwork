@@ -574,6 +574,34 @@ cond ? whenTrue : whenFalse
 
 Right-associative, so a chain reads as if/else-if: `a ? "X" : b ? "Y" : "Z"` means `a ? "X" : (b ? "Y" : "Z")`. Only the taken branch is evaluated (short-circuits, like `&&`/`||`). Valid anywhere a full expression is — including nested inside `(...)`, function-call arguments, array elements, and record property values.
 
+**Keep each expression to one simple step.** Passages are read and edited by people with little code experience, and an editor may have to show this logic. Nested ternaries, spreads that depend on a condition, and a choice mixed with a random draw all work, but separate steps are clearer:
+
+```yaml
+# Hard to read
+- type: 'let'
+  var: 'visitors'
+  expr: '["baker", ..guardSeen ? [] : ["guard"], ..priestSeen ? [] : ["priest"]]'
+
+# Clearer
+- type: 'let'
+  var: 'visitors'
+  expr: '["baker"]'
+- type: 'conditional'
+  if: '!guardSeen'
+  then:
+  - type: 'let'
+    var: 'visitors'
+    expr: '[..visitors, "guard"]'
+- type: 'conditional'
+  if: '!priestSeen'
+  then:
+  - type: 'let'
+    var: 'visitors'
+    expr: '[..visitors, "priest"]'
+```
+
+Likewise, use a `conditional` with a `conditions:` list for a choice between several conditions, and a `switch` for one value with several cases. To choose where a link or popup leads, set a `let` in its `onclick` or `onclose` and use it as the `target`.
+
 Precedence (high to low): `!` → `* / %` → `+ -` → `< <= > >= == !=` → `&&` → `||` → `?:`
 
 Use parentheses to override.
