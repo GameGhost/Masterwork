@@ -52,7 +52,7 @@ public sealed class TranslationFixTests
 
     [Theory]
     [InlineData("Read the {icon:storybook} Storybook.", "Lisez le {icon:storybook}Livre.", "Lisez le {icon:storybook} Livre.")]
-    [InlineData("Gain **4 VP** and go.", "Gagnez **4 PV**et partez.", "Gagnez **4 PV** et partez.")]
+    [InlineData("Gain **4 VP** and go.", "Gagnez **4\u00A0PV**et partez.", "Gagnez **4\u00A0PV** et partez.")]
     public void LostSpaceAfterACloser_IsPutBack(string en, string fr, string expected)
     {
         var result = Fix(en, fr);
@@ -220,7 +220,7 @@ public sealed class TranslationFixTests
     [Fact]
     public void TermSpelledInAllCaps_IsStillRestoredFromLowercase()
     {
-        Assert.Equal("Gagnez 3 PV.", Fix("Gain 3 VP.", "Gagnez 3 pv.", Terms(("pv", "PV"))).Value);
+        Assert.Equal("Gagnez 3\u00A0PV.", Fix("Gain 3 VP.", "Gagnez 3 pv.", Terms(("pv", "PV"))).Value);
     }
 
     [Fact]

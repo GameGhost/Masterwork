@@ -21,7 +21,7 @@ public sealed class TranslationChecksTests
     {
         var verdict = Restext(
             "Gain **3VP** and place {count} tokens on _the Journal_.",
-            "Gagnez **3 PV** et placez {count} jetons sur _le Journal_.");
+            "Gagnez **3\u00A0PV** et placez {count} jetons sur _le Journal_.");
 
         Assert.Empty(verdict.Failures);
         Assert.Empty(verdict.Flags);
