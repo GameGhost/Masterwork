@@ -54,7 +54,13 @@ public class SaveResumerTests
     {
         public Exception? Failure { get; set; }
 
-        public Task ApplyAsync(string? css) => Failure is null ? Task.CompletedTask : Task.FromException(Failure);
+        public int Removals { get; private set; }
+
+        public Task ApplyAsync(string? css)
+        {
+            Removals += css is null ? 1 : 0;
+            return Failure is null ? Task.CompletedTask : Task.FromException(Failure);
+        }
     }
 
     private sealed class ErrorLog : ILogger<SaveResumer>
@@ -78,9 +84,10 @@ public class SaveResumerTests
     private readonly ErrorLog _log = new();
     private readonly NoStyles _styles = new();
     private readonly FakeBlobUrls _urls = new();
+    private readonly FakeAudioPlayer _audio = new();
 
     private SaveResumer Resumer() =>
-        new(_saves, new OneModuleStore(_urls.Source("assets/images/a.png")), _state, _styles, new FakeAudioPlayer(), _urls, NullLogger<GameSession>.Instance, _log);
+        new(_saves, new OneModuleStore(_urls.Source("assets/images/a.png")), _state, _styles, _audio, _urls, NullLogger<GameSession>.Instance, _log);
 
     private static SaveEntry OldEntry => JsonSerializer.Deserialize<SaveEntry>(V100Entry)!;
 
@@ -182,6 +189,37 @@ public class SaveResumerTests
         await Resumer().ResumeAsync(OldEntry);
 
         Assert.Empty(_urls.Live);
+    }
+
+    // Its styles use URLs that are released with its assets.
+    [Fact]
+    public async Task AFailureOnceTheStylesAreApplied_RemovesThem()
+    {
+        _saves.Data["old"] = V100Session("Town");
+        _audio.StopBgmResult = Task.FromException(new InvalidOperationException("no audio"));
+        var removals = _styles.Removals;
+
+        Assert.NotNull(await Resumer().ResumeAsync(OldEntry));
+
+        Assert.Equal(removals + 2, _styles.Removals); // the module has none of its own, so applying them counts as well
+        Assert.Empty(_urls.Live);
+    }
+
+    [Fact]
+    public async Task AReleaseThatFails_StillResumes_AndIsTriedAgain()
+    {
+        _saves.Data["old"] = V100Session("Town");
+        await Resumer().ResumeAsync(OldEntry);
+        var previous = Assert.Single(_urls.Live);
+
+        _urls.ReleaseFailure = new InvalidOperationException("no page");
+        Assert.Null(await Resumer().ResumeAsync(OldEntry));
+        Assert.NotNull(_state.Session);
+        Assert.Contains(previous, _urls.Live);
+
+        _urls.ReleaseFailure = null;
+        await _state.ReleaseEndedAssetsAsync(_urls);
+        Assert.NotEqual(previous, Assert.Single(_urls.Live));
     }
 
     private sealed class OnePack : IInstalledVoicePacks

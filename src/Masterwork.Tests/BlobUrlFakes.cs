@@ -11,6 +11,9 @@ internal sealed class FakeBlobUrls : IJSRuntime, IJSObjectReference
     /// <summary>Every URL created and not yet revoked.</summary>
     public HashSet<string> Live { get; } = [];
 
+    /// <summary>Thrown instead of revoking anything.</summary>
+    public Exception? ReleaseFailure { get; set; }
+
     public string Create(string path)
     {
         var url = $"blob:{++_created}/{path}";
@@ -25,6 +28,11 @@ internal sealed class FakeBlobUrls : IJSRuntime, IJSObjectReference
     {
         if (identifier == "releaseObjectUrls")
         {
+            if (ReleaseFailure is not null)
+            {
+                return ValueTask.FromException<TValue>(ReleaseFailure);
+            }
+
             Live.ExceptWith((IEnumerable<string>)args![0]!);
         }
 

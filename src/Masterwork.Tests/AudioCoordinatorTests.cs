@@ -141,6 +141,18 @@ public class AudioCoordinatorTests
         Assert.Equal([expectedUri], player.PlayedSfx);
     }
 
+    // The session, and its sounds' URLs with it, may end during the delay.
+    [Fact]
+    public async Task ADelayedSound_IsOpenedBeforeItsDelay()
+    {
+        var (coordinator, player, _) = CreateCoordinator();
+
+        await coordinator.PlaySfxAsync("audio://sfx/node", null, WinningTierDelayMs);
+
+        Assert.Equal(["audio://sfx/node"], player.PreparedSfx);
+        Assert.Empty(player.PlayedSfx);
+    }
+
     [Fact]
     public async Task ThreeTier_LayoutWins_UsesLayoutDelayNotNodeDelay()
     {

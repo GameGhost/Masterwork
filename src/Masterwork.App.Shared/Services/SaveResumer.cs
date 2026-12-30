@@ -53,12 +53,14 @@ public sealed class SaveResumer(
                 state.Clear();
                 try
                 {
-                    await state.ReleaseEndedAssetsAsync(js);
+                    await styles.ApplyAsync(null);
                 }
-                catch (Exception releaseError)
+                catch (Exception stylesError)
                 {
-                    logger.LogWarning(releaseError, "Couldn't release the assets of a save that failed to resume");
+                    logger.LogWarning(stylesError, "Couldn't remove the styles of a save that failed to resume");
                 }
+
+                await state.ReleaseEndedAssetsAsync(js);
             }
 
             logger.LogError(ex, "Couldn't resume save {Id} of {ModuleId} v{ModuleVersion}, written by app {AppVersion}",

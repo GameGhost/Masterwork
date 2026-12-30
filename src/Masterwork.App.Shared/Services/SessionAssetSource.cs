@@ -10,13 +10,9 @@ namespace Masterwork.App.Shared.Services;
 /// session uses in one of these.
 /// <para>
 /// The module's own source is also preloaded (<see cref="PreloadAllAsync"/>) before play starts, so a
-/// passage's images/fonts are already resident by the time it first renders, instead of popping in one
-/// at a time as lazy fetches complete. Those resolutions run in small concurrent batches — even on
-/// single-threaded WASM, multiple in-flight IndexedDB reads let the browser's own I/O overlap instead of
-/// serializing strictly one full round-trip after another. This holds URLs, not raw bytes: for an
-/// <see cref="IndexedDbModuleAssetSource"/>-backed <paramref name="inner"/>, the actual asset bytes never
-/// enter .NET memory at all (see that type's remarks), which keeps the preload step's memory footprint
-/// proportionate to the module's asset *count*, not its total asset *size*.
+/// passage's images and fonts don't pop in one at a time. It fetches in small concurrent batches, which
+/// overlap the browser's IndexedDB reads even on single-threaded WASM, and holds only URLs, so its memory
+/// use follows the number of assets rather than their size.
 /// </para>
 /// </remarks>
 public sealed class SessionAssetSource(IModuleAssetSource inner) : IModuleAssetSource

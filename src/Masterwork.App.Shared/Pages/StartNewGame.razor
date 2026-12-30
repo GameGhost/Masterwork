@@ -619,11 +619,18 @@
             var session = new GameSession(loaded.Module, masterSeed: Random.Shared.NextInt64(), logger: GameSessionLogger);
             loaded = await PreloadAssetsAsync(loaded);
             State.Start(module.ModuleId, module.Version, language, loaded, session, voice);
-            await StyleInjector.ApplyAsync(loaded.StyleCss);
-            // See MainLayout.SyncThemeMusicAsync's remarks — stopped explicitly rather than waiting
-            // for its own route-change handler to catch up a tick later.
-            await AudioPlayer.StopBgmAsync();
-            await State.ReleaseEndedAssetsAsync(JS);
+            try
+            {
+                await StyleInjector.ApplyAsync(loaded.StyleCss);
+                // See MainLayout.SyncThemeMusicAsync's remarks — stopped explicitly rather than waiting
+                // for its own route-change handler to catch up a tick later.
+                await AudioPlayer.StopBgmAsync();
+            }
+            finally
+            {
+                await State.ReleaseEndedAssetsAsync(JS);
+            }
+
             Nav.NavigateTo("/play");
         }
         finally

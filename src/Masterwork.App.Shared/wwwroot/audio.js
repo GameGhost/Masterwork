@@ -449,11 +449,20 @@ export function resumeBgmFromBackground() {
 }
 
 export function playSfx(url) {
+    prepareSfx(url).play();
+}
+
+// Opens a sound to play later, so its URL lasts until it has played.
+export function prepareSfx(url) {
     const audio = openAudio(url);
     audio.addEventListener('ended', () => closeAudio(audio));
     audio.addEventListener('error', () => closeAudio(audio));
-    audio.volume = sfxGain();
-    safePlay(audio);
+    return {
+        play() {
+            audio.volume = sfxGain();
+            safePlay(audio);
+        },
+    };
 }
 
 export function setAmbientOnly(value) {

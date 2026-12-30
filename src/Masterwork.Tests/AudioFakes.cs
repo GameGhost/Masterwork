@@ -27,9 +27,24 @@ internal sealed class FakeAudioPlayer : IAudioPlayer
         return PlaySfxResult;
     }
 
+    /// <summary>The sounds opened by <see cref="PrepareSfxAsync"/>, played or not.</summary>
+    public List<string> PreparedSfx { get; } = [];
+
+    public Task<Func<Task>> PrepareSfxAsync(string url)
+    {
+        PreparedSfx.Add(url);
+        return Task.FromResult<Func<Task>>(() => PlaySfxAsync(url));
+    }
+
+    /// <summary>What <see cref="StopBgmAsync"/> returns.</summary>
+    public Task StopBgmResult { get; set; } = Task.CompletedTask;
+
+    /// <summary>The handles of the tracks loaded and not yet disposed.</summary>
+    public HashSet<string> OpenTracks { get; } = [];
+
     public Task PlayBgmAsync(string? url) => Task.CompletedTask;
     public Task PlayBgmPlaylistAsync(IReadOnlyList<string> urls, string order) => Task.CompletedTask;
-    public Task StopBgmAsync() => Task.CompletedTask;
+    public Task StopBgmAsync() => StopBgmResult;
     public Task PauseBgmForBackgroundAsync() => Task.CompletedTask;
     public Task ResumeBgmFromBackgroundAsync() => Task.CompletedTask;
     public Task SetAmbientOnlyAsync(bool ambientOnly) => Task.CompletedTask;
@@ -37,12 +52,23 @@ internal sealed class FakeAudioPlayer : IAudioPlayer
     public Task SetBgmMutedAsync(bool muted) => Task.CompletedTask;
     public Task SetSfxVolumeAsync(double volume) => Task.CompletedTask;
     public Task SetSfxMutedAsync(bool muted) => Task.CompletedTask;
-    public Task LoadTrackAsync(string handle, string url, string bgmBehavior) => Task.CompletedTask;
+
+    public Task LoadTrackAsync(string handle, string url, string bgmBehavior)
+    {
+        OpenTracks.Add(handle);
+        return Task.CompletedTask;
+    }
+
     public Task PlayTrackAsync(string handle) => Task.CompletedTask;
     public Task PauseTrackAsync(string handle) => Task.CompletedTask;
     public Task SeekTrackAsync(string handle, double seconds) => Task.CompletedTask;
     public Task<TrackStatus> GetTrackStatusAsync(string handle) => Task.FromResult(new TrackStatus(false, 0, 0));
-    public Task DisposeTrackAsync(string handle) => Task.CompletedTask;
+
+    public Task DisposeTrackAsync(string handle)
+    {
+        OpenTracks.Remove(handle);
+        return Task.CompletedTask;
+    }
 
     public Task SetTrackEndedCallbackAsync<T>(string handle, DotNetObjectReference<T> callbackTarget, string callbackMethodName) where T : class =>
         Task.CompletedTask;

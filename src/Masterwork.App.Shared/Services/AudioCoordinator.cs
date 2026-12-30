@@ -129,7 +129,8 @@ public sealed class AudioCoordinator(
 
         if (delayMs is > 0)
         {
-            _ = PlayAfterDelayAsync(url, delayMs.Value);
+            // Opened before the delay, during which the session may end and release its URL.
+            _ = PlayAfterDelayAsync(await audioPlayer.PrepareSfxAsync(url), delayMs.Value);
             return;
         }
 
@@ -138,10 +139,10 @@ public sealed class AudioCoordinator(
 
     // Resumes on the caller's synchronization context (Blazor's renderer), so no ConfigureAwait(false):
     // the tests rely on that to observe the play inside FakeTimeProvider.Advance.
-    private async Task PlayAfterDelayAsync(string url, int delayMs)
+    private async Task PlayAfterDelayAsync(Func<Task> play, int delayMs)
     {
         await Task.Delay(TimeSpan.FromMilliseconds(delayMs), _timeProvider);
-        await audioPlayer.PlaySfxAsync(url);
+        await play();
     }
 
     /// <summary>

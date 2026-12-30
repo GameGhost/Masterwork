@@ -75,8 +75,8 @@ scrolled further down. Animations are captured finished.
 ## What fails a capture
 
 - The passage or its popup doesn't open, or the app shows an error or a warning instead.
-- An image or a font on the screen doesn't load. The report names each one: an image by its title or asset, a
-  font by its family, weight and style. Images that CSS draws, such as backgrounds, aren't checked.
+- An image or a font on the screen is missing or doesn't load. The report names each one: an image by its title
+  or asset, a font by its family, weight and style. Images that CSS draws, such as backgrounds, aren't checked.
 
 A capture that fails is tried once more, in a new tab, and is reported as failed only if that fails too. The
 first failure is printed as `retrying`, with its reason. One whose passage can't be played from its listed state

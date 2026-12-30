@@ -57,6 +57,7 @@
     private string? _url;
     private (string Asset, AvailableVoiceTrack? Voice)? _resolvedFor;
     private bool _autoplayPending;
+    private bool _disposed;
     private TrackStatus _status = new(false, 0, 0);
     private Timer? _pollTimer;
     private DotNetObjectReference<RenderedAudioTrackView>? _selfRef;
@@ -85,9 +86,9 @@
         var firstResolution = _resolvedFor is null;
         _resolvedFor = key;
         var url = await AssetResolver.ResolveAsync(Node.Asset);
-        if (_resolvedFor != key)
+        if (_disposed || _resolvedFor != key)
         {
-            return; // superseded while resolving
+            return; // off the page, or superseded, while resolving
         }
 
         if (url is null)
@@ -105,9 +106,19 @@
 
         _url = url;
         await AudioPlayer.LoadTrackAsync(_handle, _url, Node.BgmBehavior);
+        if (_disposed)
+        {
+            return;
+        }
+
         _selfRef ??= DotNetObjectReference.Create(this);
         await AudioPlayer.SetTrackEndedCallbackAsync(_handle, _selfRef, nameof(OnTrackEnded));
         await RefreshStatusAsync();
+        if (_disposed)
+        {
+            return;
+        }
+
         _autoplayPending = firstResolution && Node.Autoplay;
 
         // Polling (not an event push from audio.js) is what keeps the scrubber/time display live
@@ -226,6 +237,7 @@
 
     public async ValueTask DisposeAsync()
     {
+        _disposed = true;
         Narration.PauseRequested -= OnPauseRequested;
         _pollTimer?.Dispose();
         if (_url is not null)

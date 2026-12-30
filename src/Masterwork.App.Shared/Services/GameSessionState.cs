@@ -1,5 +1,6 @@
 using Masterwork.Engine;
 using Masterwork.ModuleFormat;
+using Microsoft.Extensions.Logging;
 using Microsoft.JSInterop;
 
 namespace Masterwork.App.Shared.Services;
@@ -11,7 +12,7 @@ namespace Masterwork.App.Shared.Services;
 /// BlazorWebView, a DI scope lives for the whole app session, so this behaves like a singleton in
 /// practice without needing to be one.
 /// </summary>
-public sealed class GameSessionState
+public sealed class GameSessionState(ILogger<GameSessionState>? logger = null)
 {
     // Every asset source the session uses, by the one it wraps. Voice packs read again during a session
     // are added to it, so the ones they replace are still released with the rest.
@@ -78,7 +79,7 @@ public sealed class GameSessionState
     /// <summary>Sets the offered tracks and selects the one at (<paramref name="language"/>, <paramref name="trackId"/>), or none if that isn't offered.</summary>
     public void SetVoices(IReadOnlyList<AvailableVoiceTrack> voices, string? language, string? trackId)
     {
-        Voices = [.. voices.Select(v => v with { Source = Own(v.Source) })];
+        Voices = [.. voices.Select(v => v with { Source = WrapForSession(v.Source) })];
         Voice = Voices.FirstOrDefault(v => v.Track.Language == language && v.Track.Id == trackId);
     }
 
@@ -96,8 +97,8 @@ public sealed class GameSessionState
         ModuleVersion = moduleVersion;
         Language = language;
         Module = content.Module;
-        Assets = Own(content.Assets);
-        DependencyAssets = [.. content.DependencyAssets.Select(Own)];
+        Assets = WrapForSession(content.Assets);
+        DependencyAssets = [.. content.DependencyAssets.Select(WrapForSession)];
         StyleCss = content.StyleCss;
         Voices = [];
         Voice = null;
@@ -128,13 +129,22 @@ public sealed class GameSessionState
     /// <summary>
     /// Releases every asset URL created for the sessions that <see cref="Clear"/> ended or
     /// <see cref="Start"/> replaced. Separate from both, because the page still shows that session's
-    /// images and styles when they're called.
+    /// images and styles when they're called. One that can't be released is logged and tried again next
+    /// time, since no caller should fail over it.
     /// </summary>
     public async Task ReleaseEndedAssetsAsync(IJSRuntime js)
     {
-        while (_ended.TryDequeue(out var source))
+        for (var left = _ended.Count; left > 0 && _ended.TryDequeue(out var source); left--)
         {
-            await source.RevokeAllAsync(js);
+            try
+            {
+                await source.RevokeAllAsync(js);
+            }
+            catch (Exception ex)
+            {
+                logger?.LogWarning(ex, "Couldn't release the assets of a session that has ended");
+                _ended.Enqueue(source);
+            }
         }
     }
 
@@ -148,7 +158,8 @@ public sealed class GameSessionState
         _sources.Clear();
     }
 
-    private SessionAssetSource Own(IModuleAssetSource source)
+    // A source that is already wrapped is returned as it is: SetVoices is also given the current Voices.
+    private SessionAssetSource WrapForSession(IModuleAssetSource source)
     {
         if (!_sources.TryGetValue(source, out var owned))
         {

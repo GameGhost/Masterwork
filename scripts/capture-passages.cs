@@ -276,6 +276,19 @@ async Task OpenAsync(IPage tab, PassageCapture capture, bool isRunning)
         await FirstOfAsync(tab.Locator(".mws-popup-overlay").First, problem);
     }
 
+    // An asset pack's images are fetched as they're shown. Until one arrives, or if it never does, the app
+    // shows a placeholder.
+    var missing = tab.Locator(".mws-image-missing");
+    try
+    {
+        await Assertions.Expect(missing).ToHaveCountAsync(0, new() { Timeout = 10_000 });
+    }
+    catch (PlaywrightException)
+    {
+        var names = await missing.EvaluateAllAsync<string[]>("all => all.map(e => `image ${e.title}`)");
+        throw new CaptureException($"Didn't load: {string.Join(", ", names.Distinct())}");
+    }
+
     // Whatever is under the pointer after the last click would show as hovered.
     await tab.Mouse.MoveAsync(0, 0);
     var notLoaded = await tab.EvaluateAsync<string[]>("""
