@@ -27,7 +27,7 @@ doesn't delete images, so those of passages no longer listed stay in the directo
 | Exit code | Meaning |
 |---|---|
 | 0 | Every passage was captured |
-| 1 | A passage failed to open. It's reported, on the page too, and the rest are still captured |
+| 1 | A capture failed twice. It's reported, on the page too, and the rest are still captured |
 | 2 | Bad arguments, or a file that can't be read, a list with a mistake in it included |
 
 ## The list
@@ -71,6 +71,16 @@ captures:
 
 The app scrolls a long passage or popup inside its frame, so one that doesn't fit gives several images, each
 scrolled further down. Animations are captured finished.
+
+## What fails a capture
+
+- The passage or its popup doesn't open, or the app shows an error or a warning instead.
+- An image or a font on the screen doesn't load. The report names each one: an image by its title or asset, a
+  font by its family, weight and style. Images that CSS draws, such as backgrounds, aren't checked.
+
+A capture that fails is tried once more, in a new tab, and is reported as failed only if that fails too. The
+first failure is printed as `retrying`, with its reason. One whose passage can't be played from its listed state
+isn't tried again, since it would fail the same way.
 
 ## How a passage is opened
 

@@ -32,14 +32,7 @@ public sealed class SaveResumer(
             var session = GameSession.Restore(loaded.Module, save, logger: sessionLogger);
 
             // Every asset is fetched before play, so images and fonts don't pop in one at a time.
-            loaded = await loaded.WithPreloadedAssetsAsync(assetProgress);
-
-            // Only now that the save restored and its assets are in: the previous session's preloaded
-            // object URLs are unreachable once this module's assets replace them, and would leak.
-            if (state.Assets is PreloadedModuleAssetSource previous)
-            {
-                await previous.RevokeAllAsync(js);
-            }
+            loaded = await loaded.WithPreloadedAssetsAsync(js, assetProgress);
 
             // The save's own module version, not the installed one: its earlier passages were played
             // on that version, which is what a module's saves floor is about.
@@ -49,6 +42,8 @@ public sealed class SaveResumer(
             // Stopped here rather than waiting for MainLayout's own route-change handler to catch up
             // a tick later. See MainLayout.SyncThemeMusicAsync's remarks.
             await audio.StopBgmAsync();
+            // Last, since the previous session's styles used its assets until this one's replaced them.
+            await state.ReleaseEndedAssetsAsync(js);
             return null;
         }
         catch (Exception ex)
@@ -56,6 +51,14 @@ public sealed class SaveResumer(
             if (started)
             {
                 state.Clear();
+                try
+                {
+                    await state.ReleaseEndedAssetsAsync(js);
+                }
+                catch (Exception releaseError)
+                {
+                    logger.LogWarning(releaseError, "Couldn't release the assets of a save that failed to resume");
+                }
             }
 
             logger.LogError(ex, "Couldn't resume save {Id} of {ModuleId} v{ModuleVersion}, written by app {AppVersion}",

@@ -39,11 +39,11 @@ public class SaveResumerTests
         public Task ExportAsync(string id, string fileName, string json) => throw new NotSupportedException();
     }
 
-    private sealed class OneModuleStore : IModuleStore
+    private sealed class OneModuleStore(IModuleAssetSource assets) : IModuleStore
     {
         public async Task<LoadedModuleContent> LoadAsync(string moduleId, string? locale = null) =>
             await LoadedModuleContent.BuildAsync(
-                new ModuleLoader().LoadFromSources([Town]), "id: 'm'\ntitle: 'M'\nversion: '1.0.0'\n", EmptyModuleAssetSource.Instance);
+                new ModuleLoader().LoadFromSources([Town]), "id: 'm'\ntitle: 'M'\nversion: '1.0.0'\n", assets);
 
         public Task<IReadOnlyList<InstalledModule>> ListAsync() => throw new NotSupportedException();
         public Task<InstalledModule> InstallAsync(byte[] mwmBytes, string sha256, IProgress<(int Done, int Total)>? progress = null) => throw new NotSupportedException();
@@ -77,10 +77,10 @@ public class SaveResumerTests
     private readonly GameSessionState _state = new();
     private readonly ErrorLog _log = new();
     private readonly NoStyles _styles = new();
+    private readonly FakeBlobUrls _urls = new();
 
-    // No JS runtime: only the previous session's preloaded assets need one, and there's no such session here.
     private SaveResumer Resumer() =>
-        new(_saves, new OneModuleStore(), _state, _styles, new FakeAudioPlayer(), js: null!, NullLogger<GameSession>.Instance, _log);
+        new(_saves, new OneModuleStore(_urls.Source("assets/images/a.png")), _state, _styles, new FakeAudioPlayer(), _urls, NullLogger<GameSession>.Instance, _log);
 
     private static SaveEntry OldEntry => JsonSerializer.Deserialize<SaveEntry>(V100Entry)!;
 
@@ -144,6 +144,44 @@ public class SaveResumerTests
 
         Assert.NotNull(await Resumer().ResumeAsync(OldEntry));
         Assert.Null(_state.Session);
+    }
+
+    [Fact]
+    public async Task ResumingOverAnActiveGame_ReleasesThePreviousOnesAssets()
+    {
+        _saves.Data["old"] = V100Session("Town");
+        await Resumer().ResumeAsync(OldEntry);
+        var previous = Assert.Single(_urls.Live);
+
+        await Resumer().ResumeAsync(OldEntry);
+
+        Assert.NotEqual(previous, Assert.Single(_urls.Live));
+        Assert.Equal(_urls.Live.Single(), await _state.Assets.GetAssetUrlAsync("assets/images/a.png", "image/png"));
+    }
+
+    [Fact]
+    public async Task AResumeThatFails_LeavesTheActiveGamesAssetsUsable()
+    {
+        _saves.Data["old"] = V100Session("Town");
+        await Resumer().ResumeAsync(OldEntry);
+        var active = Assert.Single(_urls.Live);
+
+        _saves.Data["old"] = V100Session("Renamed");
+        Assert.NotNull(await Resumer().ResumeAsync(OldEntry));
+
+        Assert.Equal(active, Assert.Single(_urls.Live));
+        Assert.Equal(active, await _state.Assets.GetAssetUrlAsync("assets/images/a.png", "image/png"));
+    }
+
+    [Fact]
+    public async Task AFailureOnceTheSaveIsRestored_ReleasesItsAssets()
+    {
+        _saves.Data["old"] = V100Session("Town");
+        _styles.Failure = new InvalidOperationException("no page");
+
+        await Resumer().ResumeAsync(OldEntry);
+
+        Assert.Empty(_urls.Live);
     }
 
     private sealed class OnePack : IInstalledVoicePacks

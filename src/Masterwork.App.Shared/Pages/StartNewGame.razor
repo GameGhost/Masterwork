@@ -569,19 +569,11 @@
     // time as IAssetResolver's own lazy, per-reference fetches would otherwise complete.
     private async Task<LoadedModuleContent> PreloadAssetsAsync(LoadedModuleContent loaded)
     {
-        // The previous session's preloaded object URLs (if any) are no longer reachable once this
-        // new module's Assets replaces GameSessionState.Assets — revoke them now rather than leaking
-        // their backing blobs for the rest of the tab's lifetime.
-        if (State.Assets is PreloadedModuleAssetSource previous)
-        {
-            await previous.RevokeAllAsync(JS);
-        }
-
         _loadingMessage = AppStrings.Common_PreparingAssets;
         _loadingDone = null;
         _loadingTotal = null;
         var progress = new Progress<(int Done, int Total)>(p => ReportProgress(p, AppStrings.Common_PreparingAssetsPercent));
-        return await loaded.WithPreloadedAssetsAsync(progress);
+        return await loaded.WithPreloadedAssetsAsync(JS, progress);
     }
 
     private async Task DiscardAndStartFresh()
@@ -623,13 +615,15 @@
         try
         {
             var loaded = await ModuleStore.LoadAsync(module.ModuleId, language);
-            loaded = await PreloadAssetsAsync(loaded);
+            // Before the assets, whose URLs would be left behind if this failed.
             var session = new GameSession(loaded.Module, masterSeed: Random.Shared.NextInt64(), logger: GameSessionLogger);
+            loaded = await PreloadAssetsAsync(loaded);
             State.Start(module.ModuleId, module.Version, language, loaded, session, voice);
             await StyleInjector.ApplyAsync(loaded.StyleCss);
             // See MainLayout.SyncThemeMusicAsync's remarks — stopped explicitly rather than waiting
             // for its own route-change handler to catch up a tick later.
             await AudioPlayer.StopBgmAsync();
+            await State.ReleaseEndedAssetsAsync(JS);
             Nav.NavigateTo("/play");
         }
         finally

@@ -152,6 +152,17 @@ one-shot, with no streaming API) instead of holding a whole decompressed package
 digest paths must agree exactly — `PackageDigestTests` pins that, and a change to one without the
 other would make packages signed on a native head fail to verify on the web head.
 
+### A session's blob URLs are released when it ends
+
+On the web heads every module, asset-pack and voice-pack asset shown or played is a `blob:` URL, which
+the browser keeps in memory until it's revoked. `GameSessionState` wraps each source a session uses in a
+`SessionAssetSource`, which creates one URL per asset and remembers it. `Start` and `Clear` only retire
+the last session's sources, since its images and styles are still on screen then: every caller follows
+with `ReleaseEndedAssetsAsync` once they're gone. A new kind of asset source needs nothing extra if it
+reaches the session through `Start` or `SetVoices`. The revoking is in `audio.js`, which holds back a URL
+that a sound still uses, so new playback code there must make its elements with `openAudio` and hand them
+to `closeAudio`.
+
 ### App settings persist through one path on every head
 
 `AppSettings` is saved by a different store per head (`LocalStorageAppSettingsStore` on web,

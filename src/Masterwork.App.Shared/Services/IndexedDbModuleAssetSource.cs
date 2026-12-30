@@ -13,7 +13,7 @@ namespace Masterwork.App.Shared.Services;
 /// preloading a module with many sizable images. Constructed fresh by
 /// <see cref="IndexedDbModuleStore.LoadAsync"/> for each loaded module; holds only a JS module handle
 /// and the module id, no asset bytes of its own. Object URLs this creates must be revoked
-/// (<see cref="PreloadedModuleAssetSource.RevokeAllAsync"/>) once the module unloads, or the browser
+/// (<see cref="SessionAssetSource.RevokeAllAsync"/>) once the session is over, or the browser
 /// keeps their backing data alive for the tab's remaining lifetime.
 /// </remarks>
 public sealed class IndexedDbModuleAssetSource(IJSObjectReference jsModule, string moduleId) : IModuleAssetSource

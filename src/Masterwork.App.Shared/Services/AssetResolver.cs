@@ -16,7 +16,7 @@ public sealed class AssetResolver(GameSessionState sessionState, ILogger<AssetRe
     // Keyed by the raw assetUri. Blazor re-renders a component tree (and thus re-resolves every
     // {icon:...}/image node it contains) far more often than the underlying module assets ever
     // change, and a bundle-local hit is otherwise a fresh IModuleAssetSource.GetAssetUrlAsync call on
-    // every single render — worth avoiding even though PreloadedModuleAssetSource itself also caches,
+    // every single render — worth avoiding even though SessionAssetSource itself also caches,
     // since this cache is keyed by the full assetUri (post scheme/slug resolution), one dictionary
     // lookup away rather than a re-derived path each time. This instance can outlive a single module (it's DI-scoped,
     // which on WASM/MAUI BlazorWebView effectively means "app lifetime" — Abandon/Save-and-quit
@@ -74,13 +74,20 @@ public sealed class AssetResolver(GameSessionState sessionState, ILogger<AssetRe
             _cachedForVoice = sessionState.Voice;
         }
 
+        var (assets, voice) = (_cachedForAssets, _cachedForVoice);
+
         if (_cache.TryGetValue(assetUri, out var cached))
         {
             return cached;
         }
 
         var resolved = await ResolveUncachedAsync(assetUri);
-        _cache[assetUri] = resolved;
+        // Unless another session or voice took over meanwhile: the cache is theirs by then.
+        if (ReferenceEquals(_cachedForAssets, assets) && ReferenceEquals(_cachedForVoice, voice))
+        {
+            _cache[assetUri] = resolved;
+        }
+
         return resolved;
     }
 

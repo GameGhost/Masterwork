@@ -2,12 +2,12 @@ using Masterwork.App.Shared.Services;
 
 namespace Masterwork.Tests;
 
-public class PreloadedModuleAssetSourceTests
+public class SessionAssetSourceTests
 {
     // Counts calls so tests can confirm preloading actually resolves every listed asset up front, and
     // that GetAssetUrlAsync afterward is served from cache rather than re-invoking the inner source.
     // Urls are keyed by path only (mimeType is passed through untouched — these tests don't need to
-    // vary it) since PreloadedModuleAssetSource derives its own mimeType per path via AssetMimeTypes.
+    // vary it) since SessionAssetSource derives its own mimeType per path via AssetMimeTypes.
     private sealed class CountingAssetSource(IReadOnlyDictionary<string, string> urls) : IModuleAssetSource
     {
         public int GetAssetUrlCallCount { get; private set; }
@@ -33,7 +33,7 @@ public class PreloadedModuleAssetSourceTests
             ["assets/icons/b.png"] = "blob:b",
             ["assets/images/c.png"] = "blob:c",
         });
-        var preloaded = new PreloadedModuleAssetSource(inner);
+        var preloaded = new SessionAssetSource(inner);
 
         await preloaded.PreloadAllAsync();
 
@@ -47,7 +47,7 @@ public class PreloadedModuleAssetSourceTests
     public async Task GetAssetUrlAsync_AfterPreload_ServedFromCacheWithoutCallingInnerAgain()
     {
         var inner = new CountingAssetSource(new Dictionary<string, string> { ["assets/icons/a.png"] = "blob:a" });
-        var preloaded = new PreloadedModuleAssetSource(inner);
+        var preloaded = new SessionAssetSource(inner);
         await preloaded.PreloadAllAsync();
         Assert.Equal(1, inner.GetAssetUrlCallCount);
 
@@ -64,7 +64,7 @@ public class PreloadedModuleAssetSourceTests
         // assuming the path doesn't exist — only once preloading has completed is a cache miss
         // treated as authoritative (see the next test).
         var inner = new CountingAssetSource(new Dictionary<string, string> { ["assets/icons/a.png"] = "blob:a" });
-        var preloaded = new PreloadedModuleAssetSource(inner);
+        var preloaded = new SessionAssetSource(inner);
 
         var url = await preloaded.GetAssetUrlAsync("assets/icons/a.png", "image/png");
 
@@ -79,7 +79,7 @@ public class PreloadedModuleAssetSourceTests
         // that was never listed is definitively absent, so no live round-trip should be spent
         // confirming it (relevant since AssetResolver tries several candidate extensions per slug).
         var inner = new CountingAssetSource(new Dictionary<string, string> { ["assets/icons/a.png"] = "blob:a" });
-        var preloaded = new PreloadedModuleAssetSource(inner);
+        var preloaded = new SessionAssetSource(inner);
         await preloaded.PreloadAllAsync();
         Assert.Equal(1, inner.GetAssetUrlCallCount);
 
@@ -99,7 +99,7 @@ public class PreloadedModuleAssetSourceTests
             ["c"] = "blob:c",
             ["d"] = "blob:d",
         });
-        var preloaded = new PreloadedModuleAssetSource(inner);
+        var preloaded = new SessionAssetSource(inner);
 
         var progress = new RecordingProgress<(int Done, int Total)>();
         await preloaded.PreloadAllAsync(progress);
@@ -112,7 +112,7 @@ public class PreloadedModuleAssetSourceTests
     public async Task PreloadAllAsync_NoAssets_ReportsZeroTotalAndCompletes()
     {
         var inner = new CountingAssetSource(new Dictionary<string, string>());
-        var preloaded = new PreloadedModuleAssetSource(inner);
+        var preloaded = new SessionAssetSource(inner);
 
         var progress = new RecordingProgress<(int Done, int Total)>();
         await preloaded.PreloadAllAsync(progress);
@@ -126,7 +126,7 @@ public class PreloadedModuleAssetSourceTests
         // GetAssetAsync (raw bytes, for style.css) is never cached here — it's called once per
         // module load, well before preloading runs, so there's nothing to gain by caching it.
         var inner = new CountingAssetSource(new Dictionary<string, string>());
-        var preloaded = new PreloadedModuleAssetSource(inner);
+        var preloaded = new SessionAssetSource(inner);
 
         var bytes = await preloaded.GetAssetAsync("assets/style.css");
 

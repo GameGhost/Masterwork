@@ -1,5 +1,6 @@
 using System.Text;
 using Masterwork.ModuleFormat;
+using Microsoft.JSInterop;
 
 namespace Masterwork.App.Shared.Services;
 
@@ -82,14 +83,24 @@ public sealed record LoadedModuleContent(
 
     /// <summary>
     /// Returns a copy of this content with <see cref="Assets"/> replaced by a
-    /// <see cref="PreloadedModuleAssetSource"/> that has already fetched every asset the module
+    /// <see cref="SessionAssetSource"/> that has already fetched every asset the module
     /// ships. Called by the Play/Resume flow before navigating so a passage's images/fonts are
-    /// already resident on first render rather than popping in as lazy fetches complete.
+    /// already resident on first render rather than popping in as lazy fetches complete. If a fetch
+    /// fails, the URLs already created are released through <paramref name="js"/>.
     /// </summary>
-    public async Task<LoadedModuleContent> WithPreloadedAssetsAsync(IProgress<(int Done, int Total)>? progress = null)
+    public async Task<LoadedModuleContent> WithPreloadedAssetsAsync(IJSRuntime js, IProgress<(int Done, int Total)>? progress = null)
     {
-        var preloaded = new PreloadedModuleAssetSource(Assets);
-        await preloaded.PreloadAllAsync(progress);
+        var preloaded = new SessionAssetSource(Assets);
+        try
+        {
+            await preloaded.PreloadAllAsync(progress);
+        }
+        catch
+        {
+            await preloaded.RevokeAllAsync(js);
+            throw;
+        }
+
         return this with { Assets = preloaded };
     }
 }

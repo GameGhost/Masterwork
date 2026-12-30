@@ -44,7 +44,7 @@ public sealed class IndexedDbModuleStore(IJSRuntime js, IModuleLoader loader, IA
 
     // Thumbnails resolve to blob: object URLs (see ResolveThumbnailAsync) that must be revoked or the
     // browser keeps their backing data alive for the tab's remaining lifetime (same concern
-    // PreloadedModuleAssetSource.RevokeAllAsync exists for). This store is DI-scoped, which on
+    // SessionAssetSource.RevokeAllAsync exists for). This store is DI-scoped, which on
     // WASM/MAUI BlazorWebView effectively means "app lifetime" (see AssetResolver's own remarks on the
     // same lifetime), so the previous batch is revoked at the top of every ListAsync call rather than
     // needing a Razor component to remember to clean up after itself.

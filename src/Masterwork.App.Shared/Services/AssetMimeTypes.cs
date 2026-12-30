@@ -2,7 +2,7 @@ namespace Masterwork.App.Shared.Services;
 
 /// <summary>
 /// Maps an asset's file extension to its MIME type, purely from the path it already has — used when
-/// <see cref="PreloadedModuleAssetSource"/> preloads a whole module's assets by real path.
+/// <see cref="SessionAssetSource"/> preloads a whole module's assets by real path.
 /// <see cref="AssetResolver"/>'s own extension tables are a different, related concept: an ordered
 /// list of *candidate* extensions to try against a bare slug (since the slug alone doesn't say which
 /// extension the module actually shipped) — this type instead reads the extension a real, known file

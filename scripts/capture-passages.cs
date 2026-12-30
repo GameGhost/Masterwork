@@ -32,7 +32,7 @@ const string Usage = """
         Pass the asset packs it depends on.
         --out      Where to write (default: artifacts/captures/<module id> in this repo, which git ignores)
         --browser  The installed browser to use: msedge (default) or chrome
-        Exit 0 everything was captured, 1 a passage failed to open, 2 bad arguments or unreadable input.
+        Exit 0 everything was captured, 1 a capture failed twice, 2 bad arguments or unreadable input.
     """;
 
 Size[] sizes =
@@ -161,14 +161,26 @@ async Task CaptureAllAsync(IBrowser browser, string url, Size size)
     var tabFailed = false;
     foreach (var (i, capture) in captures.Index().OrderBy(c => c.Item.Locale, StringComparer.Ordinal))
     {
-        Shot shot;
+        var shot = await CaptureAsync(i, capture);
+        if (shot.Error is not null && capture.Save is not null)
+        {
+            Console.WriteLine($"{clock.Elapsed.TotalSeconds,5:0.0}s retrying {size.Id,-8} {capture.Locale,-6} {capture.Name}: {shot.Error}");
+            shot = await CaptureAsync(i, capture);
+        }
+
+        shots[(i, size.Id)] = shot;
+        Console.WriteLine($"{clock.Elapsed.TotalSeconds,5:0.0}s {(shot.Error is null ? "captured" : "FAILED  ")} {size.Id,-8} {capture.Locale,-6} {capture.Name}");
+    }
+
+    async Task<Shot> CaptureAsync(int i, PassageCapture capture)
+    {
+        if (capture.Save is null)
+        {
+            return new Shot([], capture.Error);
+        }
+
         try
         {
-            if (capture.Save is null)
-            {
-                throw new CaptureException(capture.Error!);
-            }
-
             if (tabFailed)
             {
                 // Whatever went wrong stays behind with its tab.
@@ -181,17 +193,15 @@ async Task CaptureAllAsync(IBrowser browser, string url, Size size)
             running = null;
             await OpenAsync(tab, capture, isRunning);
             var name = $"{i / LocaleCount() + 1:00}-{Regex.Replace(capture.Start, @"[^\w-]", "_")}.{capture.Locale}.{size.Id}";
-            shot = new Shot(await ScreenshotsAsync(tab, name), null);
+            var shot = new Shot(await ScreenshotsAsync(tab, name), null);
             running = capture.Locale;
+            return shot;
         }
         catch (Exception ex) when (ex is CaptureException or PlaywrightException or TimeoutException)
         {
-            shot = new Shot([], ex.Message);
-            tabFailed |= capture.Save is not null;
+            tabFailed = true;
+            return new Shot([], ex.Message);
         }
-
-        shots[(i, size.Id)] = shot;
-        Console.WriteLine($"{clock.Elapsed.TotalSeconds,5:0.0}s {(shot.Error is null ? "captured" : "FAILED  ")} {size.Id,-8} {capture.Locale,-6} {capture.Name}");
     }
 }
 
@@ -268,15 +278,24 @@ async Task OpenAsync(IPage tab, PassageCapture capture, bool isRunning)
 
     // Whatever is under the pointer after the last click would show as hovered.
     await tab.Mouse.MoveAsync(0, 0);
-    await tab.EvaluateAsync("""
+    var notLoaded = await tab.EvaluateAsync<string[]>("""
         async () => {
             await document.fonts.ready;
             await Promise.all([...document.images].map(i => i.decode().catch(() => {})));
+            return [
+                ...[...document.images].filter(i => i.naturalWidth === 0).map(i => `image ${i.alt || i.src}`),
+                ...[...document.fonts].filter(f => f.status === "error").map(f => `font ${f.family} ${f.weight} ${f.style}`),
+            ];
         }
         """);
     if (await problem.IsVisibleAsync())
     {
         throw new CaptureException(await problem.InnerTextAsync());
+    }
+
+    if (notLoaded.Length > 0)
+    {
+        throw new CaptureException($"Didn't load: {string.Join(", ", notLoaded.Distinct())}");
     }
 }
 
@@ -370,7 +389,7 @@ string Page()
                 html.Append($"<figure><figcaption>{size.Label} {size.Width}×{size.Height}, {Encode(capture.Locale)}</figcaption>\n");
                 if (shot.Error is not null)
                 {
-                    html.Append($"<p class=\"failed\">Failed to open: {Encode(shot.Error)}</p>\n");
+                    html.Append($"<p class=\"failed\">Failed: {Encode(shot.Error)}</p>\n");
                 }
 
                 foreach (var file in shot.Files)

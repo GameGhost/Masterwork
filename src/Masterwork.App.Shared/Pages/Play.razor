@@ -12,6 +12,7 @@
 @inject IModuleStyleInjector StyleInjector
 @inject ISaveStore SaveStore
 @inject NavigationManager Nav
+@inject IJSRuntime JS
 @inject WhiteLabelConfig WhiteLabel
 @inject ILogger<Play> Logger
 
@@ -278,11 +279,19 @@ else
             await SaveStore.DeleteAsync(SaveIds.Autosave(State.ModuleId));
         }
 
+        await LeaveGameAsync("/");
+    }
+
+    // Ends the session and leaves the page. The game's images, fonts and sounds are released last, once
+    // nothing on screen uses them.
+    private async Task LeaveGameAsync(string destination)
+    {
         await StyleInjector.ApplyAsync(null);
         State.Clear();
         // ReplaceHistoryEntry — /play shouldn't linger as a back-target once the session is gone
         // (see OnInitialized's own redirect, which is the belt-and-suspenders backstop for this).
-        Nav.NavigateTo("/", new NavigationOptions { ReplaceHistoryEntry = true });
+        Nav.NavigateTo(destination, new NavigationOptions { ReplaceHistoryEntry = true });
+        await State.ReleaseEndedAssetsAsync(JS);
     }
 
     // Continuously updates the module's autosave while playing live (not while just reviewing
@@ -317,9 +326,7 @@ else
         // The autosave is deliberately left in place — Start New Game and Continue now both consider
         // whichever save (autosave or named) is actually most recent, rather than always assuming the
         // autosave wins, so leaving it here no longer risks silently shadowing this named save.
-        await StyleInjector.ApplyAsync(null);
-        State.Clear();
-        Nav.NavigateTo("/continue", new NavigationOptions { ReplaceHistoryEntry = true });
+        await LeaveGameAsync("/continue");
     }
 
     private async Task AbandonGame()
@@ -327,8 +334,6 @@ else
         // The autosave is deliberately left in place — abandoning just means "stop playing right
         // now," not "erase this progress." The player can still find it via Continue (or get
         // prompted to resume it from Start New Game) later if they change their mind.
-        await StyleInjector.ApplyAsync(null);
-        State.Clear();
-        Nav.NavigateTo("/", new NavigationOptions { ReplaceHistoryEntry = true });
+        await LeaveGameAsync("/");
     }
 }

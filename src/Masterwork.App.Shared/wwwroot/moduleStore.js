@@ -103,8 +103,8 @@ export async function getModuleAsset(moduleId, assetPath) {
 // themselves never cross into .NET, only the short resulting URL string does. This is the whole
 // point: marshaling a large byte[] back into managed memory per asset (the previous design) was
 // measured as the dominant cost behind multi-second stalls and large memory spikes when preloading a
-// module with many sizable images. The caller (PreloadedModuleAssetSource) is responsible for
-// revoking the URL via revokeObjectUrl once the module unloads.
+// module with many sizable images. The caller (SessionAssetSource) is responsible for
+// revoking the URL, via audio.js's releaseObjectUrls, once the session is over.
 export async function getModuleAssetAsObjectUrl(moduleId, assetPath, mimeType) {
     const db = await openDb();
     const bytes = await new Promise((resolve, reject) => {
@@ -127,7 +127,7 @@ export function revokeObjectUrl(url) {
 }
 
 // Lists a module's asset paths only (key-only cursor — never reads the (often large) bytes of any
-// row), so PreloadedModuleAssetSource can learn the full asset set and a progress total up front
+// row), so SessionAssetSource can learn the full asset set and a progress total up front
 // before fetching any actual bytes.
 export async function listModuleAssetPaths(moduleId) {
     const db = await openDb();

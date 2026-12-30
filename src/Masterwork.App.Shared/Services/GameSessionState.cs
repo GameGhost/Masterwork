@@ -1,5 +1,6 @@
 using Masterwork.Engine;
 using Masterwork.ModuleFormat;
+using Microsoft.JSInterop;
 
 namespace Masterwork.App.Shared.Services;
 
@@ -12,6 +13,13 @@ namespace Masterwork.App.Shared.Services;
 /// </summary>
 public sealed class GameSessionState
 {
+    // Every asset source the session uses, by the one it wraps. Voice packs read again during a session
+    // are added to it, so the ones they replace are still released with the rest.
+    private readonly Dictionary<IModuleAssetSource, SessionAssetSource> _sources = new(ReferenceEqualityComparer.Instance);
+
+    // Those of sessions that are over, until ReleaseEndedAssetsAsync.
+    private readonly Queue<SessionAssetSource> _ended = [];
+
     /// <summary>The currently loaded module, or <see langword="null"/> if no session has started yet.</summary>
     public LoadedModule? Module { get; private set; }
 
@@ -70,22 +78,26 @@ public sealed class GameSessionState
     /// <summary>Sets the offered tracks and selects the one at (<paramref name="language"/>, <paramref name="trackId"/>), or none if that isn't offered.</summary>
     public void SetVoices(IReadOnlyList<AvailableVoiceTrack> voices, string? language, string? trackId)
     {
-        Voices = voices;
-        Voice = voices.FirstOrDefault(v => v.Track.Language == language && v.Track.Id == trackId);
+        Voices = [.. voices.Select(v => v with { Source = Own(v.Source) })];
+        Voice = Voices.FirstOrDefault(v => v.Track.Language == language && v.Track.Id == trackId);
     }
 
     /// <summary>Sets <see cref="VoiceChoice"/>; narration follows it on its next selection.</summary>
     public void SetVoiceChoice(SessionVoice voice) => VoiceChoice = voice;
 
-    /// <summary>Starts tracking a newly created or restored session narrated in <paramref name="voice"/>.</summary>
+    /// <summary>
+    /// Starts tracking a newly created or restored session narrated in <paramref name="voice"/>. Follow with
+    /// <see cref="ReleaseEndedAssetsAsync"/> once its styles have replaced the previous session's.
+    /// </summary>
     public void Start(string moduleId, string moduleVersion, string? language, LoadedModuleContent content, GameSession session, SessionVoice? voice)
     {
+        EndAssets();
         ModuleId = moduleId;
         ModuleVersion = moduleVersion;
         Language = language;
         Module = content.Module;
-        Assets = content.Assets;
-        DependencyAssets = content.DependencyAssets;
+        Assets = Own(content.Assets);
+        DependencyAssets = [.. content.DependencyAssets.Select(Own)];
         StyleCss = content.StyleCss;
         Voices = [];
         Voice = null;
@@ -93,9 +105,13 @@ public sealed class GameSessionState
         Session = session;
     }
 
-    /// <summary>Clears the active session (e.g. after "Abandon Game" returns to the Main App Menu).</summary>
+    /// <summary>
+    /// Clears the active session (e.g. after "Abandon Game" returns to the Main App Menu). Follow with
+    /// <see cref="ReleaseEndedAssetsAsync"/> once the game has left the screen.
+    /// </summary>
     public void Clear()
     {
+        EndAssets();
         ModuleId = null;
         ModuleVersion = null;
         Language = null;
@@ -107,5 +123,40 @@ public sealed class GameSessionState
         Voice = null;
         VoiceChoice = null;
         Session = null;
+    }
+
+    /// <summary>
+    /// Releases every asset URL created for the sessions that <see cref="Clear"/> ended or
+    /// <see cref="Start"/> replaced. Separate from both, because the page still shows that session's
+    /// images and styles when they're called.
+    /// </summary>
+    public async Task ReleaseEndedAssetsAsync(IJSRuntime js)
+    {
+        while (_ended.TryDequeue(out var source))
+        {
+            await source.RevokeAllAsync(js);
+        }
+    }
+
+    private void EndAssets()
+    {
+        foreach (var source in _sources.Values.Distinct())
+        {
+            _ended.Enqueue(source);
+        }
+
+        _sources.Clear();
+    }
+
+    private SessionAssetSource Own(IModuleAssetSource source)
+    {
+        if (!_sources.TryGetValue(source, out var owned))
+        {
+            owned = source as SessionAssetSource ?? new SessionAssetSource(source);
+            _sources[source] = owned;
+            _sources[owned] = owned;
+        }
+
+        return owned;
     }
 }

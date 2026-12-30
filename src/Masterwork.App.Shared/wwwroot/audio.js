@@ -51,6 +51,42 @@ function logAudio(...args) {
     }
 }
 
+// Audio elements still in use, so that a session's blob URLs can be released while one of its sounds
+// (the Quit button's own click, music fading out) is still playing: a revoked URL can no longer be
+// loaded from, and an element may not have started loading yet. Every element here is made by
+// openAudio and handed to closeAudio once it will never play again.
+const openAudios = new Set();
+const releasedUrls = new Set(); // released, but still used by an element in openAudios
+
+function openAudio(url) {
+    const audio = new Audio(url);
+    openAudios.add(audio);
+    return audio;
+}
+
+function closeAudio(audio) {
+    openAudios.delete(audio);
+    if (releasedUrls.has(audio.src) && !isUrlOpen(audio.src)) {
+        releasedUrls.delete(audio.src);
+        URL.revokeObjectURL(audio.src);
+    }
+}
+
+function isUrlOpen(url) {
+    return [...openAudios].some(audio => audio.src === url);
+}
+
+// Revokes blob URLs of any kind of asset (images and fonts too), each as soon as no sound uses it.
+export function releaseObjectUrls(urls) {
+    for (const url of urls) {
+        if (isUrlOpen(url)) {
+            releasedUrls.add(url);
+        } else {
+            URL.revokeObjectURL(url);
+        }
+    }
+}
+
 function ensureContext() {
     const isNew = !audioCtx;
     audioCtx ??= new (window.AudioContext || window.webkitAudioContext)();
@@ -232,7 +268,7 @@ function logMediaLifecycle(audio, label) {
 }
 
 function makeLoopingSource(ctx, url) {
-    const audio = new Audio(url);
+    const audio = openAudio(url);
     audio.loop = true;
     logMediaLifecycle(audio, `bgm[${url}]`);
     // Skipped (not started) if the app is currently backgrounded — a passage/module transition
@@ -245,7 +281,7 @@ function makeLoopingSource(ctx, url) {
     const node = ctx.createMediaElementSource(audio);
     return {
         url, node,
-        stop: () => { cancelPendingPlay(audio); audio.pause(); },
+        stop: () => { cancelPendingPlay(audio); audio.pause(); closeAudio(audio); },
         cancelPending: () => cancelPendingPlay(audio),
         mediaPause: () => audio.pause(),
         mediaResume: () => safePlay(audio),
@@ -330,7 +366,7 @@ function playCurrentPlaylistTrack(crossfadeSeconds) {
 
     const ctx = ensureContext();
     const url = playlist.queue[playlist.index];
-    const audio = new Audio(url);
+    const audio = openAudio(url);
     // Deliberately non-looping — this is what lets `ended` fire at all and drive auto-advance.
     // playBgm's single-track path is the opposite: it loops, so `ended` never fires there.
     audio.loop = false;
@@ -349,7 +385,7 @@ function playCurrentPlaylistTrack(crossfadeSeconds) {
     const node = ctx.createMediaElementSource(audio);
     startBgmSource({
         url, node,
-        stop: () => { cancelPendingPlay(audio); audio.pause(); },
+        stop: () => { cancelPendingPlay(audio); audio.pause(); closeAudio(audio); },
         cancelPending: () => cancelPendingPlay(audio),
         mediaPause: () => audio.pause(),
         mediaResume: () => safePlay(audio),
@@ -413,7 +449,9 @@ export function resumeBgmFromBackground() {
 }
 
 export function playSfx(url) {
-    const audio = new Audio(url);
+    const audio = openAudio(url);
+    audio.addEventListener('ended', () => closeAudio(audio));
+    audio.addEventListener('error', () => closeAudio(audio));
     audio.volume = sfxGain();
     safePlay(audio);
 }
@@ -467,7 +505,7 @@ export function loadTrack(handle, url, bgmBehavior) {
     disposeTrack(handle); // idempotent re-load, e.g. a passage re-render with the same handle
 
     const ctx = ensureContext();
-    const audio = new Audio(url);
+    const audio = openAudio(url);
     audio.loop = false;
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(sfxGain(), ctx.currentTime);
@@ -533,6 +571,7 @@ export function disposeTrack(handle) {
     track.audio.pause();
     applyTrackBgmBehavior(handle, false);
     tracks.delete(handle);
+    closeAudio(track.audio);
 }
 
 // dotNetRef is a Blazor DotNetObjectReference; callbackMethodName must name a public [JSInvokable]

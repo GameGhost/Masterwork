@@ -4,7 +4,7 @@ namespace Masterwork.App.Shared.Services;
 /// Resolves a manifest's <c>thumbnail.image</c> <c>image://slug</c> ref to a real, displayable URL
 /// against one specific module's own assets — used by <see cref="IModuleStore.ListAsync"/>
 /// implementations to give the Start New Game carousel a real thumbnail without loading the whole
-/// module (no <see cref="IModuleLoader"/> pass, no <see cref="PreloadedModuleAssetSource"/>). Same
+/// module (no <see cref="IModuleLoader"/> pass, no <see cref="SessionAssetSource"/>). Same
 /// "assets/images/{slug}{ext}" extension-probing convention <see cref="AssetResolver"/> uses for a
 /// loaded module's own image:// refs, just pointed at an arbitrary <see cref="IModuleAssetSource"/>
 /// instead of the live session's — kept as its own tiny static helper rather than reusing
