@@ -84,7 +84,6 @@ internal static class YamlValues
             _ => All(value, ScalarRole.Opaque),
         }),
         FileRole.PassageTest => PassageTest(root, field: null),
-        FileRole.Project => Project(root),
         _ => All(root, ScalarRole.Opaque),
     };
 
@@ -167,12 +166,6 @@ internal static class YamlValues
         YamlSequenceNode sequence => sequence.Children.SelectMany(child => PassageTest(child, field)),
         YamlScalarNode scalar => [new ClassifiedScalar(scalar, NamesPassage(TestPassageFields, field, scalar) ? ScalarRole.PassageId : ScalarRole.Opaque)],
         _ => [],
-    };
-
-    private static IEnumerable<ClassifiedScalar> Project(YamlNode node) => node switch
-    {
-        YamlSequenceNode sequence => sequence.Children.SelectMany(Project),
-        _ => Fields(node, (field, value) => field == "literals" ? All(value, ScalarRole.Opaque).Select(s => s with { IsWord = true }) : Project(value)),
     };
 
     // A computed target is an expression, which names passages only in its string literals.

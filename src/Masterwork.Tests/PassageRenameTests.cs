@@ -131,12 +131,11 @@ public class PassageRenameTests
     }
 
     [Fact]
-    public void Plan_RenamesInputOptionsDefaultsTestsAndAllowedLiterals()
+    public void Plan_RenamesInputOptionsDefaultsAndTests()
     {
         var module = Town(
             ("variables/more.yaml", "variables:\n  goal: { type: 'string', default: 'Hospital2' }\n  goals: { type: 'array', itemType: 'string', default: ['Hospital2'] }\n"),
             ("passages/ask.mws.yaml", "passage_id: 'Ask'\nnodes:\n- type: 'input'\n  var: 'goal'\n  options:\n  - value: 'Hospital2'\n    label: 'Hospital2'\n"),
-            ("town.mwproj", "format: 'mwproj/0.1'\nchecks:\n  compare-by-key:\n    options:\n      literals:\n      - 'Hospital2'\n"),
             ("tests/town.mwtest.yaml", "format: 'mwtest/0.1'\ntests:\n- name: 'Hospital2'\n  start: Hospital2\n  vars: { goal: 'Hospital2', target: 'x' }\n  steps:\n  - follow: { key: K, target: 'Hospital2' }\n  - expect: { passage: Hospital2 }\n"));
 
         var renamed = Apply("passages:\n  Hospital2: Hub\n", module, out _);
@@ -144,7 +143,6 @@ public class PassageRenameTests
         Assert.Contains("default: 'Hub'", renamed.Files["variables/more.yaml"].Text);
         Assert.Contains("default: ['Hub']", renamed.Files["variables/more.yaml"].Text);
         Assert.Contains("- value: 'Hub'\n    label: 'Hospital2'", renamed.Files["passages/ask.mws.yaml"].Text);
-        Assert.Contains("- 'Hub'", renamed.Files["town.mwproj"].Text);
         Assert.Equal(
             "format: 'mwtest/0.1'\ntests:\n- name: 'Hospital2'\n  start: Hub\n  vars: { goal: 'Hub', target: 'x' }\n  steps:\n  - follow: { key: K, target: 'Hub' }\n  - expect: { passage: Hub }\n",
             renamed.Files["tests/town.mwtest.yaml"].Text);

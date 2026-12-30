@@ -91,7 +91,7 @@ order (the `# ../en-US.restext:NNN` pointers stay valid). Byte order marks and l
 
 **Keys** are replaced as whole tokens everywhere: restext files of every locale (overrides
 included), `restext://` references in display and expression fields, comments, and any other text
-file in the module, such as an allowlist or a README.
+file in the module, such as the project file or a README.
 
 **Variables** are renamed only where a variable is named:
 
@@ -126,7 +126,7 @@ following lets and loop variables. `villager.name: fullName` renames `elder.name
 | Its own `passage_id:`, and a `check_progress:` | `passage_id: 'TakeSides'` |
 | Every literal `target:`, on a `goto` or `include_passage` too | `target: 'TakeSides'` |
 | The manifest's `entry` | `entry: 'TakeSides'` |
-| Text that equals the ID exactly: a string literal in an expression or placeholder, a `match:` pattern, an input option's `value:`, a variable's `default:`, a `literals:` entry in the project file | `expr: '"TakeSides"'` |
+| Text that equals the ID exactly: a string literal in an expression or placeholder, a `match:` pattern, an input option's `value:`, or a variable's `default:` | `expr: '"TakeSides"'` |
 | Passage tests and capture lists: `start:`, `passage:`, `target:`, and values under `vars:`, `draws:`, `input:` and `with:` | `start: TakeSides` |
 
 A computed target reaches a passage through text like that (`nextPassage = "TakeSides"`), but the same text could

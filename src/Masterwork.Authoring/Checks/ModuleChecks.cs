@@ -8,7 +8,6 @@ public static class ModuleChecks
         new UndeclaredVariableCheck(),
         new VariableTypeCheck(),
         new StoredTextCheck(),
-        new CompareByKeyCheck(),
         new PassageKeyRoleCheck(),
         new NumberedKeyCheck(),
         new RunNumberingCheck(),
