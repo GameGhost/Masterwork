@@ -79,7 +79,7 @@ internal static partial class ModuleScanner
             var role = FileRoles.Of(file.Path);
             switch (role)
             {
-                case FileRole.Passage or FileRole.Variables or FileRole.Manifest or FileRole.PassageTest or FileRole.Project:
+                case FileRole.Passage or FileRole.Variables or FileRole.Manifest or FileRole.PassageTest:
                     ScanYaml(scan, file, role);
                     break;
                 case FileRole.Restext:

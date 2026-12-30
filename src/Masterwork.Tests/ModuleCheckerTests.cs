@@ -59,7 +59,7 @@ public sealed class ModuleCheckerTests
               with-options:
                 severity: warning
                 options:
-                  literals:
+                  words:
                   - 'Yes'
               options-only:
                 options:
@@ -71,8 +71,8 @@ public sealed class ModuleCheckerTests
         Assert.Equal(
             [("options-only", CheckSeverity.Error), ("with-options", CheckSeverity.Warning)],
             findings.Select(f => (f.Check, f.Severity)));
-        var literals = Assert.IsType<YamlSequenceNode>(withOptions.LastOptions!.Children[new YamlScalarNode("literals")]);
-        Assert.Equal("Yes", ((YamlScalarNode)literals.Children[0]).Value);
+        var words = Assert.IsType<YamlSequenceNode>(withOptions.LastOptions!.Children[new YamlScalarNode("words")]);
+        Assert.Equal("Yes", ((YamlScalarNode)words.Children[0]).Value);
         Assert.Equal("3", ((YamlScalarNode)optionsOnly.LastOptions!.Children[new YamlScalarNode("limit")]).Value);
     }
 

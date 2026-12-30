@@ -90,7 +90,6 @@ no markdown from its asset packs.
 | `undeclared-variable` | error | none | A variable reference that isn't a declared session variable, or a let or loop variable in scope, and an expression that doesn't parse. |
 | `variable-type` | error | none | A value that doesn't fit its declared type, a word outside a choice's values, a `switch` that misses one, or a map key that may not be one of the map's. |
 | `stored-text` | error | none | Text from restext in a session variable or a comparison, and a choice value shown to players. |
-| `compare-by-key` | error | `literals`, `shared_keys` | Logic that compares a restext-sourced value by its text in one language rather than by key (the logic lint). |
 | `in-place-popup-write` | warning | none | A popup that stays on its passage and writes a session variable. |
 | `snapshot-label-fallback` | warning | none | A timeline entry with no label, on a passage with no title. |
 | `fragment-join` | warning | none | Two pieces of text that meet with no space between them, or with one before a full stop or comma. |
@@ -197,38 +196,6 @@ why). The check reports:
 
 Both this check and `variable-type` read restext the way `undeclared-variable` does, and report a problem
 in it at the restext entry.
-
-### `compare-by-key`
-
-The logic lint, which catches text from restext written inline in logic: `"yes"` where the module's
-restext has a value `yes`. `stored-text` bans such text from logic altogether, by key as well, so this
-check matters only to a module that isn't converted yet. It reads the `expr`, `if`, `target` and `match`
-fields of every passage and layout the module loads, and reports:
-
-1. A quoted literal in one of those fields, or a plain `target` or non-numeric `match` value, that
-   equals a restext value of the module or its asset packs, in any locale. Reported where it's used.
-2. Two distinct keys referenced from those fields that share a default-locale value but differ in
-   another locale. Reported at the first key's default-locale entry, so no passage can suppress it.
-
-Its options exempt legitimate hits, and each finding names the entry to add:
-
-| Option | Description |
-|---|---|
-| `literals` | A list of literals that may equal a restext value, such as a free-input comparison (`townname == "Transylvania"`) or a passage id. |
-| `shared_keys` | A list of key pairs, each a two-item list, that may share a default-locale value. The order within a pair doesn't matter. |
-
-```yaml
-checks:
-  compare-by-key:
-    options:
-      literals:
-      - 'Transylvania'
-      shared_keys:
-      - ['Number_Two_Lower', 'Setup_Number_Two']
-```
-
-These options replace the old `logic-lint.allowlist.yaml`, which is no longer read. A module that
-still has one gets a finding telling it to move the entries here.
 
 ### `in-place-popup-write`
 

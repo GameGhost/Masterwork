@@ -89,7 +89,7 @@ public static class RenameVerifier
             var role = FileRoles.Of(path);
             var pairs = role switch
             {
-                FileRole.Passage or FileRole.Variables or FileRole.Manifest or FileRole.PassageTest or FileRole.Project or FileRole.OtherYaml =>
+                FileRole.Passage or FileRole.Variables or FileRole.Manifest or FileRole.PassageTest or FileRole.OtherYaml =>
                     YamlPairs(oldFile.Text, newFile.Text, role, oldForm, newForm, deletedVariables),
                 FileRole.Restext => RestextPairs(oldFile.Text, newFile.Text, oldForm, newForm, deletedKeys),
                 FileRole.Drafts => JsonPairs(oldFile.Text, newFile.Text, oldForm, newForm, deletedKeys),

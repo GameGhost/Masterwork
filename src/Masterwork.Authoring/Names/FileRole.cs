@@ -32,10 +32,7 @@ internal enum FileRole
     /// </summary>
     PassageTest,
 
-    /// <summary>The project file (<c>*.mwproj</c>): restext keys, and the words a check's <c>literals:</c> allows.</summary>
-    Project,
-
-    /// <summary>Any other YAML file, such as an allowlist: restext keys only.</summary>
+    /// <summary>Any other YAML file, such as the project file (<c>*.mwproj</c>): restext keys only.</summary>
     OtherYaml,
 
     /// <summary>Any other text file, such as a README: restext keys only.</summary>
@@ -59,8 +56,7 @@ internal static class FileRoles
             : path == "manifest.yaml" ? FileRole.Manifest
             : name.EndsWith(".restext", StringComparison.Ordinal) ? FileRole.Restext
             : name.EndsWith(ModulePackage.PassageTestExtension, StringComparison.Ordinal) || name.EndsWith(ModulePackage.CaptureListExtension, StringComparison.Ordinal) ? FileRole.PassageTest
-            : name.EndsWith(".mwproj", StringComparison.Ordinal) ? FileRole.Project
-            : name.EndsWith(".yaml", StringComparison.Ordinal) || name.EndsWith(".yml", StringComparison.Ordinal) ? FileRole.OtherYaml
+            : name.EndsWith(".yaml", StringComparison.Ordinal) || name.EndsWith(".yml", StringComparison.Ordinal) || name.EndsWith(".mwproj", StringComparison.Ordinal) ? FileRole.OtherYaml
             : FileRole.OtherText;
     }
 }
