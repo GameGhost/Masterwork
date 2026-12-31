@@ -1,8 +1,10 @@
 @page "/new-game"
+@implements IDisposable
 @using Masterwork.App.Shared.Chrome
 @using Masterwork.App.Shared.Resources
 @using Masterwork.App.Shared.Services
 @using Masterwork.ModuleFormat
+@using Microsoft.AspNetCore.Components.Routing
 @using Microsoft.Extensions.Logging
 @inject IModuleStore ModuleStore
 @inject ISaveStore SaveStore
@@ -12,6 +14,7 @@
 @inject IAudioPlayer AudioPlayer
 @inject IModuleStyleInjector StyleInjector
 @inject NavigationManager Nav
+@inject AppNavigationHistory NavHistory
 @inject WhiteLabelConfig WhiteLabel
 @inject ILogger<GameSession> GameSessionLogger
 @inject ILogger<StartNewGame> Logger
@@ -218,6 +221,7 @@
     private string? _selectedVoice;
     private VoicePackPrompt? _voicePrompt;
     private PendingStart? _voiceStep;
+    private IDisposable? _locationChangingRegistration;
     private InstalledModule? _conflictModule;
     private SaveEntry? _conflictSave;
     private ErrorBoundary? _errorBoundary;
@@ -257,6 +261,7 @@
             return;
         }
 
+        _locationChangingRegistration = Nav.RegisterLocationChangingHandler(OnLocationChanging);
         _loading = true;
         _loadingMessage = AppStrings.Common_Loading;
         try
@@ -347,10 +352,39 @@
         }
         else if (!_busy)
         {
-            _voiceStep = null;
-            // Hiding the carousel can lose its scroll position.
-            _lastCenteredId = null;
+            CloseVoiceStep();
         }
+    }
+
+    private void CloseVoiceStep()
+    {
+        _voiceStep = null;
+        // Hiding the carousel can lose its scroll position.
+        _lastCenteredId = null;
+    }
+
+    // The browser's back button and the hardware one (MAUI) also go from the voice step to New Game.
+    private ValueTask OnLocationChanging(LocationChangingContext context)
+    {
+        if (_voiceStep is not null && !_busy)
+        {
+            context.PreventNavigation();
+            NavHistory.CancelGoBack(Nav.ToBaseRelativePath(Nav.ToAbsoluteUri(context.TargetLocation).ToString()));
+            CloseVoiceStep();
+            StateHasChanged();
+        }
+
+        return ValueTask.CompletedTask;
+    }
+
+    public void Dispose() => _locationChangingRegistration?.Dispose();
+
+    private void BeginLoading()
+    {
+        _loading = true;
+        _loadingMessage = AppStrings.Common_Loading;
+        _loadingDone = null;
+        _loadingTotal = null;
     }
 
     private void Recover()
@@ -572,10 +606,7 @@
             // Resuming always uses the save's own recorded language, not whatever's currently
             // picked in the dropdown — the save state is what decides, per the "preserved in the
             // save state" rule.
-            _loading = true;
-            _loadingMessage = AppStrings.Common_Loading;
-            _loadingDone = null;
-            _loadingTotal = null;
+            BeginLoading();
             try
             {
                 // A save that can't be resumed never turns into a fresh game by itself: that would
@@ -646,10 +677,7 @@
             return;
         }
 
-        _loading = true;
-        _loadingMessage = AppStrings.Common_Loading;
-        _loadingDone = null;
-        _loadingTotal = null;
+        BeginLoading();
         try
         {
             var loaded = await ModuleStore.LoadAsync(module.ModuleId, language);
@@ -678,10 +706,7 @@
         }
 
         _busy = true;
-        _loading = true;
-        _loadingMessage = AppStrings.Common_Loading;
-        _loadingDone = null;
-        _loadingTotal = null;
+        BeginLoading();
         try
         {
             await RememberTrackAsync(step.Module.ModuleId, track);

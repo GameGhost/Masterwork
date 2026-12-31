@@ -240,7 +240,8 @@
     private void ResetSessionVoice()
     {
         _sessionVoice = Session.Voice?.Track.Language;
-        _sessionTrackId = Session.Voice?.Track.Id;
+        // The stored track when it isn't playing (its pack is missing), so turning narration back on keeps it.
+        _sessionTrackId = Session.Voice?.Track.Id ?? Session.VoiceChoice?.TrackId;
     }
 
     // Every known language, plus the current choice so it stays selectable.
@@ -290,7 +291,8 @@
     }
 
     private bool SessionVoiceChanged() =>
-        !SameLanguage(_sessionVoice, Session.Voice?.Track.Language) || _sessionTrackId != Session.Voice?.Track.Id;
+        !SameLanguage(_sessionVoice, Session.Voice?.Track.Language)
+        || (_sessionVoice is not null && _sessionTrackId != Session.Voice?.Track.Id);
 
     // In game, a voice language whose pack isn't installed asks first. Declining resets the voice
     // and leaves the dialog open, with nothing applied.

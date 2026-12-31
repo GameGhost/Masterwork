@@ -279,6 +279,25 @@ public class VoiceChoiceTests
         Assert.Equal("", app.Location);
     }
 
+    [Fact]
+    public async Task TheSystemsBackButton_ReturnsToNewGameToo_ThenLeavesIt()
+    {
+        await using var app = new TestApp(TwoEnglishOneCzech);
+        await app.OpenNewGameAsync();
+        await app.PlayAsync();
+
+        await app.SystemBackAsync();
+
+        Assert.Empty(app.StepTracks);
+        Assert.Equal("new-game", app.Location);
+        Assert.NotNull(app.VoicePicker);
+        Assert.True(app.Get<AppNavigationHistory>().TryGoBack(out var next));
+        Assert.Equal("", next);
+
+        await app.SystemBackAsync();
+        Assert.Equal("", app.Location);
+    }
+
     // ── Changing the voice language in game ─────────────────────────────────
 
     [Theory]
@@ -339,6 +358,37 @@ public class VoiceChoiceTests
         Assert.Equal(expected, app.State.Voice?.Track.Id);
     }
 
+    // Resumed with "Play without narration": the game still has its own voice, which isn't installed.
+    [Fact]
+    public async Task AStoredVoiceThatIsntPlaying_KeepsItsTrackWhenItsPackIsDownloaded()
+    {
+        await using var app = new TestApp(TwoEnglishOneCzech);
+        app.PublishFrenchPack();
+        await app.Get<CatalogService>().FetchAsync(TestApp.Source);
+        await app.OpenOptionsInGameAsync(new SessionVoice("fr", "lectrice"));
+        await app.Page.ChangeAsync(app.Page.Elements("select", "mws-voice-language").Single(), "fr");
+
+        var apply = app.Page.ClickAsync("Apply");
+        await app.Page.ClickAsync("Download");
+        await apply.WaitAsync(Limit);
+
+        Assert.Equal("lectrice", app.State.Voice?.Track.Id);
+    }
+
+    [Fact]
+    public async Task AStoredVoiceThatIsntPlaying_SurvivesAnApplyThatLeavesNarrationOff()
+    {
+        await using var app = new TestApp(TwoEnglishOneCzech);
+        await app.OpenOptionsInGameAsync(new SessionVoice("fr", "lectrice"));
+        await app.Page.ChangeAsync(app.Page.Elements("select", "mws-voice-language").Single(), "en-US");
+        await app.Page.ChangeAsync(app.Page.Elements("select", "mws-voice-track").Single(), "female");
+        await app.Page.ChangeAsync(app.Page.Elements("select", "mws-voice-language").Single(), VoiceSelection.None);
+
+        await app.Page.ClickAsync("Apply");
+
+        Assert.Equal(new SessionVoice("fr", "lectrice"), app.State.VoiceChoice);
+    }
+
     /// <summary>The app's own services around one installed module, with a page open on them.</summary>
     private sealed class TestApp : IAsyncDisposable
     {
@@ -358,6 +408,7 @@ public class VoiceChoiceTests
                 .AddSingleton<IJSRuntime>(js)
                 .AddSingleton(new BrowserCrypto(js))
                 .AddSingleton<NavigationManager>(_navigation)
+                .AddSingleton<AppNavigationHistory>()
                 .AddSingleton<IErrorBoundaryLogger, ThrowingErrorLogger>()
                 .AddSingleton(TestWhiteLabel.Config)
                 .AddSingleton(Source)
@@ -422,6 +473,9 @@ public class VoiceChoiceTests
         public Task PlayAsync() => Page.ClickAsync(Page.Elements("button", "mws-scenario-play-button").Single());
 
         public Task BackAsync() => Page.ClickAsync(Page.Elements("button", "mws-scenario-back-button").Single());
+
+        /// <summary>The browser's or the device's back button, with the main menu behind New Game.</summary>
+        public Task SystemBackAsync() => Page.Dispatcher.InvokeAsync(() => _navigation.NavigateAsync("/"));
 
         public Task PickAsync(string trackId) =>
             Page.ChangeAsync(Page.Elements("input").Single(i => i["value"] == trackId), trackId);
@@ -520,7 +574,20 @@ public class VoiceChoiceTests
     {
         public Navigation() => Initialize("https://app/", "https://app/new-game");
 
-        protected override void NavigateToCore(string uri, NavigationOptions options) => Uri = ToAbsoluteUri(uri).ToString();
+        protected override void NavigateToCore(string uri, NavigationOptions options) => _ = NavigateAsync(uri);
+
+        /// <summary>Goes to <paramref name="uri"/> unless a page prevents it.</summary>
+        public async Task NavigateAsync(string uri)
+        {
+            if (await NotifyLocationChangingAsync(uri, null, isNavigationIntercepted: false))
+            {
+                Uri = ToAbsoluteUri(uri).ToString();
+            }
+        }
+
+        protected override void SetNavigationLockState(bool value)
+        {
+        }
     }
 
     private sealed class ThrowingErrorLogger : IErrorBoundaryLogger
