@@ -170,8 +170,16 @@ if ($Targets -contains 'Aab') {
 if ($ContentTag) {
     $contentKey = (Resolve-Path (Join-Path $ModulesRepo 'masterwork-signing.pfx')).Path
     $contentPassword = Read-Password $contentKey {
-        param($password) [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($contentKey, $password)
+        param($password) [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($contentKey, $password, 'EphemeralKeySet').Dispose()
     }
+}
+
+# --- Content: first, since what stops it (a certificate the app doesn't pin, uncommitted changes) shows at once -
+
+if ($ContentTag) {
+    $env:MASTERWORK_SIGNING_PASSWORD = ConvertTo-PlainText $contentPassword
+    try { & (Join-Path $ModulesRepo 'scripts\release.ps1') $ContentTag -CodeRepoPath $root }
+    finally { Remove-Item env:MASTERWORK_SIGNING_PASSWORD -ErrorAction SilentlyContinue }
 }
 
 if (-not $SkipTests) {
@@ -183,14 +191,6 @@ function Clear-AndroidOutput {
     foreach ($folder in "$appBin\Release\$androidTfm", "$appObj\Release\$androidTfm") {
         if (Test-Path $folder) { Remove-Item $folder -Recurse -Force }
     }
-}
-
-# --- Content ----------------------------------------------------------------------------------------
-
-if ($ContentTag) {
-    $env:MASTERWORK_SIGNING_PASSWORD = ConvertTo-PlainText $contentPassword
-    try { & (Join-Path $ModulesRepo 'scripts\release.ps1') $ContentTag -CodeRepoPath $root }
-    finally { Remove-Item env:MASTERWORK_SIGNING_PASSWORD -ErrorAction SilentlyContinue }
 }
 
 # --- Portable Windows zip -------------------------------------------------------------------------

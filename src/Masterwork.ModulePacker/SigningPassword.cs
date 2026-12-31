@@ -1,6 +1,6 @@
 namespace Masterwork.ModulePacker;
 
-/// <summary>Reads the .pfx password given to <c>sign</c> and <c>signfile</c>.</summary>
+/// <summary>Reads a .pfx password given on the command line.</summary>
 public static class SigningPassword
 {
     private const string EnvironmentPrefix = "env:";

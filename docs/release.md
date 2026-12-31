@@ -1,7 +1,8 @@
 # Release Process
 
 Reusable runbook for cutting a Masterwork release: Windows build, signed Android build, and the
-GitHub Releases on both this repo and the companion `Masterwork-Modules` repo. Follow top to bottom.
+GitHub Releases on both this repo and the companion `Masterwork-Modules` repo. The sections are in the order
+things are prepared; "Publishing order" gives the order they go out in.
 
 ## 0. Version bump
 
@@ -51,9 +52,17 @@ dotnet build src/Masterwork.slnx
 dotnet test src/Masterwork.Tests/Masterwork.Tests.csproj
 ```
 
-All tests must pass. Confirm `git status` is clean and everything intended for the release is
-committed and pushed to `origin/main` — the GitHub release should point at a commit that's actually
-on the remote.
+All tests must pass. Confirm `git status` is clean in both repos, and everything intended for the release is
+committed and pushed. Build from the branch being released, and don't merge app code to `main` yet: that push
+deploys the web app (see "Publishing order"). `main` must end up with exactly the tree the artifacts were
+built from.
+
+Then check what only a real build shows:
+
+- Look through captures of any screens that changed, in both languages ([passage-captures.md](passage-captures.md)).
+- In the web app, install a scenario on a clean profile, start it with narration, and play past the player
+  setup, in English and in French. Update one that was installed from the live catalog.
+- After step 2, start the Windows zip's app and install the APK on a device, before anything is published.
 
 ## 2. Build the release artifacts
 
@@ -141,8 +150,11 @@ their passwords outside the working tree.
 
 Publishing the app and the content together, for a content release that needs the new app:
 
-1. **Modules GitHub release** (step 4). Nothing points at it yet, so players see no change.
-2. **Merge the release branch into `main`.** The push deploys the web app. Wait for `Deploy web app`.
+1. **Modules GitHub release** (step 4), from its `main`, pushed. Nothing points at it yet, so players see no
+   change.
+2. **Merge the release branch into `main`.** The push deploys the web app. Wait for `Deploy web app`. GitHub
+   deletes the merged branch, so if Masterwork-Modules' `modules.yml` names it in `TOOLS_REF`, change that to
+   `main`, or every pull request's checks there fail.
 3. **App GitHub release** (step 3), tagged on that merge.
 4. **Catalog** (step 5). The push redeploys the site with the new content. From here on, an app older than
    the catalog needs can't list scenarios until it's updated.
@@ -187,20 +199,14 @@ Scenarios download from inside the app (**New Game**).
 
 Only needed if module content changed since the last module release.
 
-First run the play check on every module ([passage-tests.md](passage-tests.md#the-play-check)). It must exit 0:
-
-```powershell
-dotnet run -c Release --project src\Masterwork.ModulePacker -- playcheck ..\Masterwork-Modules
-```
-
-Then pack, sign and check everything. `release.ps1 -ContentTag` (step 2) does this; to do it alone, run
-this from `Masterwork-Modules`, in your own terminal (it asks for the signing password):
+Check, pack and sign everything. `release.ps1 -ContentTag` (step 2) does this; to do it alone, run this from `Masterwork-Modules`, in your own terminal (it asks for the signing password):
 
 ```powershell
 .\scripts\release.ps1 v<VERSION>
 ```
 
-It packs every module, asset pack and voice pack, signs them, builds and signs the catalog, and fails unless
+It runs the play check on every module ([passage-tests.md](passage-tests.md#the-play-check)), packs every
+module, asset pack and voice pack, signs them, builds and signs the catalog, and fails unless
 each file verifies as signed by the publisher the app pins. It refuses to run with uncommitted changes. To
 publish the packages:
 
@@ -209,6 +215,7 @@ $c = "..\Masterwork\artifacts\modules-v<VERSION>"
 gh release create v<VERSION> `
   (Get-ChildItem $c -File | ForEach-Object FullName) `
   --repo GameGhost/Masterwork-Modules `
+  --target main `
   --title "v<VERSION>" `
   --notes-file <approved notes file>
 ```

@@ -62,8 +62,12 @@ public sealed class IndexedDbModuleStore(IJSRuntime js, IModuleLoader loader, IA
         {
             if (!rows.Any(m => m.Id == id && m.Sha256 == thumbnail.Sha256))
             {
-                _thumbnails.Remove(id);
-                await jsModule.InvokeVoidAsync("revokeObjectUrl", thumbnail.Url);
+                // Unless a list running alongside this one has already put the new copy's cover in its place.
+                if (_thumbnails.TryGetValue(id, out var current) && current == thumbnail)
+                {
+                    _thumbnails.Remove(id);
+                    await jsModule.InvokeVoidAsync("revokeObjectUrl", thumbnail.Url);
+                }
             }
         }
 
