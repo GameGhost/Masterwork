@@ -61,8 +61,19 @@ internal sealed class FakeAudioPlayer : IAudioPlayer
 
     public Task PlayTrackAsync(string handle) => Task.CompletedTask;
     public Task PauseTrackAsync(string handle) => Task.CompletedTask;
-    public Task SeekTrackAsync(string handle, double seconds) => Task.CompletedTask;
-    public Task<TrackStatus> GetTrackStatusAsync(string handle) => Task.FromResult(new TrackStatus(false, 0, 0));
+    /// <summary>Where <see cref="SeekTrackAsync"/> was last asked to go.</summary>
+    public double? SoughtSeconds { get; private set; }
+
+    public Task SeekTrackAsync(string handle, double seconds)
+    {
+        SoughtSeconds = seconds;
+        return Task.CompletedTask;
+    }
+
+    /// <summary>What <see cref="GetTrackStatusAsync"/> returns.</summary>
+    public TrackStatus Status { get; set; } = new(false, 0, 0);
+
+    public Task<TrackStatus> GetTrackStatusAsync(string handle) => Task.FromResult(Status);
 
     public Task DisposeTrackAsync(string handle)
     {

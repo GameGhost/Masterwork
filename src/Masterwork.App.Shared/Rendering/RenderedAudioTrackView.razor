@@ -1,4 +1,5 @@
 @namespace Masterwork.App.Shared.Rendering
+@using System.Globalization
 @using Masterwork.Engine.Rendering
 @using Masterwork.App.Shared.Services
 @using Masterwork.App.Shared.Resources
@@ -23,8 +24,8 @@
                     @onclick="PlayAsync" aria-label="@AppStrings.AudioTrack_Play" title="@AppStrings.AudioTrack_Play"></button>
             <button type="button" class="mws-audio-track-pause" disabled="@(!_status.IsPlaying || AudioState.SfxMuted || IsRewound)"
                     @onclick="PauseAsync" aria-label="@AppStrings.AudioTrack_Pause" title="@AppStrings.AudioTrack_Pause"></button>
-            <input type="range" class="mws-audio-track-scrubber" min="0" max="@Math.Max(_status.DurationSeconds, 0.01)" step="0.01"
-                   value="@(_scrubbing ? _scrubPreviewSeconds : _status.PositionSeconds)"
+            <input type="range" class="mws-audio-track-scrubber" min="0" max="@HtmlNumber(Math.Max(_status.DurationSeconds, 0.01))" step="0.01"
+                   value="@HtmlNumber(_scrubbing ? _scrubPreviewSeconds : _status.PositionSeconds)"
                    disabled="@(AudioState.SfxMuted || IsRewound)" @oninput="OnScrubPreview" @onchange="OnScrubCommitAsync" />
             <span class="mws-audio-track-time">
                 <span class="mws-audio-track-current">@FormatTime(_scrubbing ? _scrubPreviewSeconds : _status.PositionSeconds)</span> / <span class="mws-audio-track-total">@FormatTime(_status.DurationSeconds)</span>
@@ -181,7 +182,7 @@
     // a range input on every intermediate tick.
     private void OnScrubPreview(ChangeEventArgs e)
     {
-        if (double.TryParse(e.Value?.ToString(), out var seconds))
+        if (TryParseHtmlNumber(e.Value, out var seconds))
         {
             _scrubbing = true;
             _scrubPreviewSeconds = seconds;
@@ -193,7 +194,7 @@
     private async Task OnScrubCommitAsync(ChangeEventArgs e)
     {
         _scrubbing = false;
-        if (_url is null || IsRewound || !double.TryParse(e.Value?.ToString(), out var seconds))
+        if (_url is null || IsRewound || !TryParseHtmlNumber(e.Value, out var seconds))
         {
             return;
         }
@@ -228,6 +229,12 @@
     /// <summary>Invoked via JS interop when this track reaches its natural end — see <see cref="IAudioPlayer.SetTrackEndedCallbackAsync{T}"/>.</summary>
     [JSInvokable]
     public async Task OnTrackEnded() => await RefreshStatusAsync();
+
+    // The browser reads and writes a range input's numbers with a decimal point, whatever the app's language.
+    private static string HtmlNumber(double value) => value.ToString(CultureInfo.InvariantCulture);
+
+    private static bool TryParseHtmlNumber(object? value, out double number) =>
+        double.TryParse(value?.ToString(), NumberStyles.Float, CultureInfo.InvariantCulture, out number);
 
     private static string FormatTime(double seconds)
     {

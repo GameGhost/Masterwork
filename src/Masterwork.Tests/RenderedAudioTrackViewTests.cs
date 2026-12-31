@@ -1,3 +1,4 @@
+using System.Globalization;
 using Masterwork.App.Shared.Rendering;
 using Masterwork.App.Shared.Services;
 using Masterwork.Engine.Rendering;
@@ -30,6 +31,40 @@ public class RenderedAudioTrackViewTests
         public Task SaveAsync(AppSettings settings) => Task.CompletedTask;
     }
 
+    private static ServiceProvider Services(IAssetResolver resolver, IAudioPlayer player) => new ServiceCollection()
+        .AddLogging()
+        .AddSingleton(resolver)
+        .AddSingleton(player)
+        .AddSingleton<AudioSettingsState>()
+        .AddSingleton<GameSessionState>()
+        .AddSingleton<IInstalledVoicePacks, NoVoicePacks>()
+        .AddSingleton<IAppSettingsStore, DefaultSettings>()
+        .AddSingleton<NarrationService>()
+        .BuildServiceProvider();
+
+    // HTML numbers have a decimal point in every language; French writes a comma.
+    [Theory]
+    [InlineData("en-US")]
+    [InlineData("fr")]
+    public async Task TheScrubber_ShowsAndSeeksToTheRightPosition(string culture)
+    {
+        CultureInfo.CurrentCulture = CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
+        var player = new FakeAudioPlayer { Status = new(true, 1.5, 143.96) };
+        await using var services = Services(new HeldResolver(Task.FromResult<string?>("blob:1/voice.ogg")), player);
+        await using var page = new PageRenderer(services, services.GetRequiredService<ILoggerFactory>());
+        await page.OpenAsync<RenderedAudioTrackView>(new Dictionary<string, object?>
+        {
+            ["Node"] = new RenderedAudioTrack("audio://voice") { Autoplay = false, BgmBehavior = "none" },
+        });
+
+        var scrubber = Assert.Single(page.Elements("input", "mws-audio-track-scrubber"));
+        Assert.Equal("143.96", scrubber["max"]);
+        Assert.Equal("1.5", scrubber["value"]);
+
+        await page.ChangeAsync(scrubber, "50.25");
+        Assert.Equal(50.25, player.SoughtSeconds);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -37,16 +72,7 @@ public class RenderedAudioTrackViewTests
     {
         var url = new TaskCompletionSource<string?>();
         var player = new FakeAudioPlayer();
-        await using var services = new ServiceCollection()
-            .AddLogging()
-            .AddSingleton<IAssetResolver>(new HeldResolver(url.Task))
-            .AddSingleton<IAudioPlayer>(player)
-            .AddSingleton<AudioSettingsState>()
-            .AddSingleton<GameSessionState>()
-            .AddSingleton<IInstalledVoicePacks, NoVoicePacks>()
-            .AddSingleton<IAppSettingsStore, DefaultSettings>()
-            .AddSingleton<NarrationService>()
-            .BuildServiceProvider();
+        await using var services = Services(new HeldResolver(url.Task), player);
         var renderer = new StaticHtmlRenderer(services, services.GetRequiredService<ILoggerFactory>());
         var node = new RenderedAudioTrack("audio://voice") { Autoplay = false, BgmBehavior = "none" };
         var rendered = await renderer.Dispatcher.InvokeAsync(() => renderer.BeginRenderingComponent(
