@@ -416,6 +416,11 @@ h1:focus {
     vertical-align: text-bottom;
 }
 
+/* An icon and the punctuation after it, so the punctuation never starts a line on its own. */
+.mws-icon-with-punctuation {
+    white-space: nowrap;
+}
+
 .mws-image-missing {
     padding: 0.5rem;
     margin: 0.5rem 0;

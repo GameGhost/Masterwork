@@ -176,6 +176,22 @@ public sealed class TranslationCheckCommandTests : IDisposable
     }
 
     [Fact]
+    public void AmountsThatCanBreakFromTheirUnit_FailAndAreFixed()
+    {
+        var en = Write("en-US.restext", "Pay=Pay $2.\nGain=Gain **3** VP.\n");
+        var fr = Write("fr.restext", "# origin: official\nPay=Payez 2 $.\n# origin: agent\nGain=Gagnez **3** PV.\n");
+
+        var (exit, output, _) = Run(en, fr);
+
+        Assert.Equal(TranslationCheckCommand.ExitFailed, exit);
+        Assert.Contains("Pay: typography", output);
+        Assert.Contains("Gain: typography", output);
+
+        Assert.Equal(TranslationCheckCommand.ExitPassed, Run(en, fr, "--fix").Exit);
+        Assert.Equal($"# origin: official\nPay=Payez 2{Nbsp}$.\n# origin: agent\nGain=Gagnez **3**{Nbsp}PV.\n", Read("fr.restext"));
+    }
+
+    [Fact]
     public void Fix_ReportsWhichStringsItChanged()
     {
         var en = Write("en-US.restext", "Ask=Ready?\nGo=Continue\n");

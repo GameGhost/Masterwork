@@ -13,8 +13,9 @@ public sealed record TypographyResult(string Value, IReadOnlyList<string> Rules)
 
 /// <summary>
 /// Normalizes French punctuation spacing: a narrow non-breaking space before <c>?</c> <c>!</c>
-/// <c>;</c>, a non-breaking space before <c>:</c> and inside « ». Only spacing changes, so a fixed
-/// string keeps its origin. A run such as <c>?!</c> takes one space, before its first mark.
+/// <c>;</c>, a non-breaking space before <c>:</c> and inside « », and a non-breaking space where an
+/// amount is already spaced from its <c>$</c> or <c>PV</c>. Only spacing changes, so a fixed string
+/// keeps its origin. A run such as <c>?!</c> takes one space, before its first mark.
 /// Placeholders and (in resx) HTML tags are left alone, and so are URLs, HTML entities
 /// (<c>&amp;amp;</c>), <c>&lt;!</c> and a colon between digits or placeholders, such as a time. A
 /// space just inside « » stays a non-breaking space even before <c>?</c> or <c>!</c>, so a normalized
@@ -25,6 +26,7 @@ public static partial class FrenchTypography
     public const string NarrowNonBreakingSpaceBeforeHighPunctuation = "narrow non-breaking space before ? ! ;";
     public const string NonBreakingSpaceBeforeColon = "non-breaking space before :";
     public const string NonBreakingSpaceInsideGuillemets = "non-breaking space inside « »";
+    public const string NonBreakingSpaceBeforeUnit = "non-breaking space between an amount and $ or PV";
 
     private const char Nbsp = '\u00A0';
     private const char NarrowNbsp = '\u202F';
@@ -68,6 +70,10 @@ public static partial class FrenchTypography
                 {
                     AppendNbsp(sb, run, rules, NonBreakingSpaceBeforeColon);
                 }
+                else if (JoinsAmountToUnit(text, code, i, end))
+                {
+                    AppendNbsp(sb, run, rules, NonBreakingSpaceBeforeUnit);
+                }
                 else
                 {
                     sb.Append(run);
@@ -103,7 +109,7 @@ public static partial class FrenchTypography
             }
         }
 
-        string[] order = [NarrowNonBreakingSpaceBeforeHighPunctuation, NonBreakingSpaceBeforeColon, NonBreakingSpaceInsideGuillemets];
+        string[] order = [NarrowNonBreakingSpaceBeforeHighPunctuation, NonBreakingSpaceBeforeColon, NonBreakingSpaceInsideGuillemets, NonBreakingSpaceBeforeUnit];
         return new TypographyResult(sb.ToString(), order.Where(rules.Contains).ToList());
     }
 
@@ -136,11 +142,52 @@ public static partial class FrenchTypography
             return false;
         }
 
-        var numberBefore = char.IsDigit(value[index - 1]) || (value[index - 1] == '}' && text.IsProtected(index - 1));
-        var numberAfter = index + 1 < value.Length
-            && (char.IsDigit(value[index + 1]) || (value[index + 1] == '{' && text.IsProtected(index + 1)));
+        var numberBefore = IsDigitOrPlaceholder(text, index - 1, '}');
+        var numberAfter = index + 1 < value.Length && IsDigitOrPlaceholder(text, index + 1, '{');
         return !(numberBefore && numberAfter);
     }
+
+    // Whether the spaces from start to end sit between an amount (a digit or placeholder) and "$" or
+    // "PV", looking past emphasis markers on both sides. A "$" with a number after it is that number's.
+    private static bool JoinsAmountToUnit(TranslationText text, bool[] code, int start, int end)
+    {
+        var value = text.Value;
+        var amountEnd = start;
+        foreach (var marker in text.Markers.Reverse())
+        {
+            if (marker.Index + marker.Token.Length == amountEnd)
+            {
+                amountEnd = marker.Index;
+            }
+        }
+
+        var unit = end;
+        foreach (var marker in text.Markers)
+        {
+            if (marker.Index == unit)
+            {
+                unit += marker.Token.Length;
+            }
+        }
+
+        if (amountEnd == 0 || unit >= value.Length || code[amountEnd - 1] || code[unit] || text.IsProtected(unit)
+            || !IsDigitOrPlaceholder(text, amountEnd - 1, '}'))
+        {
+            return false;
+        }
+
+        if (value[unit] == '$')
+        {
+            return unit + 1 == value.Length || !IsDigitOrPlaceholder(text, unit + 1, '{');
+        }
+
+        return string.CompareOrdinal(value, unit, "PV", 0, 2) == 0
+            && (unit + 2 == value.Length || !char.IsLetterOrDigit(value[unit + 2]));
+    }
+
+    // Whether a digit, or the given brace of a placeholder, is at index.
+    private static bool IsDigitOrPlaceholder(TranslationText text, int index, char brace) =>
+        text.IsProtected(index) ? text.Value[index] == brace : char.IsDigit(text.Value[index]);
 
     private static void AppendNbsp(StringBuilder sb, string run, HashSet<string> rules, string rule) =>
         AppendSpace(sb, run, rules, rule, Nbsp);
