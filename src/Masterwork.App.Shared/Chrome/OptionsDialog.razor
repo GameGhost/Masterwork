@@ -50,40 +50,34 @@
                 @if (DialogContext == OptionsDialogContext.MainMenu)
                 {
                     var moduleLanguages = ModuleLanguageChoices();
-                    <label class="mws-options-row">
-                        <span class="mws-options-label">@AppStrings.OptionsDialog_AppLanguage</span>
-                        <div class="mws-options-controls">
-                            <select value="@_draft.UiLocale" @onchange="OnUiLocaleChanged">
-                                @foreach (var culture in AppUiCultures.Supported)
-                                {
-                                    <option value="@culture.Code">@culture.DisplayName</option>
-                                }
-                            </select>
-                            <span class="mws-options-hint" title="@AppStrings.OptionsDialog_AppLanguageHint">ⓘ</span>
-                        </div>
-                    </label>
+                    <OptionsHintRow ControlId="mws-app-language" Label="@AppStrings.OptionsDialog_AppLanguage" Hint="@AppStrings.OptionsDialog_AppLanguageHint"
+                                    @bind-OpenHint="_openHint">
+                        <select id="mws-app-language" value="@_draft.UiLocale" @onchange="OnUiLocaleChanged">
+                            @foreach (var culture in AppUiCultures.Supported)
+                            {
+                                <option value="@culture.Code">@culture.DisplayName</option>
+                            }
+                        </select>
+                    </OptionsHintRow>
 
-                    <label class="mws-options-row">
-                        <span class="mws-options-label">@AppStrings.OptionsDialog_PreferredModuleLanguage</span>
-                        <div class="mws-options-controls">
-                            <select value="@(_draft.PreferredModuleLanguage ?? "")" @onchange="OnPreferredModuleLanguageChanged">
-                                <option value="">@AppStrings.OptionsDialog_SameAsApp</option>
-                                @foreach (var lang in moduleLanguages)
-                                {
-                                    <option value="@lang">@LanguageNames.InList(lang, moduleLanguages)</option>
-                                }
-                            </select>
-                            <span class="mws-options-hint" title="@AppStrings.OptionsDialog_ModuleLanguageHint">ⓘ</span>
-                        </div>
-                    </label>
+                    <OptionsHintRow ControlId="mws-module-text-language" Label="@AppStrings.OptionsDialog_PreferredModuleLanguage" Hint="@AppStrings.OptionsDialog_ModuleLanguageHint"
+                                    @bind-OpenHint="_openHint">
+                        <select id="mws-module-text-language" value="@(_draft.PreferredModuleLanguage ?? "")" @onchange="OnPreferredModuleLanguageChanged">
+                            <option value="">@AppStrings.OptionsDialog_SameAsApp</option>
+                            @foreach (var lang in moduleLanguages)
+                            {
+                                <option value="@lang">@LanguageNames.InList(lang, moduleLanguages)</option>
+                            }
+                        </select>
+                    </OptionsHintRow>
                 }
 
-                <label class="mws-options-row">
-                    <span class="mws-options-label">@AppStrings.OptionsDialog_VoiceLanguage</span>
-                    <div class="mws-options-controls">
-                        @if (DialogContext == OptionsDialogContext.InGame)
-                        {
-                            @* This playthrough's voice: None, or a language narration is installed or offered in. *@
+                @if (DialogContext == OptionsDialogContext.InGame)
+                {
+                    @* This playthrough's voice: None, or a language narration is installed or offered in. *@
+                    <label class="mws-options-row">
+                        <span class="mws-options-label">@AppStrings.OptionsDialog_VoiceLanguage</span>
+                        <div class="mws-options-controls">
                             <select class="mws-voice-language" value="@(_sessionVoice ?? VoiceSelection.None)" @onchange="OnSessionVoiceChanged">
                                 <option value="@VoiceSelection.None">@AppStrings.OptionsDialog_VoiceNone</option>
                                 @foreach (var lang in _sessionVoiceLanguages)
@@ -91,23 +85,25 @@
                                     <option value="@lang">@LanguageNames.InList(lang, _sessionVoiceLanguages)</option>
                                 }
                             </select>
-                        }
-                        else
-                        {
-                            var voiceLanguages = VoiceLanguageChoices();
-                            <select class="mws-voice-language" value="@(_draft.VoiceLanguage ?? "")" @onchange="OnVoiceLanguageChanged">
-                                <option value="">@AppStrings.OptionsDialog_VoiceBestMatch</option>
-                                <option value="@VoiceSelection.SameAsText">@AppStrings.OptionsDialog_VoiceSameAsModule</option>
-                                <option value="@VoiceSelection.None">@AppStrings.OptionsDialog_VoiceNone</option>
-                                @foreach (var lang in voiceLanguages)
-                                {
-                                    <option value="@lang">@LanguageNames.InList(lang, voiceLanguages)</option>
-                                }
-                            </select>
-                            <span class="mws-options-hint" title="@AppStrings.OptionsDialog_VoiceLanguageHint">ⓘ</span>
-                        }
-                    </div>
-                </label>
+                        </div>
+                    </label>
+                }
+                else
+                {
+                    var voiceLanguages = VoiceLanguageChoices();
+                    <OptionsHintRow ControlId="mws-voice-language" Label="@AppStrings.OptionsDialog_VoiceLanguage" Hint="@AppStrings.OptionsDialog_VoiceLanguageHint"
+                                    @bind-OpenHint="_openHint">
+                        <select id="mws-voice-language" class="mws-voice-language" value="@(_draft.VoiceLanguage ?? "")" @onchange="OnVoiceLanguageChanged">
+                            <option value="">@AppStrings.OptionsDialog_VoiceBestMatch</option>
+                            <option value="@VoiceSelection.SameAsText">@AppStrings.OptionsDialog_VoiceSameAsModule</option>
+                            <option value="@VoiceSelection.None">@AppStrings.OptionsDialog_VoiceNone</option>
+                            @foreach (var lang in voiceLanguages)
+                            {
+                                <option value="@lang">@LanguageNames.InList(lang, voiceLanguages)</option>
+                            }
+                        </select>
+                    </OptionsHintRow>
+                }
 
                 @if (DialogContext == OptionsDialogContext.InGame && DraftVoiceTracks() is { Count: > 0 } tracks)
                 {
@@ -228,6 +224,9 @@
                 .OrderBy(LanguageNames.Native, StringComparer.CurrentCultureIgnoreCase)];
         }
     }
+
+    // The ControlId of the row whose hint is showing, one at a time.
+    private string? _openHint;
 
     private VoicePackPrompt? _voicePrompt;
 

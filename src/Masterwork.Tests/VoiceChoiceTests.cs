@@ -82,6 +82,30 @@ public class VoiceChoiceTests
         Assert.Single(app.Page.Elements("select"));
     }
 
+    // ── Options hints ───────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task AHint_OpensAndCloses_OneAtATime()
+    {
+        await using var app = new TestApp(TwoEnglishOneCzech);
+        await app.OpenOptionsOnTheMainMenuAsync();
+        Assert.Empty(app.OpenHints);
+
+        await app.PressHintAsync(2);
+        Assert.StartsWith("Preselects the narration", Assert.Single(app.OpenHints));
+        Assert.Equal(["false", "false", "true"], app.Page.Elements("button", "mws-options-hint").Select(b => b["aria-expanded"]));
+
+        await app.PressHintAsync(0);
+        Assert.Equal("The language the menus and help appear in.", Assert.Single(app.OpenHints));
+
+        await app.PressHintAsync(0);
+        Assert.Empty(app.OpenHints);
+    }
+
+    [Fact]
+    public void Sizes_KeepTheNumberAndItsUnitOnOneLine() =>
+        Assert.Equal("0.5\u00A0MB", VoicePackService.FormatSize(512 * 1024));
+
     // ── When the step appears ───────────────────────────────────────────────
 
     [Fact]
@@ -459,6 +483,11 @@ public class VoiceChoiceTests
         public IReadOnlyList<string> StepTracks =>
             Page.Elements("div", "mws-voice-step").Count == 0 ? [] : [.. Page.Elements("label").Where(l => l["class"] is null).Select(l => l.Text)];
 
+        /// <summary>The text of every Options hint on screen.</summary>
+        public IReadOnlyList<string> OpenHints => [.. Page.Elements("p", "mws-options-hint-text").Select(p => p.Text)];
+
+        public Task PressHintAsync(int index) => Page.ClickAsync(Page.Elements("button", "mws-options-hint")[index]);
+
         public string? StepSelection => Page.Elements("input").Single(i => i["checked"] == "True")["value"];
 
         public T Get<T>() where T : notnull => _services.GetRequiredService<T>();
@@ -488,6 +517,12 @@ public class VoiceChoiceTests
             Saves.Add(entry, System.Text.Json.JsonSerializer.Serialize(State.Session!.Serialize()));
             State.Clear();
         }
+
+        public Task OpenOptionsOnTheMainMenuAsync() => Page.OpenAsync<OptionsDialog>(new Dictionary<string, object?>
+        {
+            ["DialogContext"] = OptionsDialogContext.MainMenu,
+            ["OnClose"] = EventCallback.Empty,
+        });
 
         public async Task OpenOptionsInGameAsync(SessionVoice voice)
         {

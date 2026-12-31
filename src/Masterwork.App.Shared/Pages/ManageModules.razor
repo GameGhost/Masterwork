@@ -54,7 +54,8 @@
     }
 
     @* Modules and asset packs in one list, since both are simply "what's installed" — modules first,
-       then asset packs, each by name. *@
+       then asset packs, each by name.
+       What can be downloaded scrolls with it, so neither list is squeezed on a small screen. *@
     <div class="mws-manage-modules">
         @foreach (var row in InstalledRows())
         {
@@ -89,13 +90,11 @@
                 }
             </div>
         }
-    </div>
 
-    @* Catalog voice packs for installed modules, so narration can be added ahead of play. *@
-    @if (_voiceOffers.Count > 0)
-    {
-        <h3 class="mws-screen-subheading">@AppStrings.ManageModules_AvailableVoicePacksHeading</h3>
-        <div class="mws-manage-modules mws-voice-pack-offers">
+        @* Catalog voice packs for installed modules, so narration can be added ahead of play. *@
+        @if (_voiceOffers.Count > 0)
+        {
+            <h3 class="mws-screen-subheading">@AppStrings.ManageModules_AvailableVoicePacksHeading</h3>
             @foreach (var offer in _voiceOffers)
             {
                 <div class="mws-module-row" @key="offer.Entry.Id">
@@ -132,8 +131,8 @@
                     }
                 </div>
             }
-        </div>
-    }
+        }
+    </div>
 
     @if (_confirmingDeleteVoicePack is { } voicePackToDelete)
     {
@@ -178,7 +177,7 @@
                 <p>@AppStrings.ManageModules_ConfirmBody</p>
                 @if (_confirmingDeleteHasVoicePacks)
                 {
-                    <label class="mws-options-row">
+                    <label class="mws-dialog-check">
                         <input type="checkbox" class="mws-delete-voice-packs" checked="@_deleteVoicePacksToo" @onchange="e => _deleteVoicePacksToo = e.Value is true" />
                         <span>@AppStrings.ManageModules_DeleteVoicePacksToo</span>
                     </label>

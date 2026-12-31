@@ -249,6 +249,11 @@ body {
     white-space: nowrap;
 }
 
+/* "Nouvelle partie" is wider than the button at the standard size. */
+.mws-main-menu-buttons:lang(fr) button {
+    font-size: 1.15rem;
+}
+
 .mws-main-menu-buttons button:hover:not(:disabled) {
     filter: brightness(1.15);
 }
@@ -328,6 +333,10 @@ body {
         font-size: 1.85rem;
         min-width: 200px;
     }
+
+    .mws-main-menu-buttons:lang(fr) button {
+        font-size: 1.25rem;
+    }
 }
 
 /* -- Wide (phone landscape) --------------------------------------------------------------------
@@ -405,6 +414,10 @@ body {
         /* Resets the portrait rule's own min-width: 200px -- a viewport that's both narrow and
            short matches both breakpoints, so this needed restating here too. */
         min-width: auto;
+    }
+
+    .mws-main-menu-buttons:lang(fr) button {
+        font-size: min(1rem, 1.9vw);
     }
 }
 
@@ -530,6 +543,9 @@ body {
 .mws-btn-sm.style-btn-red {
     width: 12em;
     font-size: 1em;
+    /* Keeps a long label, as French ones are, off the metal frame: it wraps instead. */
+    padding-inline: 1em;
+    text-wrap: balance;
 }
 
 /* Big Options panel -- panel_general.webp (866x688), 9-slice border-image so corner ironwork stays
@@ -564,6 +580,11 @@ body {
 
 .mws-options-dialog .mws-dialog-actions {
     justify-content: center;
+}
+
+/* Wider than the standard button, for the French labels. */
+.mws-options-dialog .mws-dialog-actions button {
+    width: 7em;
 }
 
 /* Small general panel -- quit-confirm, resume-confirm, and the save-name prompt (panel_general_small.webp,
@@ -604,8 +625,17 @@ body {
     font-size: 1.25em;
 }
 
+/* At larger text sizes three buttons take two rows. */
 .mws-dialog--sm .mws-dialog-actions {
+    flex-wrap: wrap;
     justify-content: center;
+}
+
+/* Room above and below for labels of three lines, which French ones reach side by side. */
+.mws-dialog--sm .mws-dialog-actions button {
+    flex: 1 1 9em;
+    max-width: 12em;
+    padding-block: 1em;
 }
 
 @media (max-width: 35rem) {
@@ -613,6 +643,16 @@ body {
     .mws-options-dialog .mws-dialog-actions {
         flex-direction: column;
         align-items: center;
+    }
+
+    .mws-options-dialog {
+        padding-inline: 0.9rem;
+    }
+
+    .mws-dialog--sm .mws-dialog-actions button {
+        flex: none;
+        max-width: none;
+        width: min(100%, 16em);
     }
 }
 
@@ -695,18 +735,20 @@ body {
     cursor: default;
 }
 
-.mws-options-value {
+/* The dialog's class too, to outrank the modules' own stylesheet, which in game is applied after this one. */
+.mws-options-dialog .mws-options-value {
     display: inline-block;
-    width: 3ch;
+    width: 4.5ch;
     flex-shrink: 0;
     text-align: right;
     color: #f2b781;
     font-weight: 700;
 }
 
-/* Mute checkbox -- checkbox_outline.webp/checkbox_checkmark.webp, scaled to the slider's own 28px
+/* Checkboxes in dialogs -- checkbox_outline.webp/checkbox_checkmark.webp, scaled to the slider's own 28px
    row height. */
-.mws-mute-checkbox {
+.mws-mute-checkbox,
+.mws-dialog-check input {
     appearance: none;
     width: 1.75rem;
     height: 1.75rem;
@@ -720,10 +762,26 @@ body {
     vertical-align: middle;
 }
 
-.mws-mute-checkbox:checked {
+.mws-mute-checkbox:checked,
+.mws-dialog-check input:checked {
     background-image: url('images/ui/checkbox_checkmark.webp'), url('images/ui/checkbox_outline.webp');
     background-size: 75% 75%, 100% 100%;
     background-position: center, 0;
+}
+
+.mws-dialog-check {
+    margin-bottom: 1rem;
+    color: #e8c9a0;
+}
+
+.mws-options-hint {
+    color: #f2b781;
+}
+
+/* app.css's red is meant for light backgrounds, and is hard to read on these dark panels. */
+.mws-version-warning,
+.mws-dialog--sm p.mws-version-warning {
+    color: #ff8a75;
 }
 
 .mws-mute-label {
@@ -931,6 +989,17 @@ body {
     font-family: 'Germania One', 'Averia Libre', serif;
 }
 
+/* An error at the top of the screen starts to the right of the back button, not under it. */
+.mws-start-new-game > .mws-version-warning {
+    margin-left: 4rem;
+}
+
+/* Try again, on the error screen: wider than the standard button, for its French label. */
+.mws-start-new-game > .style-btn-brown {
+    width: 8em;
+    margin: 0 auto;
+}
+
 /* Toolbar -- brown standard buttons, right-aligned, dialed down from the standard 13rem/1.6rem
    size (tuned for a big card-style Apply/Play button, too large sitting inline in a toolbar row).
    flex: none keeps it a fixed-height row at the top of the column regardless of how much space
@@ -1039,7 +1108,7 @@ body {
    adds nothing to the tile's width (see .mws-module-tile-title). */
 .mws-module-tile {
     --mws-tile-gap: 0.3rem;
-    --mws-tile-title-line: calc(1.25rem * 1.2);
+    --mws-tile-title-height: calc(1.15rem * 1.15 * 2);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1052,14 +1121,14 @@ body {
     border-radius: 0;
 }
 
-/* The explicit height (the tile less one title line and the gap) is what lets aspect-ratio give the
+/* The explicit height (the tile less the title and the gap) is what lets aspect-ratio give the
    image a width the tile can size itself from. Under flex alone the image's height isn't known
    while the tile's width is worked out, so the tile collapses to its title's width. */
 .mws-module-tile-image {
     position: relative;
     flex: 1 1 auto;
     min-height: 0;
-    height: calc(100% - var(--mws-tile-title-line) - var(--mws-tile-gap));
+    height: calc(100% - var(--mws-tile-title-height) - var(--mws-tile-gap));
     width: auto;
     aspect-ratio: 455 / 633;
     overflow: hidden;
@@ -1094,21 +1163,24 @@ body {
 
 /* Below the image, centered -- neutral grey normally, gold when selected, matching the border swap
    above. flex: none keeps it from being squeezed by the image's own flex: 1 1 auto.
-   width: 0 + min-width: 100% fills the tile without adding to its width. A title longer than the
-   image is cut short with an ellipsis; the tile's title attribute carries the full name. One line
-   only, because the image's height assumes a single title line (--mws-tile-title-line). */
+   width: 0 + min-width: 100% fills the tile without adding to its width. Two lines
+   (--mws-tile-title-height), whatever the title, so that the images line up. A title that
+   needs more is cut short; the tile's title attribute carries the full name. */
 .mws-module-tile-title {
     flex: none;
     width: 0;
     min-width: 100%;
+    height: var(--mws-tile-title-height);
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
     overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
+    text-wrap: balance;
     text-align: center;
     color: #9a9a9a;
     font-family: 'Germania One', 'Averia Libre', serif;
-    font-size: 1.25rem;
-    line-height: 1.2;
+    font-size: 1.15rem;
+    line-height: 1.15;
     text-shadow: 0.1em 0.1em 1px black;
 }
 
@@ -1249,8 +1321,8 @@ body {
  * only the SLOT each tile occupies while scrolling changes: flex: 0 0 100% makes each slot the full
  * carousel width (with the narrower image centered via .mws-module-tile's own align-items: center),
  * so exactly one tile is visible between the arrows. scroll-snap-type/-align keep StepCarousel's own
- * centerElement() landing cleanly on a slot boundary. The title may wrap here: the slot's width
- * doesn't come from the image, and the image's flex-shrink makes room for a second line. */
+ * centerElement() landing cleanly on a slot boundary. The title takes as many lines as it needs
+ * here: only one tile shows, and the image's flex-shrink makes room. */
 @media (max-width: 45.99rem) and (min-height: 30.01rem) {
     .mws-module-toolbar .style-btn-brown,
     .mws-upload-button.style-btn-brown,
@@ -1269,8 +1341,9 @@ body {
     }
 
     .mws-module-tile-title {
+        display: block;
+        height: auto;
         font-size: 1.4rem;
-        white-space: normal;
     }
 }
 
@@ -1289,6 +1362,10 @@ body {
     }
 
     .mws-module-detail-text {
+        order: 1;
+    }
+
+    .mws-module-detail-actions {
         order: 1;
     }
 
@@ -1336,7 +1413,7 @@ body {
     }
 
     .mws-module-tile {
-        --mws-tile-end-margin: max(0px, 50cqw - (100cqh - var(--mws-tile-title-line) - var(--mws-tile-gap)) * 455 / 633 / 2);
+        --mws-tile-end-margin: max(0px, 50cqw - (100cqh - var(--mws-tile-title-height) - var(--mws-tile-gap)) * 455 / 633 / 2);
     }
 
     .mws-module-tile:first-child {
@@ -1439,7 +1516,8 @@ body {
     margin: 10px 57px 0.75rem;
     color: #f2b17b;
     text-shadow: 4px 6px 4px rgba(0, 0, 0, 0.8);
-    font-size: 2.6em;
+    /* Capped, so that at the larger text sizes it stays clear of the back button. */
+    font-size: min(2.6em, 3rem);
     font-weight: bolder;
     text-transform: uppercase;
     letter-spacing: 0.05em;
@@ -1475,6 +1553,10 @@ body {
    dimmed so they separate entries without competing with the frame around them. */
 .mws-source-divider {
     border-top-color: rgba(192, 192, 192, 0.35);
+}
+
+.mws-source-listing .mws-btn-sm.style-btn-brown {
+    width: 8.5em;
 }
 
 /* The source URL field wears the same input_large art as the setup inputs inside modules
@@ -1532,7 +1614,7 @@ body {
    Continue-only markup class.
    Absolutely positioned with explicit left/right (rather than margins on a centered box) so each
    side clears the back button / Import Save button by its own actual width. rem, not em, throughout
-   the calc()s -- em here would resolve against .mws-screen-title's OWN font-size (2.6em) rather than
+   the calc()s -- em here would resolve against .mws-screen-title's OWN font-size rather than
    the flanking buttons', wildly overshooting. 50px + 3.25rem is the back button's inset + width;
    50px + 8.9rem is the screen's padding + the Import Save button's rendered width. +1rem on each side
    is breathing room before the title text starts. First-pass numbers (a calculation, not a measured
@@ -1550,6 +1632,17 @@ body {
         left: calc(50px + 3.25rem + 1rem);
         right: calc(50px + 8.9rem + 1rem);
         margin: 0;
+    }
+
+    /* Sources' toolbar holds an address field as wide as the screen, so its title keeps its own row. */
+    .mws-scenario-screen:has(.mws-source-url) .mws-screen-title {
+        position: static;
+        margin: 0 57px 0.25rem;
+        font-size: min(2em, 2.4rem);
+    }
+
+    .mws-module-toolbar:has(.mws-source-url) {
+        margin-left: 4rem;
     }
 
     /* A title inside .mws-screen-header already shares its row with the toolbar through that grid,

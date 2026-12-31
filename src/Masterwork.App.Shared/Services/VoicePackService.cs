@@ -192,7 +192,9 @@ public sealed class VoicePackService(
 
     /// <summary>The size of a download, for display.</summary>
     public static string FormatSize(long bytes) =>
-        string.Format(Resources.AppStrings.EffectiveCulture, Resources.AppStrings.Common_SizeMegabytes, bytes / (1024.0 * 1024.0));
+        // A non-breaking space keeps the number and its unit on one line.
+        string.Format(Resources.AppStrings.EffectiveCulture, Resources.AppStrings.Common_SizeMegabytes, bytes / (1024.0 * 1024.0))
+            .Replace(' ', '\u00A0');
 
     /// <summary>Removes one installed pack.</summary>
     public Task DeleteAsync(string packId) => voicePackStore.DeleteAsync(packId);
