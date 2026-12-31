@@ -338,7 +338,7 @@
     private string VoicePackLabel(string moduleId, IEnumerable<string> languages) =>
         string.Format(AppStrings.EffectiveCulture, AppStrings.ManageModules_VoicePackLabel,
             _modules.FirstOrDefault(m => m.ModuleId == moduleId)?.Title ?? moduleId,
-            string.Join(", ", languages.Distinct(StringComparer.OrdinalIgnoreCase).Select(l => LanguageNames.InList(l, languages))));
+            string.Join(", ", languages.Distinct(StringComparer.OrdinalIgnoreCase).Select(LanguageNames.Native)));
 
     private InstalledVoicePack? _confirmingDeleteVoicePack;
     private VoicePackRefusalDialog? _voicePackRefusal;

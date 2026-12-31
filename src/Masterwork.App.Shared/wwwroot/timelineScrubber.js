@@ -1,11 +1,11 @@
 // Keeps the highlighted timeline entry (or, reused as-is by StartNewGame.razor and OptionsHintRow.razor, the selected
 // module carousel tile or an opened hint) visible without exposing a manual scroll/drag affordance to the player —
-// neither list needs to be draggable, they just need the active entry to stay in view (centered
+// the lists don't need to be draggable, they just need the active entry to stay in view (centered
 // when there's room, clamped to the nearest edge otherwise, which scrollIntoView's own "center"
 // alignment already does for free at either end of the list).
 //
-// Takes a DOM id (looked up here), not an ElementReference passed in from .NET via @ref — both
-// callers render their entries in an @foreach/@for with items that can appear/disappear between
+// Takes a DOM id (looked up here), not an ElementReference passed in from .NET via @ref — the
+// list callers render their entries in an @foreach/@for with items that can appear/disappear between
 // renders (a new timeline entry, a newly-installed module), and @ref on a conditionally-present
 // list item hit a genuine Blazor diffing bug in that situation
 // (RenderTreeDiffBuilder.RemoveOldFrame throwing "Unexpected frame type... ElementReferenceCapture")

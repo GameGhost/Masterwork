@@ -5,11 +5,12 @@
 @* An Options row whose ⓘ button shows and hides an explanation under it. A button rather than only a
    tooltip, so that it works by touch and keyboard. The control goes in ChildContent, with ControlId as its id. *@
 <div class="mws-options-row">
-    <label class="mws-options-label" for="@ControlId">@Label</label>
+    <label id="@(ControlId)-label" class="mws-options-label" for="@ControlId">@Label</label>
     <div class="mws-options-controls">
         @ChildContent
-        <ChromeButton class="mws-options-hint" title="@Hint" aria-label="@AppStrings.MainMenu_Help"
-                      aria-expanded="@(Open ? "true" : "false")" aria-controls="@HintId" OnClick="OnToggle">ⓘ</ChromeButton>
+        <ChromeButton id="@(ControlId + "-help")" class="mws-options-hint" title="@Hint" aria-label="@AppStrings.MainMenu_Help"
+                      aria-labelledby="@($"{ControlId}-help {ControlId}-label")"
+                      aria-expanded="@(Open ? "true" : "false")" aria-controls="@HintId" OnClick="ToggleAsync">ⓘ</ChromeButton>
     </div>
     @if (Open)
     {
@@ -27,17 +28,21 @@
     [Parameter, EditorRequired]
     public string Hint { get; set; } = "";
 
-    /// <summary>Whether the explanation is showing.</summary>
+    /// <summary>The <see cref="ControlId"/> of the row whose explanation is showing, shared by the dialog's rows so that one shows at a time.</summary>
     [Parameter]
-    public bool Open { get; set; }
+    public string? OpenHint { get; set; }
 
     [Parameter]
-    public EventCallback OnToggle { get; set; }
+    public EventCallback<string?> OpenHintChanged { get; set; }
 
     [Parameter, EditorRequired]
     public RenderFragment ChildContent { get; set; } = default!;
 
+    private bool Open => OpenHint == ControlId;
+
     private string HintId => ControlId + "-hint";
+
+    private Task ToggleAsync() => OpenHintChanged.InvokeAsync(Open ? null : ControlId);
 
     private bool _wasOpen;
 

@@ -625,16 +625,13 @@ body {
     font-size: 1.25em;
 }
 
+/* At larger text sizes three buttons take two rows. */
 .mws-dialog--sm .mws-dialog-actions {
+    flex-wrap: wrap;
     justify-content: center;
 }
 
-/* Room above and below for labels of three lines, which French ones reach side by side. At
-   larger text sizes three buttons take two rows. */
-.mws-dialog--sm .mws-dialog-actions {
-    flex-wrap: wrap;
-}
-
+/* Room above and below for labels of three lines, which French ones reach side by side. */
 .mws-dialog--sm .mws-dialog-actions button {
     flex: 1 1 9em;
     max-width: 12em;
@@ -738,7 +735,8 @@ body {
     cursor: default;
 }
 
-.mws-options-value {
+/* The dialog's class too, to outrank the modules' own stylesheet, which in game is applied after this one. */
+.mws-options-dialog .mws-options-value {
     display: inline-block;
     width: 4.5ch;
     flex-shrink: 0;
@@ -781,7 +779,8 @@ body {
 }
 
 /* app.css's red is meant for light backgrounds, and is hard to read on these dark panels. */
-.mws-version-warning {
+.mws-version-warning,
+.mws-dialog--sm p.mws-version-warning {
     color: #ff8a75;
 }
 
@@ -1164,8 +1163,8 @@ body {
 
 /* Below the image, centered -- neutral grey normally, gold when selected, matching the border swap
    above. flex: none keeps it from being squeezed by the image's own flex: 1 1 auto.
-   width: 0 + min-width: 100% fills the tile without adding to its width. Two lines, always
-   (--mws-tile-title-height), so that the images line up whatever the names' lengths. A title that
+   width: 0 + min-width: 100% fills the tile without adding to its width. Two lines
+   (--mws-tile-title-height), whatever the title, so that the images line up. A title that
    needs more is cut short; the tile's title attribute carries the full name. */
 .mws-module-tile-title {
     flex: none;
@@ -1322,8 +1321,8 @@ body {
  * only the SLOT each tile occupies while scrolling changes: flex: 0 0 100% makes each slot the full
  * carousel width (with the narrower image centered via .mws-module-tile's own align-items: center),
  * so exactly one tile is visible between the arrows. scroll-snap-type/-align keep StepCarousel's own
- * centerElement() landing cleanly on a slot boundary. The title may wrap here: the slot's width
- * doesn't come from the image, and the image's flex-shrink makes room for a second line. */
+ * centerElement() landing cleanly on a slot boundary. The title takes as many lines as it needs
+ * here: only one tile shows, and the image's flex-shrink makes room. */
 @media (max-width: 45.99rem) and (min-height: 30.01rem) {
     .mws-module-toolbar .style-btn-brown,
     .mws-upload-button.style-btn-brown,
@@ -1342,6 +1341,7 @@ body {
     }
 
     .mws-module-tile-title {
+        display: block;
         height: auto;
         font-size: 1.4rem;
     }
@@ -1614,7 +1614,7 @@ body {
    Continue-only markup class.
    Absolutely positioned with explicit left/right (rather than margins on a centered box) so each
    side clears the back button / Import Save button by its own actual width. rem, not em, throughout
-   the calc()s -- em here would resolve against .mws-screen-title's OWN font-size (2.6em) rather than
+   the calc()s -- em here would resolve against .mws-screen-title's OWN font-size rather than
    the flanking buttons', wildly overshooting. 50px + 3.25rem is the back button's inset + width;
    50px + 8.9rem is the screen's padding + the Import Save button's rendered width. +1rem on each side
    is breathing room before the title text starts. First-pass numbers (a calculation, not a measured
@@ -1638,7 +1638,7 @@ body {
     .mws-scenario-screen:has(.mws-source-url) .mws-screen-title {
         position: static;
         margin: 0 57px 0.25rem;
-        font-size: 2em;
+        font-size: min(2em, 2.4rem);
     }
 
     .mws-module-toolbar:has(.mws-source-url) {

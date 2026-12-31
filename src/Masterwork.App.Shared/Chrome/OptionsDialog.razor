@@ -51,7 +51,7 @@
                 {
                     var moduleLanguages = ModuleLanguageChoices();
                     <OptionsHintRow ControlId="mws-app-language" Label="@AppStrings.OptionsDialog_AppLanguage" Hint="@AppStrings.OptionsDialog_AppLanguageHint"
-                                    Open="@(_openHint == "mws-app-language")" OnToggle='() => ToggleHint("mws-app-language")'>
+                                    @bind-OpenHint="_openHint">
                         <select id="mws-app-language" value="@_draft.UiLocale" @onchange="OnUiLocaleChanged">
                             @foreach (var culture in AppUiCultures.Supported)
                             {
@@ -61,7 +61,7 @@
                     </OptionsHintRow>
 
                     <OptionsHintRow ControlId="mws-module-text-language" Label="@AppStrings.OptionsDialog_PreferredModuleLanguage" Hint="@AppStrings.OptionsDialog_ModuleLanguageHint"
-                                    Open="@(_openHint == "mws-module-text-language")" OnToggle='() => ToggleHint("mws-module-text-language")'>
+                                    @bind-OpenHint="_openHint">
                         <select id="mws-module-text-language" value="@(_draft.PreferredModuleLanguage ?? "")" @onchange="OnPreferredModuleLanguageChanged">
                             <option value="">@AppStrings.OptionsDialog_SameAsApp</option>
                             @foreach (var lang in moduleLanguages)
@@ -92,7 +92,7 @@
                 {
                     var voiceLanguages = VoiceLanguageChoices();
                     <OptionsHintRow ControlId="mws-voice-language" Label="@AppStrings.OptionsDialog_VoiceLanguage" Hint="@AppStrings.OptionsDialog_VoiceLanguageHint"
-                                    Open="@(_openHint == "mws-voice-language")" OnToggle='() => ToggleHint("mws-voice-language")'>
+                                    @bind-OpenHint="_openHint">
                         <select id="mws-voice-language" class="mws-voice-language" value="@(_draft.VoiceLanguage ?? "")" @onchange="OnVoiceLanguageChanged">
                             <option value="">@AppStrings.OptionsDialog_VoiceBestMatch</option>
                             <option value="@VoiceSelection.SameAsText">@AppStrings.OptionsDialog_VoiceSameAsModule</option>
@@ -227,8 +227,6 @@
 
     // The ControlId of the row whose hint is showing, one at a time.
     private string? _openHint;
-
-    private void ToggleHint(string controlId) => _openHint = _openHint == controlId ? null : controlId;
 
     private VoicePackPrompt? _voicePrompt;
 
