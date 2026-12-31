@@ -151,6 +151,7 @@ voices:
         Write-Text "$dir\passages\$passage.mws.yaml" @"
 format: 'mws/0.6'
 passage_id: '$passage'
+layout: 'hub'
 $(if ($passage -eq 'KitStart') { "tags:`n- 'Begins-Here'" })
 title: 'restext://${passage}_Title'
 nodes:

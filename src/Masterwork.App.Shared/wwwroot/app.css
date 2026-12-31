@@ -733,6 +733,8 @@ body {
     display: flex;
     flex-direction: column;
     gap: 0.5em;
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .mws-save-timestamp {
@@ -825,15 +827,54 @@ body {
 
 .mws-options-controls input[type="range"] {
     flex: 1;
+    min-width: 0;
 }
 
+/* min-width: 0 lets a long name (a voice track's) shorten rather than push past the dialog. */
 .mws-options-controls select {
     flex: 1;
+    min-width: 0;
+    text-overflow: ellipsis;
 }
 
+/* Shows and hides the explanation under its row (OptionsHintRow.razor). Big enough to tap, with a
+   negative margin so that it doesn't make the row taller. */
 .mws-options-hint {
-    cursor: help;
-    opacity: 0.7;
+    flex: none;
+    width: 2.75rem;
+    height: 2.75rem;
+    margin: -0.25rem -0.7rem -0.25rem -0.25rem;
+    padding: 0;
+    background: none;
+    border: none;
+    color: inherit;
+    font: inherit;
+    font-size: 1.35rem;
+    cursor: pointer;
+    opacity: 0.8;
+}
+
+.mws-options-hint:hover,
+.mws-options-hint[aria-expanded="true"] {
+    opacity: 1;
+}
+
+.mws-options-hint-text {
+    margin: 0;
+    font-size: 0.9em;
+}
+
+/* A checkbox with its label beside it, in a dialog. */
+.mws-dialog-check {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    cursor: pointer;
+}
+
+.mws-dialog-check input {
+    flex: none;
 }
 
 .mws-dialog-actions {
@@ -1006,6 +1047,16 @@ body {
     gap: 0.5rem;
 }
 
+/* The source's address and its Remove button stack when they don't fit side by side. */
+.mws-source-header {
+    flex-wrap: wrap;
+}
+
+.mws-module-row > button,
+.mws-source-listing > button {
+    flex: none;
+}
+
 .mws-source-divider {
     width: 100%;
     margin: 0.5rem 0;
@@ -1060,5 +1111,10 @@ body {
     .mws-screen-header > .mws-module-toolbar {
         grid-column: 1;
         justify-self: center;
+    }
+
+    .mws-screen-header > .mws-module-toolbar {
+        flex-wrap: wrap;
+        justify-content: center;
     }
 }

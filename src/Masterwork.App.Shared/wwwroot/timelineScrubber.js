@@ -1,5 +1,5 @@
-// Keeps the highlighted timeline entry (or, reused as-is by StartNewGame.razor, the selected
-// module carousel tile) visible without exposing a manual scroll/drag affordance to the player —
+// Keeps the highlighted timeline entry (or, reused as-is by StartNewGame.razor and OptionsHintRow.razor, the selected
+// module carousel tile or an opened hint) visible without exposing a manual scroll/drag affordance to the player —
 // neither list needs to be draggable, they just need the active entry to stay in view (centered
 // when there's room, clamped to the nearest edge otherwise, which scrollIntoView's own "center"
 // alignment already does for free at either end of the list).
