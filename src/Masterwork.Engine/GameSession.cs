@@ -27,6 +27,7 @@ public sealed class GameSession
     private readonly long _masterSeed;
     private readonly VariableStore _store;
     private readonly SessionPrng _prng;
+    private readonly IDrawSource? _draws;
     private readonly IPassageRenderer _passageRenderer;
     private readonly IExpressionEvaluator _expressionEvaluator;
     private readonly ILogger<GameSession> _logger;
@@ -116,18 +117,20 @@ public sealed class GameSession
     /// <param name="passageRenderer">Renderer dependency, e.g. for testing with mocks. Defaults to a new <see cref="PassageRenderer"/> if omitted.</param>
     /// <param name="expressionEvaluator">Evaluator dependency, e.g. for testing with mocks. Defaults to a new <see cref="ExpressionEvaluator"/> if omitted.</param>
     /// <param name="logger">Logger dependency. Defaults to discarding log output if omitted.</param>
+    /// <param name="draws">Decides random draws in place of the seeded ones, if given.</param>
     /// <exception cref="InvalidOperationException">No override was given and the module has no <c>Begins-Here</c> passage.</exception>
     public GameSession(LoadedModule module, long masterSeed,
         IReadOnlyDictionary<string, StoryValue>? standardVars = null, string? startPassageIdOverride = null,
         IPassageRenderer? passageRenderer = null, IExpressionEvaluator? expressionEvaluator = null,
-        ILogger<GameSession>? logger = null)
+        ILogger<GameSession>? logger = null, IDrawSource? draws = null)
     {
         _module = module;
         _masterSeed = masterSeed;
         _logger = logger ?? NullLogger<GameSession>.Instance;
-        _expressionEvaluator = expressionEvaluator ?? new ExpressionEvaluator();
+        _expressionEvaluator = expressionEvaluator ?? new ExpressionEvaluator(new ExpressionParser(), _logger);
         _passageRenderer = passageRenderer ?? new PassageRenderer(_expressionEvaluator);
-        _prng = new SessionPrng(masterSeed);
+        _draws = draws;
+        _prng = new SessionPrng(masterSeed, draws);
         _store = new VariableStore(module.Variables, _prng, _expressionEvaluator);
         if (standardVars is not null)
         {
@@ -148,14 +151,15 @@ public sealed class GameSession
     // always precedes the passage they point to); Checkpoint snapshots capture mid-passage state,
     // so replaying them by re-rendering from scratch is a best-effort approximation, not exact.
     private GameSession(LoadedModule module, SessionSave save, IPassageRenderer? passageRenderer,
-        IExpressionEvaluator? expressionEvaluator, ILogger<GameSession>? logger)
+        IExpressionEvaluator? expressionEvaluator, ILogger<GameSession>? logger, IDrawSource? draws)
     {
         _module = module;
         _masterSeed = save.MasterSeed;
         _logger = logger ?? NullLogger<GameSession>.Instance;
-        _expressionEvaluator = expressionEvaluator ?? new ExpressionEvaluator();
+        _expressionEvaluator = expressionEvaluator ?? new ExpressionEvaluator(new ExpressionParser(), _logger);
         _passageRenderer = passageRenderer ?? new PassageRenderer(_expressionEvaluator);
-        _prng = new SessionPrng(_masterSeed);
+        _draws = draws;
+        _prng = new SessionPrng(_masterSeed, draws);
         _store = new VariableStore(module.Variables, _prng, _expressionEvaluator);
         ViewState = new SessionViewState();
 
@@ -197,13 +201,51 @@ public sealed class GameSession
     /// <param name="passageRenderer">Renderer dependency, e.g. for testing with mocks. Defaults to a new <see cref="PassageRenderer"/> if omitted.</param>
     /// <param name="expressionEvaluator">Evaluator dependency, e.g. for testing with mocks. Defaults to a new <see cref="ExpressionEvaluator"/> if omitted.</param>
     /// <param name="logger">Logger dependency. Defaults to discarding log output if omitted.</param>
+    /// <param name="draws">Decides random draws in place of the seeded ones, if given. A save holds none, so pass the same source the saved session had.</param>
     public static GameSession Restore(LoadedModule module, SessionSave save,
         IPassageRenderer? passageRenderer = null, IExpressionEvaluator? expressionEvaluator = null,
-        ILogger<GameSession>? logger = null) =>
-        new(module, save, passageRenderer, expressionEvaluator, logger);
+        ILogger<GameSession>? logger = null, IDrawSource? draws = null) =>
+        new(module, save, passageRenderer, expressionEvaluator, logger, draws);
+
+    /// <summary>
+    /// A copy of the session variables as the player currently sees them: the state behind
+    /// <see cref="CurrentRender"/>, its own passage's assigns included, and without passage
+    /// <c>let</c> variables. The copy doesn't change as play goes on.
+    /// </summary>
+    public IReadOnlyDictionary<string, StoryValue> Variables => _store.SessionSnapshot();
+
+    /// <summary>
+    /// A copy of the current passage's <c>let</c> and loop variables, as its render left them. A
+    /// <c>let</c> inside a popup, an <c>onclick</c> or an <c>onclose</c> isn't among them.
+    /// </summary>
+    public IReadOnlyDictionary<string, StoryValue> PassageLets => _store.LetSnapshot();
 
     /// <summary>Captures the full timeline and current position as a serializable save.</summary>
     public SessionSave Serialize() => new(_masterSeed, [.. _timeline], HistoryIndex, _activeState);
+
+    /// <summary>
+    /// Expands passage-text <c>{…}</c> placeholders against the session variables as the player
+    /// currently sees them, changing nothing: passage <c>let</c> variables aren't visible unless
+    /// passed in, and a random draw doesn't advance the session's own draws.
+    /// </summary>
+    /// <param name="template">The text to expand.</param>
+    /// <param name="lets">Values for <c>let</c> and loop variables the text reads, such as <see cref="PassageLets"/>.</param>
+    /// <exception cref="StoryEvalException">A placeholder fails to evaluate.</exception>
+    /// <exception cref="Expressions.ExprParseException">A placeholder isn't a valid expression.</exception>
+    /// <exception cref="ArithmeticException">A placeholder divides by zero.</exception>
+    public string ExpandTemplate(string template, IReadOnlyDictionary<string, StoryValue>? lets = null)
+    {
+        var prng = new SessionPrng(_masterSeed, _draws);
+        prng.RestoreOccurrences(_prng.SnapshotOccurrences());
+        var detached = new VariableStore(new Dictionary<string, VarDef>(), prng, _expressionEvaluator);
+        detached.RestoreSession(_store.SessionSnapshot());
+        foreach (var (name, value) in lets ?? new Dictionary<string, StoryValue>())
+        {
+            detached.SetLetVariable(name, value);
+        }
+
+        return detached.ExpandTemplate(template);
+    }
 
     // ── Player actions ───────────────────────────────────────────────────────
 
@@ -213,7 +255,9 @@ public sealed class GameSession
     /// (a <c>goto</c> among <c>onclick</c> preempts it), and navigates. Whether this creates a new
     /// timeline snapshot is, in priority order: a preempting <c>goto</c>'s own <c>snapshot</c> (if
     /// explicitly set); else the link's own <c>snapshot</c>. The timeline label follows the same
-    /// priority (the <c>goto</c>'s own label, if any, else the link's). A non-state-affecting
+    /// priority (the <c>goto</c>'s own label, if any, else the link's). <c>onclick</c>, the target and
+    /// the label see the <c>let</c> and loop variables the link was rendered with
+    /// (<see cref="RenderedAction.Lets"/>), and the last two also any that <c>onclick</c> sets. A non-state-affecting
     /// navigation still lands on the destination passage (see <see cref="RenderInPlace"/>) — it just
     /// doesn't bookmark it, which <see cref="StepBack"/>/<see cref="StepForward"/>/<see cref="JumpToPresent"/>
     /// account for (see their own remarks). If neither a <c>goto</c> nor <see cref="RenderedLink.Target"/>
@@ -251,18 +295,13 @@ public sealed class GameSession
 
         CommitInputs(CurrentRender.Actions, _store);
 
-        string? pendingGoto = null;
-        string? pendingGotoLabel = null;
-        bool? pendingGotoStateAffecting = null;
-        if (link.OnClickRaw.Count > 0)
+        var destination = WithLets(link.Lets, () =>
         {
-            var onClickResult = _passageRenderer.RenderNodeList(link.OnClickRaw, _store, _module);
-            pendingGoto = onClickResult.PendingGoto;
-            pendingGotoLabel = onClickResult.PendingGotoLabel;
-            pendingGotoStateAffecting = onClickResult.PendingGotoStateAffecting;
-        }
+            var onClickResult = link.OnClickRaw.Count > 0 ? _passageRenderer.RenderNodeList(link.OnClickRaw, _store, _module) : null;
+            return ResolveDestination(onClickResult, link.Target, link.StateAffecting, link.SnapshotLabel);
+        });
 
-        if (pendingGoto is null && link.Target is null)
+        if (destination is null)
         {
             // Nothing to navigate to and CurrentRender doesn't change — a full ViewState.Reset()
             // would wrongly close every open popup too, not just clear this interaction's own
@@ -274,22 +313,7 @@ public sealed class GameSession
             return Task.FromResult(CurrentRender);
         }
 
-        var targetId = pendingGoto ?? ResolveTarget(link.Target!);
-        if (targetId == AppGameOverTarget)
-        {
-            IsGameOverRequested = true;
-            ViewState.Reset();
-            return Task.FromResult(CurrentRender);
-        }
-
-        var displayLabel = (pendingGoto is not null ? pendingGotoLabel : null) ?? link.SnapshotLabel;
-        var stateAffecting = (pendingGoto is not null ? pendingGotoStateAffecting : null) ?? link.StateAffecting;
-
-        var result = stateAffecting
-            ? PushAndRender(targetId, SnapshotKind.Choice, displayLabel, diagnosticLabel: null)
-            : RenderInPlace(targetId);
-
-        return Task.FromResult(result);
+        return Task.FromResult(NavigateTo(destination));
     }
 
     /// <summary>
@@ -299,7 +323,8 @@ public sealed class GameSession
     /// <c>target</c>), and navigates — all as a single transaction. Whether this creates a new
     /// timeline snapshot, and its label, follow the same priority as <see cref="FollowLinkAsync"/>'s
     /// own remarks (a preempting <c>goto</c>'s own <c>snapshot</c>, if explicitly set, else the
-    /// popup's own). If neither a <c>goto</c> nor <c>target</c> resolves a
+    /// popup's own). <c>onclose</c>, the target and the label see the <c>let</c> and loop variables the
+    /// popup was rendered with, and any its content or <c>onclose</c> set. If neither a <c>goto</c> nor <c>target</c> resolves a
     /// destination, there's nothing to navigate to — the popup just closes in place (state already
     /// committed above) without re-rendering the current passage, since a re-render would re-run its
     /// whole node list for no reason. If the resolved target is the <c>"app::gameover"</c> sentinel,
@@ -323,20 +348,20 @@ public sealed class GameSession
 
         CommitInputs(popup.Actions, popup.Sandbox);
 
-        string? pendingGoto = null;
-        string? pendingGotoLabel = null;
-        bool? pendingGotoStateAffecting = null;
-        if (popup.OnCloseRaw.Count > 0)
-        {
-            var onCloseResult = _passageRenderer.RenderNodeList(popup.OnCloseRaw, popup.Sandbox, _module);
-            pendingGoto = onCloseResult.PendingGoto;
-            pendingGotoLabel = onCloseResult.PendingGotoLabel;
-            pendingGotoStateAffecting = onCloseResult.PendingGotoStateAffecting;
-        }
+        var contentLets = popup.Sandbox.LetSnapshot();
+        var onCloseResult = popup.OnCloseRaw.Count > 0 ? _passageRenderer.RenderNodeList(popup.OnCloseRaw, popup.Sandbox, _module) : null;
 
         popup.Sandbox.CommitChangesTo(_store);
 
-        if (pendingGoto is null && popup.Target is null)
+        // Resolved against the live store, not the sandbox, which lacks what the rest of the passage
+        // assigned after the popup node.
+        var destination = WithLets(popup.Sandbox.LetSnapshot(),
+            () => ResolveDestination(onCloseResult, popup.Target, popup.StateAffecting, popup.SnapshotLabel));
+
+        // A popup that stays on its passage can be accepted again, starting from the same lets.
+        popup.Sandbox.RestoreLets(contentLets);
+
+        if (destination is null)
         {
             // Nothing to navigate to — Okay just closes the popup. Don't re-render the current
             // passage: that would re-run its whole node list, which can re-trigger guard
@@ -351,21 +376,7 @@ public sealed class GameSession
             return Task.FromResult(CurrentRender);
         }
 
-        var targetId = pendingGoto ?? ResolveTarget(popup.Target!);
-        if (targetId == AppGameOverTarget)
-        {
-            IsGameOverRequested = true;
-            ViewState.Reset();
-            return Task.FromResult(CurrentRender);
-        }
-
-        var displayLabel = (pendingGoto is not null ? pendingGotoLabel : null) ?? popup.SnapshotLabel;
-        var stateAffecting = (pendingGoto is not null ? pendingGotoStateAffecting : null) ?? popup.StateAffecting;
-
-        var result = stateAffecting
-            ? PushAndRender(targetId, SnapshotKind.Choice, displayLabel, diagnosticLabel: null)
-            : RenderInPlace(targetId);
-        return Task.FromResult(result);
+        return Task.FromResult(NavigateTo(destination));
     }
 
     /// <summary>Whether <paramref name="input"/>'s current draft satisfies its implicit-required/min/max constraints.</summary>
@@ -455,7 +466,7 @@ public sealed class GameSession
                     : StoryValue.Of(text);
             }
 
-            target.SetSessionVariable(input.Var, value);
+            target.Write(input.Path, value);
         }
     }
 
@@ -614,6 +625,59 @@ public sealed class GameSession
 
     // ── Internals ────────────────────────────────────────────────────────────
 
+    // Where a followed link or an accepted popup leads. Label is null when the destination's own title names the entry.
+    private sealed record Destination(string PassageId, bool StateAffecting, string? Label);
+
+    // A `goto` that ran in onclick/onclose preempts the action's own target, and its own `snapshot`, if
+    // set, the action's own. Null when neither leads anywhere.
+    private Destination? ResolveDestination(NodeListRenderResult? ran, string? target, bool stateAffecting, string? label)
+    {
+        var passageId = ran?.PendingGoto ?? (target is null ? null : ResolveTarget(target));
+        if (passageId is null)
+        {
+            return null;
+        }
+
+        var snapshots = ran?.PendingGotoStateAffecting ?? stateAffecting;
+        if (!snapshots || passageId == AppGameOverTarget)
+        {
+            return new Destination(passageId, snapshots, Label: null);
+        }
+
+        // A goto's label was filled when the goto ran.
+        return new Destination(passageId, snapshots, ran?.PendingGotoLabel ?? (label is null ? null : _store.ExpandTemplate(label)));
+    }
+
+    private PassageRenderResult NavigateTo(Destination destination)
+    {
+        if (destination.PassageId == AppGameOverTarget)
+        {
+            IsGameOverRequested = true;
+            ViewState.Reset();
+            return CurrentRender;
+        }
+
+        return destination.StateAffecting
+            ? PushAndRender(destination.PassageId, SnapshotKind.Choice, destination.Label, diagnosticLabel: null)
+            : RenderInPlace(destination.PassageId);
+    }
+
+    // Runs `run` with `lets` in scope on the live store in place of the passage's own, which hold what
+    // the end of its render left: for a loop variable, the last turn's value.
+    private T WithLets<T>(IReadOnlyDictionary<string, StoryValue> lets, Func<T> run)
+    {
+        var passageLets = _store.LetSnapshot();
+        _store.RestoreLets(lets);
+        try
+        {
+            return run();
+        }
+        finally
+        {
+            _store.RestoreLets(passageLets);
+        }
+    }
+
     private PassageRenderResult PushAndRender(string passageId, SnapshotKind kind,
         string? displayLabel, string? diagnosticLabel)
     {
@@ -715,18 +779,23 @@ public sealed class GameSession
         return result;
     }
 
-    // Renders a passage, following any goto chain to its final landing passage.
+    // Renders a passage, following any goto chain to its final landing passage. Each starts with no
+    // let variables, so it shows the same whether it's reached by play, by rewinding or from a save.
     private PassageRenderResult RenderChainFrom(string passageId)
     {
-        _visitedPassageIds.Add(passageId);
-        var result = _passageRenderer.Render(GetPassageOrThrow(passageId), _store, _module, _visitedPassageIds);
-        while (result.PendingGoto is not null)
+        while (true)
         {
-            var nextId = result.PendingGoto;
-            _visitedPassageIds.Add(nextId);
-            result = _passageRenderer.Render(GetPassageOrThrow(nextId), _store, _module, _visitedPassageIds);
+            _visitedPassageIds.Add(passageId);
+            var passage = GetPassageOrThrow(passageId);
+            _store.ClearLetScope();
+            var result = _passageRenderer.Render(passage, _store, _module, _visitedPassageIds);
+            if (result.PendingGoto is null)
+            {
+                return result;
+            }
+
+            passageId = result.PendingGoto;
         }
-        return result;
     }
 
     // Every passage lookup in this class funnels through here specifically so a missing

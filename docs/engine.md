@@ -22,7 +22,9 @@ Two layers, cleanly separated:
   durable session state beyond what's already been committed to a variable.
 
 Passage-scoped `let` variables belong to neither layer — evaluated fresh on every render from the
-PRNG sequence and the live variable store, discarded immediately after.
+PRNG sequence and the live variable store, and cleared before the next passage renders, each hop of a
+`goto` chain included. So a passage shows the same whether it's reached by play, by rewinding or from a
+save.
 
 Because of that convention, landing on an entry — stepping through the timeline, or resuming a save
 with `GameSession.Restore` — restores its variables and then **re-renders** its passage, so the live
@@ -79,6 +81,17 @@ A `target` field can resolve to the fixed literal `app::gameover` instead of a p
 navigation itself doesn't happen — `GameSession.IsGameOverRequested` is set instead, and the App
 takes over from there (autosave deletion, playthrough-memory recording, return to main menu).
 
+### Narration voice is not session state
+
+An `audio_track`'s `asset` renders to a plain `audio://vo/<slug>`. The engine's render doesn't depend
+on the player's voice language or voice track at all: only the App's asset resolution does
+(`AssetResolver` against `GameSessionState.Voice`). So a snapshot, a save, a re-render after
+`StepBack`/`StepForward`, and a checkpoint's cached-render replay are all the same whatever voice is
+selected, and the choice is never stored in a save (an old save's `narrationVoice` variable is
+ignored by the App). Changing the voice in Options mid-passage doesn't touch the session: each
+rendered `audio_track` re-resolves its file in place, without autoplay, and is hidden when the new
+track has no file for it.
+
 ---
 
 ## 2. Randomness — Model B (Seeded Lazy)
@@ -100,6 +113,19 @@ every other key — so two different `rand_between(...)` calls sharing a `seed_k
 passage render draw different values (occurrence 0, then occurrence 1), while replaying the same
 render from a restored occurrence count reproduces the exact same sequence.
 
+An `IDrawSource` (`Session/IDrawSource.cs`), passed to `GameSession`, can decide a draw in place of the
+seeded one. `SessionPrng` asks it at each draw, with the seed key and the occurrence, and makes the
+seeded draw when it gives nothing. A result the draw couldn't have given, such as a number out of range
+or an order that isn't of the same items, is an error. Occurrences advance either way, so rewind stays
+exact as long as the source gives the same answer for the same key and occurrence. Passage tests pin
+their draws this way ([passage-tests.md](passage-tests.md)). A save doesn't hold a source's answers.
+
+What players see: a draw undone by stepping back comes out the same next time, even after other
+passages are played in between. It's like putting the card back on top of the deck, not shuffling it
+back in as the original Cradle app did. So rewinding is reproducible, and it can show a player the
+outcome of a random event before they commit to it. That trade-off is deliberate; see
+[ADR 0009](adr/0009-rewind-replays-the-same-draw.md).
+
 ---
 
 ## 3. Popup Sandbox Transactions
@@ -119,6 +145,14 @@ evaluated, so a seeded random draw inside it is "spent" even if the player never
 because nothing else can mutate the live store while a popup sits unopened on an already-rendered
 passage.
 
+The clone also copies the `let` and loop variables set so far, so a popup in a `foreach` reads its own
+turn's value. A `let` set inside the popup stays in the sandbox: only session variables are committed.
+
+`onclose` runs in the sandbox, and so sees those. The popup's `target` and `snapshot` label are resolved
+against the live store after the commit, because a node after the popup may have written to it, but with
+the sandbox's `let` variables in scope. `FollowLinkAsync` does the same for a link with the ones it was
+rendered with (`RenderedAction.Lets`), and then puts the passage's own back.
+
 ### The commit is an overlay, not a replace
 
 `VariableStore.CommitChangesTo` applies only the session variables **the sandbox itself changed**,
@@ -134,6 +168,23 @@ discard that later sibling's effect. Real bug, found via a player-submitted save
 War*'s `AdvancedWeaponryIntro` sets `sepinc1`/`sepinc2`/... in `assign` nodes positioned after its
 own setup popup; accepting that popup used to wipe them before `Martial1` (which reads `sepinc1`)
 ever rendered. Fixed by making the commit an overlay keyed off the sandbox's own before/after diff.
+
+The overlay reaches inside values. A popup that writes `warriors["B"].life` has changed the whole
+`warriors` variable, and copying that back would undo what another popup on the passage has just
+written for A. So `ValueMerge` compares the baseline, the sandbox and the live value part by part and
+takes only the parts the sandbox changed:
+
+- a record, field by field
+- a map, entry by entry
+- an array of records, item by item, as long as all three have the same length
+
+Anything else (a single value, another kind of array, an array of records whose length changed) is
+taken whole from the sandbox. When two popups write the same part, the last one accepted wins.
+Array items are matched by position, so a reordered array mixes with another popup's write.
+
+A part counts as changed when it differs from the baseline, or from what this sandbox last committed. The
+second matters for a popup that stays on its passage and is accepted again: changing an answer back to
+the value the passage started with is still a change. A popup's first commit of an unchanged value is not.
 
 ### Nested popups: baseline propagates from the outermost ancestor
 
@@ -183,6 +234,19 @@ here). Runtime notes worth keeping separate from the format spec:
 - Template expansion (`{varName}`, `{varName.property}`, `{arr[N]}`) and double-quoted string
   literal interpolation *inside* an expression (`"...{expr}..."`) share one implementation
   (`IExpressionEvaluator.ExpandTemplate`) — see `VariableStore.ExpandTemplate`'s remarks.
+- `GameSession.ExpandTemplate` expands a template outside any passage, for the App's save
+  metadata. It runs against a detached copy of the live session variables with its own copy of the
+  draw counters, so it changes nothing: passage `let` variables aren't visible, and a
+  `rand_between` there doesn't spend a draw from the session.
+- `StartingValues` builds what a declared type starts as. A map value (`StoryValue.MapVal`) carries its
+  item type's default along with its entries, because the evaluator sees values and not declarations:
+  reading with an unset key gives that value, and still does after a save or in a `let` copy. The warning
+  goes to the session's own logger.
+- Values are immutable, so timeline entries, popup sandboxes and a map's own entries may share one. A
+  write to a path (`VariablePath`) builds new containers along the path and reuses everything beside it.
+- A path's indexes are evaluated when its node renders. An `assign` writes at once; an `input` keeps the
+  resolved path (`RenderedInput.Path`) until its value is committed, so one in a loop keeps its own turn's
+  key. `VariablePath` alone decides whether a path names something that exists.
 - Variable type coercion between `bool`/`int`/`string` follows fixed hoisting rules (Cradle's own
   runtime stores everything as strings; the extractor's type-conflict warnings — see
   `docs/extractor.md` — are what happens when a variable was genuinely used as more than one type

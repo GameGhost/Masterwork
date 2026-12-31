@@ -11,10 +11,13 @@ public sealed record RenderedInput : RenderedAction
     /// <summary>Formatted label shown inline with the field.</summary>
     public required string Label { get; init; }
 
-    /// <summary>Session variable that receives the value.</summary>
-    public required string Var { get; init; }
+    /// <summary>What receives the value. Its indexes were evaluated when the input was rendered, so an input in a loop keeps its own turn's.</summary>
+    public required VariablePath Path { get; init; }
 
-    /// <summary>The kind of value collected — derived from <see cref="Var"/>'s declared variable type, not parsed from the node.</summary>
+    /// <summary><see cref="Path"/> as text; for a whole variable, its name.</summary>
+    public string Var => Path.ToString();
+
+    /// <summary>The kind of value collected — derived from the declared type of what <see cref="Path"/> names, not parsed from the node.</summary>
     public required InputValueType InputType { get; init; }
 
     /// <summary>Minimum accepted value. Only meaningful when <see cref="InputType"/> is <see cref="InputValueType.Number"/>.</summary>

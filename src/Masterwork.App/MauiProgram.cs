@@ -39,7 +39,12 @@ public static class MauiProgram
         builder.Services.AddScoped<IFormattedTextExpander, FormattedTextExpander>();
         builder.Services.AddScoped<IModuleStore, FileModuleStore>();
         builder.Services.AddScoped<IAssetPackStore, FileAssetPackStore>();
+        builder.Services.AddScoped<IVoicePackStore, FileVoicePackStore>();
+        builder.Services.AddScoped<IInstalledVoicePacks>(sp => sp.GetRequiredService<IVoicePackStore>());
+        builder.Services.AddScoped<NarrationService>();
+        builder.Services.AddScoped<KnownLanguagesService>();
         builder.Services.AddScoped<GameSessionState>();
+        builder.Services.AddScoped<SaveResumer>();
         builder.Services.AddScoped<AppNavigationHistory>();
         builder.Services.AddScoped<ISaveStore, FileSaveStore>();
         builder.Services.AddScoped<IAppSettingsStore, PreferencesAppSettingsStore>();
@@ -60,6 +65,7 @@ public static class MauiProgram
         builder.Services.AddScoped<SignatureVerifier>();
         builder.Services.AddScoped<CatalogService>();
         builder.Services.AddScoped<CatalogInstallService>();
+        builder.Services.AddScoped<VoicePackService>();
         builder.Services.AddScoped<ThumbnailCache>();
         builder.Services.AddScoped<ModuleLibrary>();
         builder.Services.AddScoped<CatalogSubscriptions>();

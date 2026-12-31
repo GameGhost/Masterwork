@@ -63,6 +63,20 @@ public sealed class JsAudioPlayer(IJSRuntime js) : IAudioPlayer, IAsyncDisposabl
     }
 
     /// <inheritdoc/>
+    public async Task<Func<Task>> PrepareSfxAsync(string url)
+    {
+        var module = await ModuleAsync();
+        var sound = await module.InvokeAsync<IJSObjectReference>("prepareSfx", url);
+        return async () =>
+        {
+            await using (sound)
+            {
+                await sound.InvokeVoidAsync("play");
+            }
+        };
+    }
+
+    /// <inheritdoc/>
     public async Task SetAmbientOnlyAsync(bool ambientOnly)
     {
         var module = await ModuleAsync();

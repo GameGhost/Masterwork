@@ -1,20 +1,23 @@
 <#
 .SYNOPSIS
     Builds a flavor's release artifacts: the portable Windows zip, the Microsoft Store upload, the
-    side-load APK and the Google Play bundle.
+    side-load APK and the Google Play bundle. With -ContentTag, also the signed scenarios and catalog.
 
 .DESCRIPTION
-    Run it yourself, in a terminal no agent shares: the Android targets ask for signing passwords.
-    Each password is read without echo and handed to the build as an environment variable (APK) or a
-    temporary file deleted afterwards (AAB, which can't take an environment variable).
+    Run it yourself, in a terminal no agent shares: it asks for the signing passwords. All of them are
+    asked for at the start and tried on their keys, so the rest runs unattended. Each is read without echo
+    and handed to the build as an environment variable (APK, content) or a temporary file deleted afterwards
+    (AAB, which can't take an environment variable).
 
     Every Android artifact is checked against the certificate in the keystore it was meant to be
     signed with, because a misconfigured build silently falls back to the debug key.
 
-    Outputs land in artifacts\<version>\, with SHA256SUMS.txt beside them. See docs/release.md.
+    Outputs land in artifacts\<version>\, with SHA256SUMS.txt beside them, and the content in
+    artifacts\modules-<tag>\. Nothing is published. See docs/release.md.
 
 .EXAMPLE
     ./scripts/release.ps1
+    ./scripts/release.ps1 -ContentTag v1.0.0
     ./scripts/release.ps1 -Targets Store
     ./scripts/release.ps1 -Targets Apk,Aab -SkipTests
 #>
@@ -37,6 +40,12 @@ param(
     # signing key; a lost upload key can be reset through Play Console.
     [string] $UploadKeyStore = 'masterwork-upload.keystore',
     [string] $UploadKeyAlias = 'upload',
+
+    # Also packs and signs the content release with this tag, through the Masterwork-Modules repo's own
+    # scripts/release.ps1.
+    [ValidatePattern('^v\d+\.\d+\.\d+$')]
+    [string] $ContentTag,
+    [string] $ModulesRepo = '..\Masterwork-Modules',
 
     [switch] $SkipTests
 )
@@ -69,9 +78,23 @@ function Invoke-Tool([string] $Path, [string[]] $Arguments) {
     $output
 }
 
-function Read-Password([string] $Prompt) {
-    $secure = Read-Host -Prompt $Prompt -AsSecureString
-    [System.Net.NetworkCredential]::new('', $secure).Password
+# Asks until the password opens its key, three times at most.
+function Read-Password([string] $File, [scriptblock] $Try) {
+    for ($attempt = 1; ; $attempt++) {
+        $secure = Read-Host -Prompt "Password for $File" -AsSecureString
+        try {
+            & $Try (ConvertTo-PlainText $secure) | Out-Null
+            return $secure
+        }
+        catch {
+            if ($attempt -eq 3) { throw }
+            Write-Host "That didn't open $File. $($_.Exception.Message)" -ForegroundColor Yellow
+        }
+    }
+}
+
+function ConvertTo-PlainText([securestring] $Secure) {
+    [System.Net.NetworkCredential]::new('', $Secure).Password
 }
 
 $version = Get-BuildProperty 'Directory.Build.props' 'VersionPrefix'
@@ -97,10 +120,6 @@ if ($Targets -contains 'Windows' -or $Targets -contains 'Store') {
     }
 }
 
-if (-not $SkipTests) {
-    Invoke-Dotnet @('test', 'src/Masterwork.Tests/Masterwork.Tests.csproj')
-}
-
 $localProps = 'Directory.Build.local.props'
 $androidSdk = Get-BuildProperty $localProps 'AndroidSdkDirectory'
 $javaSdk = Get-BuildProperty $localProps 'JavaSdkDirectory'
@@ -111,11 +130,60 @@ function Find-Sha256([string[]] $Output) {
     if ($match.Success) { ($match.Groups[1].Value -replace ':', '').ToLowerInvariant() } else { $null }
 }
 
-function Get-CertificateDigest([string] $KeyStore, [string] $Alias, [string] $PasswordVariable) {
+function Get-CertificateDigest([string] $KeyStore, [string] $Alias, [string] $Password) {
     $keytool = Join-Path $javaSdk 'bin\keytool.exe'
-    $digest = Find-Sha256 (Invoke-Tool $keytool @('-list', '-v', '-keystore', $KeyStore, '-alias', $Alias, '-storepass:env', $PasswordVariable))
+    $env:MwKeyPass = $Password
+    try { $digest = Find-Sha256 (Invoke-Tool $keytool @('-list', '-v', '-keystore', $KeyStore, '-alias', $Alias, '-storepass:env', 'MwKeyPass')) }
+    finally { Remove-Item env:MwKeyPass -ErrorAction SilentlyContinue }
     if (-not $digest) { throw "No SHA-256 fingerprint in $KeyStore ($Alias)." }
     $digest
+}
+
+# --- Checks and passwords, before anything slow -----------------------------------------------------
+
+if ($Targets -contains 'Apk' -or $Targets -contains 'Aab') {
+    if (-not $androidSdk -or -not $javaSdk) { throw "Set AndroidSdkDirectory and JavaSdkDirectory in $localProps." }
+
+    # Android and Play refuse an update whose version code isn't higher than the last one's.
+    $lastTag = & git tag --list 'v*' --sort=-v:refname | Where-Object { $_ -ne "v$version" } | Select-Object -First 1
+    if ($lastTag) {
+        $lastCode = [regex]::Match((& git show "${lastTag}:$project") -join "`n", '<ApplicationVersion>(\d+)<').Groups[1].Value
+        if ($lastCode -and [int] $androidVersion -le [int] $lastCode) {
+            throw "ApplicationVersion is $androidVersion, and $lastTag already used $lastCode. Raise it in $project."
+        }
+    }
+}
+
+$releasePassword = $uploadPassword = $contentPassword = $null
+if ($Targets -contains 'Apk') {
+    if (-not (Test-Path $ReleaseKeyStore)) { throw "Release keystore not found: $ReleaseKeyStore" }
+    $releasePassword = Read-Password $ReleaseKeyStore { param($password) Get-CertificateDigest $ReleaseKeyStore $ReleaseKeyAlias $password }
+    $releaseDigest = Get-CertificateDigest $ReleaseKeyStore $ReleaseKeyAlias (ConvertTo-PlainText $releasePassword)
+}
+if ($Targets -contains 'Aab') {
+    if (-not (Test-Path $UploadKeyStore)) {
+        throw "Upload keystore not found: $UploadKeyStore. Create it once with keytool; see docs/release.md."
+    }
+    $uploadPassword = Read-Password $UploadKeyStore { param($password) Get-CertificateDigest $UploadKeyStore $UploadKeyAlias $password }
+    $uploadDigest = Get-CertificateDigest $UploadKeyStore $UploadKeyAlias (ConvertTo-PlainText $uploadPassword)
+}
+if ($ContentTag) {
+    $contentKey = (Resolve-Path (Join-Path $ModulesRepo 'masterwork-signing.pfx')).Path
+    $contentPassword = Read-Password $contentKey {
+        param($password) [System.Security.Cryptography.X509Certificates.X509Certificate2]::new($contentKey, $password, 'EphemeralKeySet').Dispose()
+    }
+}
+
+# --- Content: first, since what stops it (a certificate the app doesn't pin, uncommitted changes) shows at once -
+
+if ($ContentTag) {
+    $env:MASTERWORK_SIGNING_PASSWORD = ConvertTo-PlainText $contentPassword
+    try { & (Join-Path $ModulesRepo 'scripts\release.ps1') $ContentTag -CodeRepoPath $root }
+    finally { Remove-Item env:MASTERWORK_SIGNING_PASSWORD -ErrorAction SilentlyContinue }
+}
+
+if (-not $SkipTests) {
+    Invoke-Dotnet @('test', 'src/Masterwork.Tests/Masterwork.Tests.csproj')
 }
 
 function Clear-AndroidOutput {
@@ -180,15 +248,9 @@ if ($Targets -contains 'Store') {
 
 # --- Android ----------------------------------------------------------------------------------------
 
-if ($Targets -contains 'Apk' -or $Targets -contains 'Aab') {
-    if (-not $androidSdk -or -not $javaSdk) { throw "Set AndroidSdkDirectory and JavaSdkDirectory in $localProps." }
-}
-
 if ($Targets -contains 'Apk') {
-    if (-not (Test-Path $ReleaseKeyStore)) { throw "Release keystore not found: $ReleaseKeyStore" }
-    $env:MwReleaseKeyPass = Read-Password "Password for $ReleaseKeyStore"
+    $env:MwReleaseKeyPass = ConvertTo-PlainText $releasePassword
     try {
-        $expected = Get-CertificateDigest $ReleaseKeyStore $ReleaseKeyAlias 'MwReleaseKeyPass'
         Clear-AndroidOutput
         Invoke-Dotnet @('publish', $project, '-f', $androidTfm, '-c', 'Release', "-p:WhiteLabelFlavor=$Flavor",
             '-p:AndroidKeyStore=true', '-p:AndroidPackageFormats=apk',
@@ -204,7 +266,7 @@ if ($Targets -contains 'Apk') {
 
     $apkSigner = Get-ChildItem (Join-Path $androidSdk 'build-tools') -Recurse -Filter apksigner.bat | Sort-Object FullName | Select-Object -Last 1
     $certificates = Invoke-Tool $apkSigner.FullName @('verify', '--print-certs', $apk.FullName)
-    if ((Find-Sha256 $certificates) -ne $expected) {
+    if ((Find-Sha256 $certificates) -ne $releaseDigest) {
         throw "The APK isn't signed with $ReleaseKeyStore.`n$($certificates -join "`n")"
     }
 
@@ -214,14 +276,9 @@ if ($Targets -contains 'Apk') {
 }
 
 if ($Targets -contains 'Aab') {
-    if (-not (Test-Path $UploadKeyStore)) {
-        throw "Upload keystore not found: $UploadKeyStore. Create it once with keytool; see docs/release.md."
-    }
-    $env:MwUploadKeyPass = Read-Password "Password for $UploadKeyStore"
     $passwordFile = Join-Path ([System.IO.Path]::GetTempPath()) ([System.IO.Path]::GetRandomFileName())
     try {
-        $expected = Get-CertificateDigest $UploadKeyStore $UploadKeyAlias 'MwUploadKeyPass'
-        [System.IO.File]::WriteAllText($passwordFile, $env:MwUploadKeyPass)
+        [System.IO.File]::WriteAllText($passwordFile, (ConvertTo-PlainText $uploadPassword))
         Clear-AndroidOutput
         Invoke-Dotnet @('publish', $project, '-f', $androidTfm, '-c', 'Release', "-p:WhiteLabelFlavor=$Flavor",
             '-p:AndroidKeyStore=true', '-p:AndroidPackageFormats=aab',
@@ -230,7 +287,6 @@ if ($Targets -contains 'Aab') {
     }
     finally {
         Remove-Item $passwordFile -Force -ErrorAction SilentlyContinue
-        Remove-Item env:MwUploadKeyPass -ErrorAction SilentlyContinue
     }
 
     $aab = Get-ChildItem "$appBin\Release\$androidTfm\publish" -Filter '*-Signed.aab' | Select-Object -First 1
@@ -238,7 +294,7 @@ if ($Targets -contains 'Aab') {
 
     $keytool = Join-Path $javaSdk 'bin\keytool.exe'
     $printed = Invoke-Tool $keytool @('-printcert', '-jarfile', $aab.FullName)
-    if ((Find-Sha256 $printed) -ne $expected) {
+    if ((Find-Sha256 $printed) -ne $uploadDigest) {
         throw "The AAB isn't signed with $UploadKeyStore.`n$($printed -join "`n")"
     }
 
@@ -249,7 +305,8 @@ if ($Targets -contains 'Aab') {
 
 # --- Checksums --------------------------------------------------------------------------------------
 
-Get-ChildItem $out -File | Where-Object Name -ne 'SHA256SUMS.txt' | Sort-Object Name | ForEach-Object {
+# Only the files the GitHub release carries: the stores check their own packages.
+Get-ChildItem $out -File | Where-Object Extension -in '.zip', '.apk' | Sort-Object Name | ForEach-Object {
     "$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)"
 } | Set-Content (Join-Path $out 'SHA256SUMS.txt') -Encoding ascii
 

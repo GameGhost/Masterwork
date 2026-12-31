@@ -1,0 +1,25 @@
+@namespace Masterwork.App.Shared.Chrome
+@using Masterwork.App.Shared.Services
+
+@* A save's module metadata. Each item carries mws-save-meta-{key} for the theme to style. *@
+@if (Items is { Count: > 0 })
+{
+    <span class="mws-save-meta">
+        @foreach (var item in Items)
+        {
+            <span class="mws-save-meta-item mws-save-meta-@item.Key">
+                @if (item.Label is not null)
+                {
+                    <span class="mws-save-meta-label">@item.Label</span>
+                }
+                <span class="mws-save-meta-value">@item.Value</span>
+            </span>
+        }
+    </span>
+}
+
+@code {
+    /// <summary>The metadata to show; nothing is shown when it's <see langword="null"/> or empty, as for a save made before module metadata.</summary>
+    [Parameter]
+    public IReadOnlyList<ModuleMetadataItem>? Items { get; set; }
+}

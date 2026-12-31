@@ -61,6 +61,32 @@ public class AssetPackPackageTests
     }
 
     [Fact]
+    public void WriteToBytes_SourceFolderAndReadme_ExcludedFromPackage()
+    {
+        var dir = MakeSourceDirectory();
+        Directory.CreateDirectory(Path.Combine(dir, ".source"));
+        try
+        {
+            File.WriteAllText(Path.Combine(dir, ".source", "_translate-report.fr.md"), "# Report");
+            File.WriteAllText(Path.Combine(dir, "README.md"), "# Pack readme");
+            File.WriteAllText(Path.Combine(dir, "assets", "README.md"), "# Nested readme");
+
+            var bytes = AssetPackPackage.WriteToBytes(dir);
+
+            using var stream = new MemoryStream(bytes);
+            using var archive = new System.IO.Compression.ZipArchive(stream, System.IO.Compression.ZipArchiveMode.Read);
+            Assert.DoesNotContain(archive.Entries, e => e.FullName.StartsWith(".source/", StringComparison.OrdinalIgnoreCase));
+            Assert.DoesNotContain(archive.Entries, e => e.FullName.Equals("README.md", StringComparison.OrdinalIgnoreCase));
+            Assert.DoesNotContain(archive.Entries, e => e.FullName.Equals("assets/README.md", StringComparison.OrdinalIgnoreCase));
+            Assert.Contains(archive.Entries, e => e.FullName.Equals("manifest.yaml", StringComparison.OrdinalIgnoreCase));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    [Fact]
     public void ReadManifestOnly_DoesNotRequireOtherEntries()
     {
         var dir = MakeSourceDirectory();
@@ -113,20 +139,20 @@ public class AssetPackPackageTests
         {
             var bytes = AssetPackPackage.WriteToBytes(dir);
             var seen = new List<AssetPackPackageEntryKind>();
-            var lastProgress = (Done: 0, Total: 0);
+            var progress = new RecordingProgress<(int Done, int Total)>();
 
             await AssetPackPackage.ExtractEntriesAsync(bytes, entry =>
             {
                 seen.Add(entry.Kind);
                 return ValueTask.CompletedTask;
-            }, new Progress<(int Done, int Total)>(p => lastProgress = p));
+            }, progress);
 
             Assert.Contains(AssetPackPackageEntryKind.Manifest, seen);
             Assert.Contains(AssetPackPackageEntryKind.Variables, seen);
             Assert.Contains(AssetPackPackageEntryKind.Restext, seen);
             Assert.Contains(AssetPackPackageEntryKind.Layout, seen);
             Assert.Contains(AssetPackPackageEntryKind.Asset, seen);
-            Assert.Equal(lastProgress.Total, lastProgress.Done);
+            Assert.Equal((seen.Count, seen.Count), progress.Reports[^1]);
         }
         finally
         {

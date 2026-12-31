@@ -382,6 +382,21 @@ public class GameSessionTests
     }
 
     [Fact]
+    public async Task Variables_ReadsTheLiveState_IncludingTheShownPassagesAssigns()
+    {
+        var (session, _) = await MakeThreeStepSessionAsync();
+        session.StepBack();
+        session.StepBack();
+
+        var atStart = session.Variables;
+        Assert.Equal(new StoryValue.IntVal(1), atStart["round"]);
+
+        session.JumpToPresent();
+        Assert.Equal(new StoryValue.IntVal(1), atStart["round"]);
+        Assert.NotEqual(atStart["round"], session.Variables["round"]);
+    }
+
+    [Fact]
     public void Start_HistoryIndex_Is_Zero()
     {
         var (session, _) = MakeSimpleSession();

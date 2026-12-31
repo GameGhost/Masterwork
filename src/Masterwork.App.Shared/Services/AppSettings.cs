@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace Masterwork.App.Shared.Services;
 
 /// <summary>
@@ -34,11 +36,20 @@ public sealed record AppSettings
 
     /// <summary>
     /// The player's preferred language for module *content* — independent of <see cref="UiLocale"/>.
-    /// <see langword="null"/> means "no preference, use whatever the module declares as its own
-    /// default." Only takes effect for modules that actually have that language (Section 11's
-    /// fallback chain); a module without it just falls back silently.
+    /// <see langword="null"/> means "same as the app": <see cref="UiLocale"/> if the module has it. A
+    /// module without the chosen language uses its own default. See <see cref="VoiceSelection.SelectTextLanguage"/>.
     /// </summary>
     public string? PreferredModuleLanguage { get; init; }
+
+    /// <summary>
+    /// The player's voice language for narration: <see langword="null"/> is best match,
+    /// <see cref="VoiceSelection.SameAsText"/> follows the text language only, <see cref="VoiceSelection.None"/>
+    /// turns narration off, and any other value is a language code. See <see cref="VoiceSelection.SelectVoiceLanguage"/>.
+    /// </summary>
+    public string? VoiceLanguage { get; init; }
+
+    /// <summary>The voice track the player picked, per module and voice language. A module and language with no entry uses its first track.</summary>
+    public IReadOnlyList<VoiceTrackPreference> VoiceTrackPreferences { get; init; } = [];
 
     /// <summary>
     /// SHA-256 thumbprints of content publishers the player chose to trust going forward, from the
@@ -73,6 +84,24 @@ public sealed record AppSettings
 
     /// <summary>The default settings, used until the player changes and saves anything.</summary>
     public static readonly AppSettings Default = new();
+
+    private const string CanadianFrench = "fr-CA";
+    private const string French = "fr";
+
+    /// <summary>
+    /// These settings with values an older build saved brought up to date: <c>fr-CA</c> becomes
+    /// <c>fr</c> in <see cref="UiLocale"/>, <see cref="PreferredModuleLanguage"/> and <see cref="VoiceLanguage"/>.
+    /// </summary>
+    public AppSettings Upgraded() => this with
+    {
+        UiLocale = UpgradeLanguage(UiLocale),
+        PreferredModuleLanguage = UpgradeLanguage(PreferredModuleLanguage),
+        VoiceLanguage = UpgradeLanguage(VoiceLanguage),
+    };
+
+    [return: NotNullIfNotNull(nameof(code))]
+    private static string? UpgradeLanguage(string? code) =>
+        string.Equals(code, CanadianFrench, StringComparison.OrdinalIgnoreCase) ? French : code;
 }
 
 /// <summary>One source's listing of one module, hidden by the player. See <see cref="AppSettings.HiddenCatalogListings"/>.</summary>
@@ -85,6 +114,9 @@ public sealed record AppSettings
 /// </param>
 /// <param name="ModuleId">The module whose listing is hidden.</param>
 public sealed record HiddenCatalogListing(string SourceKey, string ModuleId);
+
+/// <summary>The voice track picked for one module in one voice language. See <see cref="AppSettings.VoiceTrackPreferences"/>.</summary>
+public sealed record VoiceTrackPreference(string ModuleId, string Language, string TrackId);
 
 /// <summary>How a catalog source is identified in stored settings.</summary>
 public static class CatalogSourceKeys
@@ -102,10 +134,16 @@ public static class AppUiCultures
 {
     public const string Default = "en-US";
 
+    private static readonly string[] Codes = [Default, "fr"];
+
     /// <summary>Culture code → display name, in the order shown in the Options dropdown.</summary>
     public static readonly IReadOnlyList<(string Code, string DisplayName)> Supported =
-    [
-        (Default, "English"),
-        ("fr-CA", "Français (Canada)"),
-    ];
+        [.. Codes.Select(code => (code, LanguageNames.InList(code, Codes)))];
+
+    /// <summary>
+    /// The UI language in effect (the culture <see cref="AppSettingsApplier.ApplyCulture"/> set), or
+    /// <see cref="Default"/> when that isn't a supported one. What module and catalog metadata
+    /// resolve in outside the passage view.
+    /// </summary>
+    public static string Current => Resources.AppStrings.EffectiveCulture.Name;
 }

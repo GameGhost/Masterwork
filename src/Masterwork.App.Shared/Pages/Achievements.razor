@@ -4,9 +4,10 @@
 @using Masterwork.App.Shared.Services
 @inject IModuleStore ModuleStore
 @inject NavigationManager Nav
+@inject WhiteLabelConfig WhiteLabel
 
 @{ AppSettingsApplier.ReassertCulture(); }
-<PageTitle>@AppStrings.Achievements_PageTitle</PageTitle>
+<PageTitle>@string.Format(AppStrings.Achievements_PageTitle, WhiteLabel.AppName)</PageTitle>
 
 <ChromeButton class="mws-back-button" OnClick='() => Nav.NavigateTo("/")'>@AppStrings.Common_Back</ChromeButton>
 

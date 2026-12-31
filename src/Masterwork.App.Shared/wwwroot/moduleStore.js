@@ -59,9 +59,7 @@ export async function listModuleMeta() {
 
     return rows.map(m => ({
         id: m.id,
-        title: m.title,
         version: m.version,
-        description: m.description,
         languages: m.languages,
         sha256: m.sha256,
         manifestYaml: m.manifestYaml,
@@ -102,11 +100,10 @@ export async function getModuleAsset(moduleId, assetPath) {
 }
 
 // Reads one asset's bytes and turns them into a Blob object URL entirely here in JS — the bytes
-// themselves never cross into .NET, only the short resulting URL string does. This is the whole
-// point: marshaling a large byte[] back into managed memory per asset (the previous design) was
-// measured as the dominant cost behind multi-second stalls and large memory spikes when preloading a
-// module with many sizable images. The caller (PreloadedModuleAssetSource) is responsible for
-// revoking the URL via revokeObjectUrl once the module unloads.
+// themselves never cross into .NET, only the short resulting URL string does. Marshaling them into
+// managed memory would stall a preload of many sizable images for seconds and spike its memory use.
+// The caller (SessionAssetSource) revokes the URL, via audio.js's releaseObjectUrls, once the session
+// is over.
 export async function getModuleAssetAsObjectUrl(moduleId, assetPath, mimeType) {
     const db = await openDb();
     const bytes = await new Promise((resolve, reject) => {
@@ -129,7 +126,7 @@ export function revokeObjectUrl(url) {
 }
 
 // Lists a module's asset paths only (key-only cursor — never reads the (often large) bytes of any
-// row), so PreloadedModuleAssetSource can learn the full asset set and a progress total up front
+// row), so SessionAssetSource can learn the full asset set and a progress total up front
 // before fetching any actual bytes.
 export async function listModuleAssetPaths(moduleId) {
     const db = await openDb();

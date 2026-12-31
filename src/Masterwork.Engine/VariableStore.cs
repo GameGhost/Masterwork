@@ -21,6 +21,10 @@ public sealed class VariableStore : IStoryEvalContext
     // have picked up independently after the clone point — see that method's own remarks.
     private IReadOnlyDictionary<string, StoryValue>? _cloneBaseline;
 
+    // Session state as of this sandbox's last commit. A popup that stays on its passage can be accepted
+    // again, and an answer changed back to the baseline's value is still a change from the last one.
+    private IReadOnlyDictionary<string, StoryValue>? _lastCommit;
+
     /// <summary>Creates a store with session variables initialized from the manifest's declared defaults.</summary>
     /// <param name="manifest">Variable declarations used to seed session defaults.</param>
     /// <param name="prng">Seeded PRNG backing <see cref="RandBetween"/>/<see cref="Shuffled"/>.</param>
@@ -31,7 +35,7 @@ public sealed class VariableStore : IStoryEvalContext
         _evaluator = evaluator ?? new ExpressionEvaluator();
         foreach (var (name, def) in manifest)
         {
-            _session[name] = DefaultValueFor(def);
+            _session[name] = StartingValues.Default(def);
         }
     }
 
@@ -54,8 +58,30 @@ public sealed class VariableStore : IStoryEvalContext
     /// <summary>Sets a persistent session variable.</summary>
     public void SetSessionVariable(string name, StoryValue value) => _session[name] = value;
 
+    /// <summary>Writes one field, item or entry of a session variable, or the whole variable.</summary>
+    /// <exception cref="StoryEvalException">The path names nothing that exists; the message holds the path.</exception>
+    public void Write(VariablePath path, StoryValue value) =>
+        _session[path.Variable] = path.WriteTo(_session.GetValueOrDefault(path.Variable), value);
+
+    /// <summary>Checks that <paramref name="path"/> can be written, for reporting a wrong path before anything else about the write fails.</summary>
+    /// <exception cref="StoryEvalException">The path names nothing that exists; the message holds the path.</exception>
+    public void RequireExists(VariablePath path) => path.RequireExists(_session.GetValueOrDefault(path.Variable));
+
     /// <summary>Sets a passage-scoped let variable.</summary>
     public void SetLetVariable(string name, StoryValue value) => _let[name] = value;
+
+    /// <summary>Copy of the let variables set so far.</summary>
+    public IReadOnlyDictionary<string, StoryValue> LetSnapshot() => new Dictionary<string, StoryValue>(_let, StringComparer.Ordinal);
+
+    /// <summary>Replaces all let variables with a prior <see cref="LetSnapshot"/> capture.</summary>
+    public void RestoreLets(IReadOnlyDictionary<string, StoryValue> lets)
+    {
+        _let.Clear();
+        foreach (var (name, value) in lets)
+        {
+            _let[name] = value;
+        }
+    }
 
     /// <summary>Clears all let variables, e.g. before rendering a new passage.</summary>
     public void ClearLetScope() => _let.Clear();
@@ -82,7 +108,9 @@ public sealed class VariableStore : IStoryEvalContext
     /// <summary>
     /// Creates a sandbox copy sharing the same PRNG (so seed-key occurrence counters keep
     /// advancing) but with independent session/let state — used for the popup transaction model,
-    /// where content evaluation must stay pending until the popup is closed.
+    /// where content evaluation must stay pending until the popup is closed. The copy starts with the
+    /// let variables set so far, so popup content reads the passage's own and an enclosing loop's; one
+    /// set in the copy stays there, since <see cref="CommitChangesTo"/> commits session variables only.
     /// </summary>
     /// <remarks>
     /// A nested popup (a <c>popup</c> node inside another popup's own <c>content:</c> — see
@@ -109,6 +137,7 @@ public sealed class VariableStore : IStoryEvalContext
         var clone = new VariableStore(new Dictionary<string, VarDef>(), _prng, _evaluator);
         var currentState = SessionSnapshot();
         clone.RestoreSession(currentState);
+        clone.RestoreLets(_let);
         clone._cloneBaseline = _cloneBaseline ?? currentState;
         return clone;
     }
@@ -127,6 +156,8 @@ public sealed class VariableStore : IStoryEvalContext
     /// AdvancedWeaponryIntro's trailing `sepinc1`/`sepinc2`/... assigns (after its own setup popup)
     /// were wiped the moment that popup's Close was clicked, even though they'd already run against
     /// the live store during the SAME render, well before the popup was ever shown to the player.
+    /// Records, maps and arrays of records are merged the same way inside (see <see cref="ValueMerge"/>), so
+    /// one player's popup can't overwrite the field or entry another player's has just written.
     /// </summary>
     /// <exception cref="InvalidOperationException"><c>this</c> was not created via <see cref="Clone"/>.</exception>
     public void CommitChangesTo(VariableStore live)
@@ -138,11 +169,18 @@ public sealed class VariableStore : IStoryEvalContext
 
         foreach (var (key, value) in _session)
         {
-            if (!_cloneBaseline.TryGetValue(key, out var baselineValue) || baselineValue != value)
+            if (_cloneBaseline.TryGetValue(key, out var baselineValue) && live._session.TryGetValue(key, out var liveValue))
+            {
+                var merged = ValueMerge.Merge(baselineValue, value, liveValue);
+                live.SetSessionVariable(key, _lastCommit?.TryGetValue(key, out var committed) is true ? ValueMerge.Merge(committed, value, merged) : merged);
+            }
+            else
             {
                 live.SetSessionVariable(key, value);
             }
         }
+
+        _lastCommit = SessionSnapshot();
     }
 
     /// <summary>
@@ -154,16 +192,4 @@ public sealed class VariableStore : IStoryEvalContext
     /// template strings share one implementation.
     /// </summary>
     public string ExpandTemplate(string template) => _evaluator.ExpandTemplate(template, this);
-
-    // Canonical zero per VarKind (empty string, 0, false, empty record, empty array) whenever
-    // def.Default isn't set — see VarDef.Default's remarks on when it's set at all.
-    private static StoryValue DefaultValueFor(VarDef def) => def.VarType switch
-    {
-        VarKind.Integer => StoryValue.Of(def.Default is long l ? l : Convert.ToInt64(def.Default ?? 0L)),
-        VarKind.Boolean => StoryValue.Of(def.Default as bool? ?? false),
-        VarKind.Record => new StoryValue.RecordVal(new Dictionary<string, StoryValue>()),
-        VarKind.StringArray or VarKind.IntArray or VarKind.BooleanArray or VarKind.RecordArray =>
-            StoryValue.Of(new List<StoryValue>()),
-        _ => StoryValue.Of(def.Default as string ?? ""), // VarKind.String
-    };
 }

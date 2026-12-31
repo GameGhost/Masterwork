@@ -70,7 +70,7 @@ body {
     z-index: 1;
     width: 100%;
     height: 70vh;
-    background-image: url('images/backgrounds/sky-dome.png');
+    background-image: url('images/backgrounds/sky-dome.webp');
     background-repeat: no-repeat;
     background-size: 100% 100%;
     background-position: top center;
@@ -96,14 +96,14 @@ body {
     z-index: 2;
     width: 100%;
     height: 70vh;
-    background-image: url('images/backgrounds/mountain.png');
+    background-image: url('images/backgrounds/mountain.webp');
 }
 
 .mws-main-menu-village {
     z-index: 3;
     width: 100%;
     height: 70vh;
-    background-image: url('images/backgrounds/village.png');
+    background-image: url('images/backgrounds/village.webp');
 }
 
 /* Manor -- positioned with a fixed px offset from the left edge (not vw/%), so as the viewport
@@ -116,7 +116,7 @@ body {
     height: 110vh;
     aspect-ratio: 1;
     background-image: url(
-    'images/backgrounds/manor-combined.png');
+    'images/backgrounds/manor-combined.webp');
     background-repeat: no-repeat;
     background-size: 100% 100%;
     background-position: left bottom;
@@ -129,7 +129,7 @@ body {
     z-index: 6;
     width: 100%;
     height: 100%;
-    background-image: url('images/backgrounds/vignette.png');
+    background-image: url('images/backgrounds/vignette.webp');
     background-repeat: no-repeat;
     background-size: 100% 100%;
     background-position: center bottom;
@@ -151,7 +151,7 @@ body {
     border-image-repeat: stretch;
     border-image-slice: 7.8% 4.2% fill;
     border-image-width: 42px 40px;
-    border-image-source: url('images/backgrounds/border.png');
+    border-image-source: url('images/backgrounds/border.webp');
 }
 
 .mws-main-menu-help {
@@ -168,7 +168,7 @@ body {
     background-color: transparent;
     background-repeat: no-repeat;
     background-size: 100%;
-    background-image: url('images/ui/button_question.png');
+    background-image: url('images/ui/button_question.webp');
 }
 
 /* Fixed rem width, not vw-derived -- stays a constant on-screen size as the window resizes (large-
@@ -231,7 +231,7 @@ body {
     background-color: transparent;
     background-repeat: no-repeat;
     background-size: 100% 100%;
-    background-image: url('images/ui/button_brown.png');
+    background-image: url('images/ui/button_brown.webp');
     border: none;
     border-radius: 0;
     color: #2b2016;
@@ -247,6 +247,11 @@ body {
        wrapped to 2 lines while the single-word labels just overflowed instead -- inconsistent.
        Applies everywhere, not just the breakpoints below. */
     white-space: nowrap;
+}
+
+/* "Nouvelle partie" is wider than the button at the standard size. */
+.mws-main-menu-buttons:lang(fr) button {
+    font-size: 1.15rem;
 }
 
 .mws-main-menu-buttons button:hover:not(:disabled) {
@@ -328,6 +333,10 @@ body {
         font-size: 1.85rem;
         min-width: 200px;
     }
+
+    .mws-main-menu-buttons:lang(fr) button {
+        font-size: 1.25rem;
+    }
 }
 
 /* -- Wide (phone landscape) --------------------------------------------------------------------
@@ -406,6 +415,10 @@ body {
            short matches both breakpoints, so this needed restating here too. */
         min-width: auto;
     }
+
+    .mws-main-menu-buttons:lang(fr) button {
+        font-size: min(1rem, 1.9vw);
+    }
 }
 
 /* -- Web splash --------------------------------------------------------------------------------
@@ -455,7 +468,7 @@ body {
  * my-fathers-work-template's own OptionsDialog skin (same assets/numbers) rather than a fresh
  * design, so the app's "no module loaded" dialog and a loaded module's in-game dialog read as the
  * same UI. Only real difference: plain relative url(...) paths instead of that module's
- * image://slug indirection, which only exists once a module is loaded. button_brown/green/red.png
+ * image://slug indirection, which only exists once a module is loaded. button_brown/green/red.webp
  * are the same files already bundled for the main menu's own buttons. */
 
 /* Standard brown/green/red buttons -- Apply/Cancel/Quit/Resume/Save/Abandon all go through these
@@ -487,19 +500,19 @@ body {
 }
 
 .style-btn-brown {
-    background-image: url('images/ui/button_brown.png');
+    background-image: url('images/ui/button_brown.webp');
     color: #2b2016;
     text-shadow: 0 1px 1px rgba(255, 255, 255, 0.3);
 }
 
 .style-btn-green {
-    background-image: url('images/ui/button_green.png');
+    background-image: url('images/ui/button_green.webp');
     color: #152218;
     text-shadow: 0 1px 1px rgba(255, 255, 255, 0.3);
 }
 
 .style-btn-red {
-    background-image: url('images/ui/button_red.png');
+    background-image: url('images/ui/button_red.webp');
     color: #2b0d0d;
     text-shadow: 0 1px 1px rgba(255, 255, 255, 0.3);
 }
@@ -530,9 +543,12 @@ body {
 .mws-btn-sm.style-btn-red {
     width: 12em;
     font-size: 1em;
+    /* Keeps a long label, as French ones are, off the metal frame: it wraps instead. */
+    padding-inline: 1em;
+    text-wrap: balance;
 }
 
-/* Big Options panel -- panel_general.png (866x688), 9-slice border-image so corner ironwork stays
+/* Big Options panel -- panel_general.webp (866x688), 9-slice border-image so corner ironwork stays
    a fixed on-screen thickness regardless of dialog size. */
 .mws-options-dialog {
     position: relative;
@@ -542,7 +558,7 @@ body {
     border-style: solid;
     border-color: transparent;
     border-width: 20px;
-    border-image-source: url('images/backgrounds/panel_general.png');
+    border-image-source: url('images/backgrounds/panel_general.webp');
     border-image-slice: 11.6% 9.2% fill;
     border-image-width: 40px;
     border-image-repeat: stretch;
@@ -566,7 +582,12 @@ body {
     justify-content: center;
 }
 
-/* Small general panel -- quit-confirm, resume-confirm, and the save-name prompt (panel_general_small.png,
+/* Wider than the standard button, for the French labels. */
+.mws-options-dialog .mws-dialog-actions button {
+    width: 7em;
+}
+
+/* Small general panel -- quit-confirm, resume-confirm, and the save-name prompt (panel_general_small.webp,
    866x417). Same border-image technique as the big panel above, scaled for this asset's shorter
    height. */
 .mws-dialog--sm {
@@ -577,7 +598,7 @@ body {
     border-style: solid;
     border-color: transparent;
     border-width: 20px;
-    border-image-source: url('images/backgrounds/panel_general_small.png');
+    border-image-source: url('images/backgrounds/panel_general_small.webp');
     border-image-slice: 19.2% 9.2% fill;
     border-image-width: 40px;
     border-image-repeat: stretch;
@@ -604,8 +625,17 @@ body {
     font-size: 1.25em;
 }
 
+/* At larger text sizes three buttons take two rows. */
 .mws-dialog--sm .mws-dialog-actions {
+    flex-wrap: wrap;
     justify-content: center;
+}
+
+/* Room above and below for labels of three lines, which French ones reach side by side. */
+.mws-dialog--sm .mws-dialog-actions button {
+    flex: 1 1 9em;
+    max-width: 12em;
+    padding-block: 1em;
 }
 
 @media (max-width: 35rem) {
@@ -613,6 +643,16 @@ body {
     .mws-options-dialog .mws-dialog-actions {
         flex-direction: column;
         align-items: center;
+    }
+
+    .mws-options-dialog {
+        padding-inline: 0.9rem;
+    }
+
+    .mws-dialog--sm .mws-dialog-actions button {
+        flex: none;
+        max-width: none;
+        width: min(100%, 16em);
     }
 }
 
@@ -641,12 +681,12 @@ body {
     border-radius: 4px;
 }
 
-/* Volume/text-size sliders -- slider_base.png (400x28) track, slider_button.png (64x64) thumb. */
+/* Volume/text-size sliders -- slider_base.webp (400x28) track, slider_button.webp (64x64) thumb. */
 .mws-options-input[type="range"] {
     appearance: none;
     -webkit-appearance: none;
     height: 28px;
-    background-image: url('images/ui/slider_base.png');
+    background-image: url('images/ui/slider_base.webp');
     background-size: 100% 100%;
     background-repeat: no-repeat;
     background-color: transparent;
@@ -664,7 +704,7 @@ body {
     -webkit-appearance: none;
     width: 28px;
     height: 28px;
-    background-image: url('images/ui/slider_button.png');
+    background-image: url('images/ui/slider_button.webp');
     background-size: 100% 100%;
     background-repeat: no-repeat;
     background-color: transparent;
@@ -676,7 +716,7 @@ body {
 .mws-options-input[type="range"]::-moz-range-thumb {
     width: 28px;
     height: 28px;
-    background-image: url('images/ui/slider_button.png');
+    background-image: url('images/ui/slider_button.webp');
     background-size: 100% 100%;
     background-repeat: no-repeat;
     background-color: transparent;
@@ -695,23 +735,25 @@ body {
     cursor: default;
 }
 
-.mws-options-value {
+/* The dialog's class too, to outrank the modules' own stylesheet, which in game is applied after this one. */
+.mws-options-dialog .mws-options-value {
     display: inline-block;
-    width: 3ch;
+    width: 4.5ch;
     flex-shrink: 0;
     text-align: right;
     color: #f2b781;
     font-weight: 700;
 }
 
-/* Mute checkbox -- checkbox_outline.png/checkbox_checkmark.png, scaled to the slider's own 28px
+/* Checkboxes in dialogs -- checkbox_outline.webp/checkbox_checkmark.webp, scaled to the slider's own 28px
    row height. */
-.mws-mute-checkbox {
+.mws-mute-checkbox,
+.mws-dialog-check input {
     appearance: none;
     width: 1.75rem;
     height: 1.75rem;
     flex-shrink: 0;
-    background-image: url('images/ui/checkbox_outline.png');
+    background-image: url('images/ui/checkbox_outline.webp');
     background-size: 100% 100%;
     background-repeat: no-repeat;
     background-color: transparent;
@@ -720,10 +762,26 @@ body {
     vertical-align: middle;
 }
 
-.mws-mute-checkbox:checked {
-    background-image: url('images/ui/checkbox_checkmark.png'), url('images/ui/checkbox_outline.png');
+.mws-mute-checkbox:checked,
+.mws-dialog-check input:checked {
+    background-image: url('images/ui/checkbox_checkmark.webp'), url('images/ui/checkbox_outline.webp');
     background-size: 75% 75%, 100% 100%;
     background-position: center, 0;
+}
+
+.mws-dialog-check {
+    margin-bottom: 1rem;
+    color: #e8c9a0;
+}
+
+.mws-options-hint {
+    color: #f2b781;
+}
+
+/* app.css's red is meant for light backgrounds, and is hard to read on these dark panels. */
+.mws-version-warning,
+.mws-dialog--sm p.mws-version-warning {
+    color: #ff8a75;
 }
 
 .mws-mute-label {
@@ -731,7 +789,7 @@ body {
     font-size: 0.9em;
 }
 
-/* Save-name prompt's text input -- input_small.png, 9-slice so a typed name of any length doesn't
+/* Save-name prompt's text input -- input_small.webp, 9-slice so a typed name of any length doesn't
    distort the asset's rounded end caps. */
 .mws-save-name-input {
     display: block;
@@ -741,7 +799,7 @@ body {
     border-style: solid;
     border-color: transparent;
     border-width: 15px;
-    border-image-source: url('images/ui/input_small.png');
+    border-image-source: url('images/ui/input_small.webp');
     border-image-slice: 20% 15% fill;
     border-image-width: 15px 48px;
     border-image-repeat: stretch;
@@ -762,7 +820,7 @@ body {
 
 /* Language dropdowns (UI language / preferred module language, MainMenu context; also reused
    as-is by Start New Game's own language dropdown, .mws-module-language) --
-   dropdown_button.png supplies just the arrow-toggle graphic; appearance: none drops the native
+   dropdown_button.webp supplies just the arrow-toggle graphic; appearance: none drops the native
    arrow so it doesn't double up. The closed control is fully stylable this way, but a native
    select's own open/expanded option list isn't -- there's no standard, cross-browser way to draw
    custom rounded-panel/checkmark chrome around it, so this only reaches the closed box and each
@@ -774,7 +832,7 @@ body {
     height: 2.5rem;
     padding: 0 2.5rem 0 0.75rem;
     background-color: #14161c;
-    background-image: url('images/ui/dropdown_button.png');
+    background-image: url('images/ui/dropdown_button.webp');
     background-repeat: no-repeat;
     background-position: right 0.25rem center;
     background-size: 1.75rem;
@@ -836,7 +894,7 @@ body {
     position: fixed;
     inset: 0;
     z-index: -2;
-    background-image: url('images/module-select/leather-background.png');
+    background-image: url('images/module-select/leather-background.webp');
     background-size: cover;
     background-position: center;
 }
@@ -856,7 +914,7 @@ body {
     border-image-repeat: stretch;
     border-image-slice: 7.8% 4.2% fill;
     border-image-width: 42px 40px;
-    border-image-source: url('images/backgrounds/border.png');
+    border-image-source: url('images/backgrounds/border.webp');
 }
 
 /* Same narrow-viewport crop as .mws-main-menu-border -- was missing here, which is why the side
@@ -885,7 +943,7 @@ body {
     background-color: transparent;
     background-repeat: no-repeat;
     background-size: 100%;
-    background-image: url('images/ui/button_back_orange.png');
+    background-image: url('images/ui/button_back_orange.webp');
 }
 
 .mws-scenario-back-button:hover {
@@ -929,6 +987,17 @@ body {
 .mws-start-new-game h2 {
     color: #f2c879;
     font-family: 'Germania One', 'Averia Libre', serif;
+}
+
+/* An error at the top of the screen starts to the right of the back button, not under it. */
+.mws-start-new-game > .mws-version-warning {
+    margin-left: 4rem;
+}
+
+/* Try again, on the error screen: wider than the standard button, for its French label. */
+.mws-start-new-game > .style-btn-brown {
+    width: 8em;
+    margin: 0 auto;
 }
 
 /* Toolbar -- brown standard buttons, right-aligned, dialed down from the standard 13rem/1.6rem
@@ -998,11 +1067,11 @@ body {
 }
 
 .mws-carousel-back {
-    background-image: url('images/ui/arrow_left.png');
+    background-image: url('images/ui/arrow_left.webp');
 }
 
 .mws-carousel-forward {
-    background-image: url('images/ui/arrow_right.png');
+    background-image: url('images/ui/arrow_right.webp');
 }
 
 /* opacity on top of grayscale (not just the filter alone, which reads fairly subtly against these
@@ -1033,12 +1102,18 @@ body {
    hard to read against busy thumbnail art). Sized from the carousel row's own height
    (.mws-module-tile-image below), not a fixed width, so every tile's width follows via aspect-ratio
    and shrinks together when the well needs more room. background-size: contain lets a differently-
-   proportioned thumbnail letterbox instead of distorting. */
+   proportioned thumbnail letterbox instead of distorting.
+   width: auto lets the tile take its width from the image, so neighbouring tiles never overlap.
+   That only works if the image's height is definite (see .mws-module-tile-image) and the title
+   adds nothing to the tile's width (see .mws-module-tile-title). */
 .mws-module-tile {
+    --mws-tile-gap: 0.3rem;
+    --mws-tile-title-height: calc(1.15rem * 1.15 * 2);
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 0.3rem;
+    gap: var(--mws-tile-gap);
+    width: auto;
     height: 100%;
     padding: 0;
     background: none;
@@ -1046,10 +1121,14 @@ body {
     border-radius: 0;
 }
 
+/* The explicit height (the tile less the title and the gap) is what lets aspect-ratio give the
+   image a width the tile can size itself from. Under flex alone the image's height isn't known
+   while the tile's width is worked out, so the tile collapses to its title's width. */
 .mws-module-tile-image {
     position: relative;
     flex: 1 1 auto;
     min-height: 0;
+    height: calc(100% - var(--mws-tile-title-height) - var(--mws-tile-gap));
     width: auto;
     aspect-ratio: 455 / 633;
     overflow: hidden;
@@ -1073,24 +1152,35 @@ body {
     position: absolute;
     inset: 0;
     pointer-events: none;
-    background-image: url('images/module-select/tile-border-inactive.png');
+    background-image: url('images/module-select/tile-border-inactive.webp');
     background-repeat: no-repeat;
     background-size: 100% 100%;
 }
 
 .mws-module-tile.selected .mws-module-tile-border {
-    background-image: url('images/module-select/tile-border-active.png');
+    background-image: url('images/module-select/tile-border-active.webp');
 }
 
 /* Below the image, centered -- neutral grey normally, gold when selected, matching the border swap
-   above. flex: none keeps it from being squeezed by the image's own flex: 1 1 auto. */
+   above. flex: none keeps it from being squeezed by the image's own flex: 1 1 auto.
+   width: 0 + min-width: 100% fills the tile without adding to its width. Two lines
+   (--mws-tile-title-height), whatever the title, so that the images line up. A title that
+   needs more is cut short; the tile's title attribute carries the full name. */
 .mws-module-tile-title {
     flex: none;
+    width: 0;
+    min-width: 100%;
+    height: var(--mws-tile-title-height);
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    text-wrap: balance;
     text-align: center;
     color: #9a9a9a;
     font-family: 'Germania One', 'Averia Libre', serif;
-    font-size: 1.25rem;
-    line-height: 1.2;
+    font-size: 1.15rem;
+    line-height: 1.15;
     text-shadow: 0.1em 0.1em 1px black;
 }
 
@@ -1132,7 +1222,7 @@ body {
     position: relative;
     background: rgba(18, 15, 13, 0.55);
     border: 7px silver solid;
-    border-image-source: url('images/module-select/hub-section-border.png');
+    border-image-source: url('images/module-select/hub-section-border.webp');
     border-image-slice: 14;
     border-image-width: 7px;
     border-image-repeat: stretch;
@@ -1193,17 +1283,17 @@ body {
 }
 
 /* Same closed-control treatment as the settings dialog's own dropdowns (see that rule's comment for
-   why only the closed box is reachable). Sized down to fit inline in the header row. Greyscale when
-   disabled (a module with only one language), same convention as every other disabled control. */
+   why only the closed box is reachable). Sized down to fit inline in the header row. */
 .mws-module-language {
-    position: static;
     height: 2rem;
+    min-width: 6.2rem;
+    padding: 0 1.8rem 0 0.5rem;
+    background-size: 1.4rem;
     font-size: 0.85rem;
 }
 
-.mws-module-language:disabled {
-    filter: grayscale(1);
-    cursor: default;
+.mws-module-language-field {
+    color: #e8c9a0;
 }
 
 /* Play -- icon-only, same "graphical trigger, aria via visually-hidden text" pattern as the
@@ -1219,7 +1309,7 @@ body {
     background-color: transparent;
     background-repeat: no-repeat;
     background-size: 100%;
-    background-image: url('images/ui/button_forward_orange.png');
+    background-image: url('images/ui/button_forward_orange.webp');
 }
 
 .mws-scenario-play-button:hover {
@@ -1231,7 +1321,8 @@ body {
  * only the SLOT each tile occupies while scrolling changes: flex: 0 0 100% makes each slot the full
  * carousel width (with the narrower image centered via .mws-module-tile's own align-items: center),
  * so exactly one tile is visible between the arrows. scroll-snap-type/-align keep StepCarousel's own
- * centerElement() landing cleanly on a slot boundary. */
+ * centerElement() landing cleanly on a slot boundary. The title takes as many lines as it needs
+ * here: only one tile shows, and the image's flex-shrink makes room. */
 @media (max-width: 45.99rem) and (min-height: 30.01rem) {
     .mws-module-toolbar .style-btn-brown,
     .mws-upload-button.style-btn-brown,
@@ -1250,8 +1341,9 @@ body {
     }
 
     .mws-module-tile-title {
+        display: block;
+        height: auto;
         font-size: 1.4rem;
-        white-space: normal;
     }
 }
 
@@ -1273,9 +1365,22 @@ body {
         order: 1;
     }
 
+    .mws-module-detail-actions {
+        order: 1;
+    }
+
     .mws-module-detail-header {
         order: 2;
         justify-content: flex-end;
+    }
+
+    .mws-module-start {
+        flex: 1 1 100%;
+        justify-content: flex-end;
+    }
+
+    .mws-scenario-play-button {
+        width: 3rem;
     }
 }
 
@@ -1298,15 +1403,25 @@ body {
 
     /* Unlike portrait, more than one tile can show here, but the row is usually narrow enough that
        only one fits -- without room to scroll past the list's own start/end, the first/last tile
-       could never reach visual center the way a middle tile can. auto margins on just the
-       first/last tile open up the scroll range enough for centerElement() to actually center them,
-       adapting to the tile's real rendered width instead of a fixed padding guess. */
+       could never reach visual center the way a middle tile can. A margin of half the carousel
+       less half a tile on just the first/last tile opens up the scroll range for centerElement()
+       to center them. The tile's width is worked out from the carousel's height, the same way
+       .mws-module-tile-image gets it, which is why the carousel is a size container here. (Auto
+       margins can't do this: they only take up free space, and an overflowing row has none.) */
+    .mws-module-carousel {
+        container-type: size;
+    }
+
+    .mws-module-tile {
+        --mws-tile-end-margin: max(0px, 50cqw - (100cqh - var(--mws-tile-title-height) - var(--mws-tile-gap)) * 455 / 633 / 2);
+    }
+
     .mws-module-tile:first-child {
-        margin-inline-start: auto;
+        margin-inline-start: var(--mws-tile-end-margin);
     }
 
     .mws-module-tile:last-child {
-        margin-inline-end: auto;
+        margin-inline-end: var(--mws-tile-end-margin);
     }
 
     .mws-module-detail,
@@ -1315,6 +1430,46 @@ body {
         width: 0;
         margin-right: 1rem;
     }
+}
+
+/* -- Voice step (VoiceStep.razor) ----------------------------------------------------------------
+ * The same framed panel as the detail well above. The radio art is what the modules use for their
+ * own radio inputs. */
+.mws-voice-step {
+    padding: 1em 1.2em;
+    background: rgba(18, 15, 13, 0.55);
+    border: 7px silver solid;
+    border-image-source: url('images/module-select/hub-section-border.webp');
+    border-image-slice: 14;
+    border-image-width: 7px;
+    border-image-repeat: stretch;
+    border-radius: 15px;
+    scrollbar-width: thin;
+    scrollbar-color: grey transparent;
+}
+
+.mws-voice-step h2 {
+    color: #ffbc53;
+    font-family: 'Germania One', 'Averia Libre', serif;
+    font-size: 1.7em;
+}
+
+.mws-voice-step-tracks {
+    font-size: 1.15rem;
+}
+
+.mws-voice-step-tracks input[type="radio"] {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 2.25rem;
+    height: 2.25rem;
+    margin: 0;
+    background: url('images/ui/radio_unselected.webp') center / contain no-repeat;
+    cursor: pointer;
+}
+
+.mws-voice-step-tracks input[type="radio"]:checked {
+    background-image: url('images/ui/radio_selected.webp');
 }
 
 /* -- Manage Modules / Continue (ManageModules.razor, ContinueList.razor) -----------------------
@@ -1361,7 +1516,8 @@ body {
     margin: 10px 57px 0.75rem;
     color: #f2b17b;
     text-shadow: 4px 6px 4px rgba(0, 0, 0, 0.8);
-    font-size: 2.6em;
+    /* Capped, so that at the larger text sizes it stays clear of the back button. */
+    font-size: min(2.6em, 3rem);
     font-weight: bolder;
     text-transform: uppercase;
     letter-spacing: 0.05em;
@@ -1374,7 +1530,7 @@ body {
 .mws-save-row {
     background: rgba(18, 15, 13, 0.55);
     border: 7px silver solid;
-    border-image-source: url('images/module-select/hub-section-border.png');
+    border-image-source: url('images/module-select/hub-section-border.webp');
     border-image-slice: 14;
     border-image-width: 7px;
     border-image-repeat: stretch;
@@ -1399,13 +1555,17 @@ body {
     border-top-color: rgba(192, 192, 192, 0.35);
 }
 
+.mws-source-listing .mws-btn-sm.style-btn-brown {
+    width: 8.5em;
+}
+
 /* The source URL field wears the same input_large art as the setup inputs inside modules
    (mwf-common-assets' .style-setup-input), so typing an address here looks like typing a town
    name during setup rather than like a bare browser control. */
 .mws-source-url {
     padding: 0.6em 0.9em;
     box-sizing: border-box;
-    background-image: url('images/ui/input_large.png');
+    background-image: url('images/ui/input_large.webp');
     background-size: 100% 100%;
     background-repeat: no-repeat;
     background-color: transparent;
@@ -1454,7 +1614,7 @@ body {
    Continue-only markup class.
    Absolutely positioned with explicit left/right (rather than margins on a centered box) so each
    side clears the back button / Import Save button by its own actual width. rem, not em, throughout
-   the calc()s -- em here would resolve against .mws-screen-title's OWN font-size (2.6em) rather than
+   the calc()s -- em here would resolve against .mws-screen-title's OWN font-size rather than
    the flanking buttons', wildly overshooting. 50px + 3.25rem is the back button's inset + width;
    50px + 8.9rem is the screen's padding + the Import Save button's rendered width. +1rem on each side
    is breathing room before the title text starts. First-pass numbers (a calculation, not a measured
@@ -1472,6 +1632,17 @@ body {
         left: calc(50px + 3.25rem + 1rem);
         right: calc(50px + 8.9rem + 1rem);
         margin: 0;
+    }
+
+    /* Sources' toolbar holds an address field as wide as the screen, so its title keeps its own row. */
+    .mws-scenario-screen:has(.mws-source-url) .mws-screen-title {
+        position: static;
+        margin: 0 57px 0.25rem;
+        font-size: min(2em, 2.4rem);
+    }
+
+    .mws-module-toolbar:has(.mws-source-url) {
+        margin-left: 4rem;
     }
 
     /* A title inside .mws-screen-header already shares its row with the toolbar through that grid,
@@ -1544,7 +1715,7 @@ body {
     gap: 0;
     background: rgba(18, 15, 13, 0.55);
     border: 7px silver solid;
-    border-image-source: url('images/module-select/hub-section-border.png');
+    border-image-source: url('images/module-select/hub-section-border.webp');
     border-image-slice: 14;
     border-image-width: 7px;
     border-image-repeat: stretch;
@@ -1607,7 +1778,7 @@ body {
     border-style: solid;
     border-color: transparent;
     border-width: 20px;
-    border-image-source: url('images/help/popup-parchment-border.png');
+    border-image-source: url('images/help/popup-parchment-border.webp');
     border-image-slice: 6% 4% fill;
     border-image-width: 20px;
     border-image-repeat: stretch;
@@ -1631,8 +1802,20 @@ body {
     scrollbar-color: #8a6a4a rgba(0, 0, 0, 0.1);
 }
 
-.mws-help-content-body p {
+.mws-help-content-body > * {
     margin: 0;
+}
+
+.mws-help-content-body > * + * {
+    margin-top: 0.75em;
+}
+
+.mws-help-content-body ul {
+    padding-left: 1.4em;
+}
+
+.mws-help-content-body li + li {
+    margin-top: 0.3em;
 }
 
 .mws-help-content-body::-webkit-scrollbar {

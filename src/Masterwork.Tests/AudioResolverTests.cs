@@ -31,6 +31,8 @@ public class AudioResolverTests
         new()
         {
             Id = id,
+            Source = new PopupNode { StateAffecting = false },
+            Lets = new Dictionary<string, StoryValue>(),
             Header = [],
             Content = [],
             Actions = nestedActions ?? [],

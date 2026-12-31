@@ -1294,7 +1294,7 @@ public class ExtractorTests
         // headingPrefix, still executing normally as part of the body). Confirmed against the
         // engine: title evaluates strictly AFTER the full body renders (PassageRenderer.Render), a
         // `let`'s value persists in the same VariableStore instance title expansion reads from
-        // (ClearLetScope has no call sites in engine code), and a `{letname}` placeholder embedded
+        // (lets are cleared only before a passage renders), and a `{letname}` placeholder embedded
         // in one ternary arm's own string literal gets its own recursive ExpandTemplate pass once
         // that arm is selected — so this hoists correctly and safely.
         var passages = Extract("""

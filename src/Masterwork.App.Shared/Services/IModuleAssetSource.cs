@@ -10,7 +10,7 @@ namespace Masterwork.App.Shared.Services;
 /// marshaling the (often large) asset bytes across the JS/.NET boundary into managed memory, which
 /// measurably matters: per-asset <c>byte[]</c> JSInterop marshaling was the dominant cost behind
 /// visible multi-second stalls and multi-hundred-MB memory spikes when preloading a module with many
-/// sizable images. <see cref="PreloadedModuleAssetSource"/> wraps one of these to resolve every asset
+/// sizable images. <see cref="SessionAssetSource"/> wraps one of these to resolve every asset
 /// (<see cref="ListAssetPathsAsync"/>) up front instead of per-passage-reference lazily, with
 /// progress — see its own remarks for why.
 /// </summary>

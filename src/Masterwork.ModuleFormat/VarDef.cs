@@ -1,10 +1,9 @@
 namespace Masterwork.ModuleFormat;
 
 /// <summary>
-/// A session or let variable's declared type. Mirrors <c>Masterwork.Engine.StoryValue</c>'s value
-/// kinds (string/int/bool/record/array), with arrays split by element kind purely as
-/// declaration-time documentation — <c>StoryValue.ArrayVal</c> is untyped/heterogeneous at runtime,
-/// so this distinction isn't enforced by anything that reads it.
+/// The kind of value a variable is declared to hold. <c>Masterwork.Engine.StoryValue</c> has a single
+/// array kind, so the four old <c>*_array</c> kinds, still read for v0.5 modules, differ only in the
+/// declaration.
 /// </summary>
 public enum VarKind
 {
@@ -16,6 +15,8 @@ public enum VarKind
     IntArray,
     BooleanArray,
     RecordArray,
+    Array,
+    Map,
 }
 
 /// <summary>Converts between <see cref="VarKind"/> and its <c>_variables.yaml</c> text form.</summary>
@@ -32,52 +33,76 @@ public static class VarKindText
         VarKind.IntArray => "int_array",
         VarKind.BooleanArray => "bool_array",
         VarKind.RecordArray => "record_array",
+        VarKind.Array => "array",
+        VarKind.Map => "map",
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };
 
     /// <summary>
-    /// Parses a <c>_variables.yaml</c> type token. Also accepts the legacy bare <c>"array"</c>
-    /// token (pre-typed-array extractor output) as <see cref="VarKind.StringArray"/> — arrays are
-    /// untyped at runtime, so this is a harmless default, not a real element-type claim.
+    /// Parses a built-in type's <c>_variables.yaml</c> name, the old <c>*_array</c> names included.
+    /// Returns <see langword="false"/> for any other name, such as one the module declares.
     /// </summary>
-    /// <exception cref="FormatException">The token isn't a recognized type.</exception>
-    public static VarKind Parse(string text) => text switch
+    public static bool TryParse(string text, out VarKind kind)
     {
-        "string" => VarKind.String,
-        "int" => VarKind.Integer,
-        "bool" => VarKind.Boolean,
-        "record" => VarKind.Record,
-        "string_array" => VarKind.StringArray,
-        "int_array" => VarKind.IntArray,
-        "bool_array" => VarKind.BooleanArray,
-        "record_array" => VarKind.RecordArray,
-        "array" => VarKind.StringArray,
-        _ => throw new FormatException($"Unknown variable type '{text}'"),
-    };
+        VarKind? parsed = text switch
+        {
+            "string" => VarKind.String,
+            "int" => VarKind.Integer,
+            "bool" => VarKind.Boolean,
+            "record" => VarKind.Record,
+            "string_array" => VarKind.StringArray,
+            "int_array" => VarKind.IntArray,
+            "bool_array" => VarKind.BooleanArray,
+            "record_array" => VarKind.RecordArray,
+            "array" => VarKind.Array,
+            "map" => VarKind.Map,
+            _ => null,
+        };
+        kind = parsed ?? default;
+        return parsed is not null;
+    }
 }
 
 /// <summary>
-/// A session variable's declared type and (rarely) an explicit default, from <c>_variables.yaml</c>
+/// A declared type and (rarely) an explicit default, from <c>_variables.yaml</c>
 /// (or the fixed typing rule the engine applies to legacy standard variables — see
-/// <see cref="Masterwork.ModuleFormat.VariableManifest"/>).
+/// <see cref="Masterwork.ModuleFormat.VariableManifest"/>). Describes a session variable, a field of a
+/// record type, or the items or keys of an array or map.
 /// </summary>
 public class VarDef
 {
-    /// <summary>The variable name.</summary>
+    /// <summary>The variable or field name; for an <see cref="ItemType"/> or <see cref="KeyType"/>, the type's name.</summary>
     public string Name { get; set; } = "";
 
-    /// <summary>The variable's declared type.</summary>
+    /// <summary>
+    /// The type's name as the declaration gives it: a built-in one (<c>int</c>, <c>string_array</c>) or one
+    /// the module declares. <see langword="null"/> for a legacy <c>standard_variables:</c> entry.
+    /// </summary>
+    public string? TypeName { get; set; }
+
+    /// <summary>The declared kind of value.</summary>
     public VarKind VarType { get; set; } = VarKind.String;
 
     /// <summary>
-    /// Explicit default, typed per <see cref="VarType"/>. Present only when it differs from
-    /// <see cref="VarType"/>'s canonical zero value (empty string, <c>0</c>, <c>false</c>, empty
-    /// record, empty array) — see <c>VariableStore</c>'s default derivation, which uses the
-    /// canonical zero whenever this is <see langword="null"/>. Always <see langword="null"/> for
-    /// <see cref="VarKind.Record"/>/<see cref="VarKind.RecordArray"/>: Cradle's <c>VarDefs</c> has
-    /// no record type, so there's no source a non-empty record default could come from.
+    /// Explicit default, typed per <see cref="VarType"/>: a <see cref="long"/>, <see cref="bool"/> or
+    /// <see cref="string"/>, a list of them for an array, or the value every entry of a map starts at.
+    /// <see langword="null"/> when none is declared: the variable then starts at its type's empty value
+    /// (empty string, <c>0</c>, <c>false</c>, empty array), a declared record at its fields' defaults,
+    /// and a map with every entry at its item type's default. Never set for a record.
     /// </summary>
     public object? Default { get; set; }
+
+    /// <summary>A choice's allowed values, for a <see cref="VarKind.String"/>. The engine doesn't enforce them.</summary>
+    public IReadOnlyList<string>? Values { get; set; }
+
+    /// <summary>A declared record type's fields by name. <see langword="null"/> for the bare <c>record</c> type.</summary>
+    public IReadOnlyDictionary<string, VarDef>? Fields { get; set; }
+
+    /// <summary>The type of an array's (the old <c>*_array</c> kinds included) or <see cref="VarKind.Map"/>'s items.</summary>
+    public VarDef? ItemType { get; set; }
+
+    /// <summary>The choice type a <see cref="VarKind.Map"/> is keyed by; its <see cref="Values"/> are the keys.</summary>
+    public VarDef? KeyType { get; set; }
 
     /// <summary>
     /// <see langword="true"/> for variables read from a legacy <c>standard_variables:</c> list

@@ -37,14 +37,26 @@ public sealed record LibraryEntry(
     ContentSource? Source,
     CatalogSnapshot? Snapshot)
 {
-    /// <summary>Title to display — the installed copy's, falling back to what the catalog advertises.</summary>
-    public string Title => Installed?.Title ?? Catalog?.Title ?? Id;
+    /// <summary>The title in <paramref name="locale"/> — the installed copy's, falling back to what the catalog advertises.</summary>
+    public string TitleIn(string? locale) =>
+        Installed?.Metadata.TitleIn(locale) ?? Catalog?.TitleIn(locale) ?? Id;
+
+    /// <summary>The description in <paramref name="locale"/>, from whichever side has one.</summary>
+    public string? DescriptionIn(string? locale) =>
+        Installed?.Metadata.DescriptionIn(locale) ?? Catalog?.DescriptionIn(locale);
+
+    /// <summary>The playtime estimate in <paramref name="locale"/>, from whichever side has one.</summary>
+    public string? PlaytimeIn(string? locale) =>
+        Installed?.Metadata.PlaytimeIn(locale) ?? Catalog?.PlaytimeIn(locale);
+
+    /// <summary>The title in the UI language.</summary>
+    public string Title => TitleIn(AppUiCultures.Current);
+
+    /// <summary>The description in the UI language.</summary>
+    public string? Description => DescriptionIn(AppUiCultures.Current);
 
     /// <summary>The version on offer: what's installed, or what could be.</summary>
     public string Version => Installed?.Version ?? Catalog?.Version ?? "";
-
-    /// <summary>Description to display, from whichever side has one.</summary>
-    public string? Description => Installed?.Description ?? Catalog?.Description;
 
     /// <summary>See <see cref="LibraryEntryState"/>.</summary>
     public LibraryEntryState State =>
@@ -52,9 +64,12 @@ public sealed record LibraryEntry(
         : Catalog is not null && SemVer.Compare(Catalog.Version, Installed.Version) > 0 ? LibraryEntryState.UpdateAvailable
         : LibraryEntryState.Installed;
 
-    /// <summary>Whether this can be installed or updated from a catalog right now — false unless its source is trusted.</summary>
+    /// <summary>Why the listed version can't be installed or updated to by this app (<see cref="AppRequirement"/>), or <see langword="null"/> if the app is new enough.</summary>
+    public string? AppBlockReason => Catalog is null ? null : AppRequirement.BlockReason(Catalog);
+
+    /// <summary>Whether this can be installed or updated from a catalog right now — false unless its source is trusted and the app is new enough.</summary>
     public bool CanInstall =>
-        Catalog is not null && Snapshot is { Decision: PackageTrustDecision.Trusted };
+        Catalog is not null && Snapshot is { Decision: PackageTrustDecision.Trusted } && AppBlockReason is null;
 }
 
 /// <summary>

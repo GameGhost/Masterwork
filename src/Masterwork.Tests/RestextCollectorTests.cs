@@ -1,4 +1,5 @@
 using Masterwork.Extractor;
+using Masterwork.ModuleFormat;
 
 namespace Masterwork.Tests;
 
@@ -22,6 +23,33 @@ public class RestextCollectorTests
         var entry = Assert.Single(entries);
         Assert.Equal("TCOD_TownName_001", entry.Key);
         Assert.Matches("^[A-Za-z_][A-Za-z0-9_]*$", entry.Key);
+    }
+
+    // The naming checks find a key's passage through RestextKeys.FromPassageId, so the extractor's keys
+    // must start with exactly that.
+    [Theory]
+    [InlineData("9Note", "_9Note")]
+    [InlineData("ATOW-Preparations", "ATOW_Preparations")]
+    [InlineData("Variable List CoD", "Variable_List_CoD")]
+    [InlineData("Café-Noir", "Caf__Noir")]
+    [InlineData("Été", "_t_")]
+    [InlineData("_9note", "_9note")]
+    [InlineData("RumorCreep", "RumorCreep")]
+    public void CollectPassage_KeyStartsWithThePassageIdsKeyForm(string passageId, string keyForm)
+    {
+        var collector = new RestextCollector();
+        var dict = new Dictionary<string, object?>
+        {
+            ["nodes"] = new List<Dictionary<string, object?>>
+            {
+                new() { ["type"] = "text", ["value"] = "Hello there" },
+            },
+        };
+
+        collector.CollectPassage(passageId, "000-passage.mws.yaml", dict);
+
+        Assert.Equal(keyForm, RestextKeys.FromPassageId(passageId));
+        Assert.Equal($"{keyForm}_001", Assert.Single(Assert.Single(collector.Passages).Entries).Key);
     }
 
     [Fact]

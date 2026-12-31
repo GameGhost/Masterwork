@@ -1,5 +1,6 @@
 @inherits LayoutComponentBase
 @implements IDisposable
+@using Masterwork.App.Shared.Resources
 @using Masterwork.App.Shared.Services
 @inject IAppSettingsStore SettingsStore
 @inject IAudioPlayer AudioPlayer
@@ -18,9 +19,9 @@
 @Body
 
 <div id="blazor-error-ui" data-nosnippet>
-    An unhandled error has occurred.
-    <a href="." class="reload">Reload</a>
-    <span class="dismiss">🗙</span>
+    @AppStrings.ErrorBanner_Message
+    <a href="." class="reload">@AppStrings.ErrorBanner_Reload</a>
+    <span class="dismiss" title="@AppStrings.Common_Dismiss">🗙</span>
 </div>
 
 @code {

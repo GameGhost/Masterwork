@@ -21,7 +21,7 @@ internal static class ReconcileCommand
         }
 
         var (englishDir, frenchDir, moduleDir) = (args[0], args[1], args[2]);
-        var locale = "fr-CA";
+        var locale = "fr";
         string? outPath = null;
         string? reportPath = null;
         string? title = null;
@@ -104,7 +104,7 @@ internal static class ReconcileCommand
             into the module.
 
             Options:
-              --locale <culture>   Locale written (default: fr-CA)
+              --locale <culture>   Locale written (default: fr)
               --out <file>         Restext output (default: <module-dir>/<locale>.restext)
               --report <file>      Report output (default: <module-dir>/.source/_reconcile-report.<locale>.md)
               --title <title>      Scenario name for the report heading (default: module folder name)

@@ -82,6 +82,7 @@ public sealed partial class RestextResolver : IRestextResolver
         LinkNode n => n with
         {
             Label = ResolveDisplay(n.Label, locale, warnings)!,
+            LabelSource = n.Label,
             Target = ResolveExpr(n.Target, locale, warnings),
             OnClick = ResolveNodeList(n.OnClick, locale, warnings),
             SnapshotLabel = ResolveDisplay(n.SnapshotLabel, locale, warnings),
@@ -89,9 +90,11 @@ public sealed partial class RestextResolver : IRestextResolver
         PopupNode p => p with
         {
             Label = ResolveDisplay(p.Label, locale, warnings),
+            LabelSource = p.Label,
             Header = ResolveNodeList(p.Header, locale, warnings),
             Content = ResolveNodeList(p.Content, locale, warnings),
             Okay = ResolveDisplay(p.Okay, locale, warnings),
+            OkaySource = p.Okay,
             Cancel = ResolveDisplay(p.Cancel, locale, warnings),
             Target = ResolveExpr(p.Target, locale, warnings),
             OnClose = ResolveNodeList(p.OnClose, locale, warnings),
@@ -189,7 +192,7 @@ public sealed partial class RestextResolver : IRestextResolver
 
     private static string EscapeForExpr(string s) => s.Replace("\\", "\\\\").Replace("\"", "\\\"");
 
-    // Keys may start with '_' — RestextCollector.SanitizeForRestextKey prepends '_' when a
+    // Keys may start with '_' — RestextKeys.FromPassageId prepends '_' when a
     // passage_id doesn't start with a letter (e.g. "1sttime-Suspicion" → "_1sttime_Suspicion_001").
     [GeneratedRegex(@"restext://([A-Za-z_][A-Za-z0-9_]*)")]
     private static partial Regex RestextRefRegex();

@@ -176,7 +176,7 @@ public class ModuleLibraryMergeTests
             WithBeta(
                 new HiddenCatalogListing(CatalogSourceKeys.Primary, "shared.module"),
                 new HiddenCatalogListing(AddedUrl, "shared.module")),
-            new InstalledModule("shared.module", "1.0.0", "Shared", "", [], "sha"));
+            new InstalledModule("shared.module", "1.0.0", [], "sha"));
 
         var entry = result.Entries.Single(e => e.Id == "shared.module");
         Assert.Equal(LibraryEntryState.Installed, entry.State);
@@ -214,7 +214,7 @@ public class ModuleLibraryMergeTests
     {
         // A manual upload nothing publishes.
         var result = await LoadAsync(
-            TwoSources(), WithBeta(), new InstalledModule("side.loaded", "1.0.0", "Side", "", [], "sha"));
+            TwoSources(), WithBeta(), new InstalledModule("side.loaded", "1.0.0", [], "sha"));
 
         var entry = result.Entries.Single(e => e.Id == "side.loaded");
         Assert.Equal(LibraryEntryState.Installed, entry.State);
@@ -264,7 +264,7 @@ public class ModuleLibraryMergeTests
         };
 
         var result = await LoadAsync(
-            downloader, WithBeta(), new InstalledModule("manual.upload", "1.0.0", "Manual", "", [], "sha"));
+            downloader, WithBeta(), new InstalledModule("manual.upload", "1.0.0", [], "sha"));
 
         // The primary's modules in its own order; then the beta source's (alpha is already claimed
         // by the primary, so only zulu); then anything installed that no source ranks.

@@ -1,3 +1,5 @@
+using Masterwork.ModuleFormat;
+
 namespace Masterwork.App.Shared.Services;
 
 /// <summary>
@@ -23,10 +25,20 @@ public sealed record WhiteLabelConfig
     public required string ShortName { get; init; }
 
     /// <summary>
-    /// The game this flavor accompanies, as it appears in running text (the main menu tagline, help)
-    /// and as the accessible name of the theme's logo.
+    /// The game this flavor accompanies, in the app's default language. Running text and the logo's
+    /// accessible name use <see cref="UiLanguageMetadata.DisplayGameName"/> instead, so a localized
+    /// edition's title shows in the UI language.
     /// </summary>
     public required string GameName { get; init; }
+
+    /// <summary>
+    /// <see cref="GameName"/> in other languages (e.g. a French edition's own title under
+    /// <c>fr</c>). A language with no entry, and none sharing its language, uses <see cref="GameName"/>.
+    /// </summary>
+    public LocalizedText LocalizedGameNames { get; init; } = LocalizedText.None;
+
+    /// <summary>The game's name in <paramref name="language"/> (as <see cref="LocalizedText.In"/> matches it), else <see cref="GameName"/>.</summary>
+    public string GameNameIn(string language) => LocalizedGameNames.In(language) ?? GameName;
 
     /// <summary>
     /// Who publishes <see cref="GameName"/>, for the app's statement that it is unofficial and not

@@ -9,9 +9,9 @@ namespace Masterwork.ModulePacker.Translation;
 /// </summary>
 public static class RestextLines
 {
-    /// <summary>Applies <paramref name="rewrite"/> to every entry's value; comments and blank lines are untouched.</summary>
+    /// <summary>Applies <paramref name="rewrite"/> (key, value) to every entry's value; comments and blank lines are untouched.</summary>
     /// <returns>The new file text and the keys whose value changed.</returns>
-    public static (string Text, IReadOnlyList<string> Changed) Rewrite(string text, Func<string, string> rewrite)
+    public static (string Text, IReadOnlyList<string> Changed) Rewrite(string text, Func<string, string, string> rewrite)
     {
         var sb = new StringBuilder(text.Length);
         var changed = new List<string>();
@@ -22,7 +22,7 @@ public static class RestextLines
             {
                 var key = line[..eq];
                 var value = line[(eq + 1)..];
-                var updated = rewrite(value);
+                var updated = rewrite(key, value);
                 if (updated != value)
                 {
                     sb.Append(key).Append('=').Append(updated).Append(ending);

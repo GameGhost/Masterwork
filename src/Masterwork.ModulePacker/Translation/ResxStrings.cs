@@ -28,16 +28,16 @@ public static partial class ResxStrings
         return result;
     }
 
-    /// <summary>Applies <paramref name="rewrite"/> to every string value, re-encoding only the ones it changes.</summary>
+    /// <summary>Applies <paramref name="rewrite"/> (name, value) to every string value, re-encoding only the ones it changes.</summary>
     /// <returns>The new file text and the names whose value changed.</returns>
-    public static (string Text, IReadOnlyList<string> Changed) Rewrite(string text, Func<string, string> rewrite)
+    public static (string Text, IReadOnlyList<string> Changed) Rewrite(string text, Func<string, string, string> rewrite)
     {
         var sb = new StringBuilder(text.Length);
         var changed = new List<string>();
         var last = 0;
         foreach (var entry in Entries(text))
         {
-            var updated = rewrite(entry.Value);
+            var updated = rewrite(entry.Name, entry.Value);
             if (updated == entry.Value)
             {
                 continue;

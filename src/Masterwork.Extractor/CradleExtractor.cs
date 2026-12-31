@@ -1343,9 +1343,8 @@ public partial class CradleExtractor
         // the engine: PassageRenderer.Render runs RenderNodes(passage.Nodes, ctx) — the ENTIRE body,
         // let included — to completion BEFORE evaluating Title: ExpandOrNull(passage.Title,
         // ctx.Store); VariableStore.SetLetVariable writes into the same ctx.Store that title
-        // expansion reads from, and ClearLetScope() has no call sites anywhere in engine code (only
-        // a unit test), so a let set anywhere during body rendering stays visible for the rest of
-        // that render. And ExpressionEvaluator's `Expr.StringLiteral s => StoryValue.Of(ExpandTemplate(s.Value,
+        // expansion reads from, and lets are cleared only before a passage renders, so a let set
+        // anywhere during body rendering stays visible for the rest of that render. And ExpressionEvaluator's `Expr.StringLiteral s => StoryValue.Of(ExpandTemplate(s.Value,
         // ctx))` means a `{letname}` placeholder embedded inside one ternary arm's own string
         // literal gets its own recursive resolution once that arm is selected — so a ternary title
         // built from per-branch let-dependent headings only ever evaluates the ONE arm whose

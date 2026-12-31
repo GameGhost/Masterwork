@@ -65,8 +65,8 @@ public sealed record RenderedPopup : RenderedAction
     public required bool StateAffecting { get; init; }
 
     /// <summary>
-    /// Custom label for the timeline scrubber entry created on Okay, set via <c>popup.snapshot</c>'s
-    /// string form; overrides the destination passage's own title (the default — see
+    /// Raw custom label for the timeline scrubber entry created on Okay, set via <c>popup.snapshot</c>'s
+    /// string form, with its placeholders filled on Okay, after <see cref="OnCloseRaw"/>; overrides the destination passage's own title (the default — see
     /// <see cref="GameSession.ResolvePassageTitle"/>). A <c>goto</c> within <see cref="OnCloseRaw"/>
     /// that preempts <see cref="Target"/> takes priority over this, if that <c>goto</c> sets its own
     /// <c>snapshot</c> (string form).

@@ -20,6 +20,17 @@ public sealed record CatalogPlayers(int? Min, int? Max);
 /// </param>
 public sealed record CatalogThumbnail(string Path, string Hash);
 
+/// <summary>What a package needs of the app installing it, mirroring a manifest's <c>app:</c> block.</summary>
+/// <param name="MinVersion">The oldest app version that can install it.</param>
+public sealed record CatalogAppRequirement(string? MinVersion = null)
+{
+    /// <summary>The requirement for <paramref name="minVersion"/>, or <see langword="null"/> without one, so the entry omits the block.</summary>
+    public static CatalogAppRequirement? From(string? minVersion) => minVersion is null ? null : new(minVersion);
+}
+
+/// <summary>One locale's entry in <see cref="CatalogEntry.Localized"/>. A field left null falls back to the entry's top-level one.</summary>
+public sealed record CatalogLocalizedText(string? Title = null, string? Description = null, string? Playtime = null);
+
 /// <summary>
 /// One downloadable item in a <see cref="CatalogDocument"/>. Browse metadata is duplicated from the
 /// package's own <c>manifest.yaml</c> so the app can render a full browse UI without downloading
@@ -28,13 +39,13 @@ public sealed record CatalogThumbnail(string Path, string Hash);
 /// </summary>
 public sealed record CatalogEntry
 {
-    /// <summary><c>"module"</c> or <c>"assets"</c> — the same vocabulary <see cref="ModuleManifest.ModuleType"/> uses.</summary>
+    /// <summary><c>"module"</c>, <c>"assets"</c> or <c>"voices"</c> — the same vocabulary a package's <c>type:</c> uses.</summary>
     public required string Type { get; init; }
 
     /// <summary>The package's own <see cref="ModuleManifest.Id"/>.</summary>
     public required string Id { get; init; }
 
-    /// <summary>Display title. Already locale-resolved by whatever generated the catalog — a catalog carries one language's text, not a localized list.</summary>
+    /// <summary>Display title in the package's default locale. <see cref="TitleIn"/> resolves it in another.</summary>
     public required string Title { get; init; }
 
     /// <summary>Semver-ish version of the package this entry points at.</summary>
@@ -58,17 +69,40 @@ public sealed record CatalogEntry
     /// <summary>Package size in bytes — shown before downloading, and a cheap early mismatch check.</summary>
     public long Size { get; init; }
 
-    /// <summary>Human-readable description.</summary>
+    /// <summary>Human-readable description in the package's default locale.</summary>
     public string? Description { get; init; }
 
-    /// <summary>Content languages the package ships (<see cref="ModuleManifest.Languages"/>).</summary>
+    /// <summary>Text languages a module or asset pack ships (<see cref="ModuleManifest.Languages"/>); for a voice pack, its voice languages.</summary>
     public IReadOnlyList<string> Languages { get; init; } = [];
 
     /// <summary>Player-count range, if the package declares one. Always absent for an asset pack.</summary>
     public CatalogPlayers? Players { get; init; }
 
-    /// <summary>Human-readable playtime estimate, if declared.</summary>
+    /// <summary>Human-readable playtime estimate in the package's default locale, if declared.</summary>
     public string? Playtime { get; init; }
+
+    /// <summary>
+    /// The text in other locales, keyed by locale (<c>"fr"</c>). Each field falls back to the
+    /// top-level default-locale one when a locale doesn't give it. Additive within
+    /// <c>mwcatalog/1</c>: an app that predates it ignores the block and shows the top-level text.
+    /// </summary>
+    public IReadOnlyDictionary<string, CatalogLocalizedText> Localized { get; init; } = new Dictionary<string, CatalogLocalizedText>();
+
+    /// <summary>
+    /// The title in <paramref name="locale"/>, else in a locale sharing its language (see
+    /// <see cref="ModuleLocales.MatchLanguage"/>), else <see cref="Title"/>.
+    /// </summary>
+    public string TitleIn(string? locale) => LocalizedFor(locale)?.Title ?? Title;
+
+    /// <summary>The description in <paramref name="locale"/>, else <see cref="Description"/>.</summary>
+    public string? DescriptionIn(string? locale) => LocalizedFor(locale)?.Description ?? Description;
+
+    /// <summary>The playtime in <paramref name="locale"/>, else <see cref="Playtime"/>.</summary>
+    public string? PlaytimeIn(string? locale) => LocalizedFor(locale)?.Playtime ?? Playtime;
+
+    // Localized can still be null when a catalog's JSON says "localized": null.
+    private CatalogLocalizedText? LocalizedFor(string? locale) =>
+        Localized is not null && ModuleLocales.MatchLanguage(Localized.Keys, locale) is { } key ? Localized[key] : null;
 
     /// <summary>
     /// Browse thumbnail, if this entry has one. Distinct from <see cref="ModuleThumbnail.Image"/>,
@@ -82,6 +116,12 @@ public sealed record CatalogEntry
 
     /// <summary>Asset packs this entry needs installed, by id and exact version — the same declarations the package's own manifest carries.</summary>
     public IReadOnlyList<ModuleDependency> Dependencies { get; init; } = [];
+
+    /// <summary>The module a voice pack voices (<see cref="VoicePackManifest.For"/>). Set only for a <c>voices</c> entry.</summary>
+    public VoicePackTarget? For { get; init; }
+
+    /// <summary>The app version the package needs, or <see langword="null"/> when any will do. An app before v1.1 ignores it.</summary>
+    public CatalogAppRequirement? App { get; init; }
 }
 
 /// <summary>
@@ -112,6 +152,10 @@ public sealed record CatalogDocument
     /// </summary>
     [JsonIgnore]
     public IEnumerable<CatalogEntry> Modules => Entries.Where(e => e.Type == "module");
+
+    /// <summary>The voice packs: optional narration for one module each, installed with it or from module management.</summary>
+    [JsonIgnore]
+    public IEnumerable<CatalogEntry> VoicePacks => Entries.Where(e => e.Type == VoicePackManifestParser.PackageType);
 }
 
 /// <summary>Rules for <see cref="CatalogEntry.Path"/>, shared by the parser and whatever resolves a path against a base.</summary>

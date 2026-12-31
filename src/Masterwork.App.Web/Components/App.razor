@@ -1,7 +1,7 @@
 ﻿@using Masterwork.App.Shared.Services
 @inject WhiteLabelConfig WhiteLabel
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en-US">
 
 <head>
     <meta charset="utf-8" />
@@ -26,7 +26,7 @@
          once real, correctly-cultured content has actually rendered. Not tied to Blazor.start()'s
          own promise: that resolves before the app's first real render, which left a blank white gap
          between the splash disappearing and content appearing. -->
-    <Masterwork.App.Shared.Chrome.WebSplash />
+    @((MarkupString)_splash)
     <Routes @rendermode="new InteractiveWebAssemblyRenderMode(prerender: false)" />
     <script src="@Assets["_framework/blazor.web.js"]" autostart="false"></script>
     <script>
@@ -41,3 +41,10 @@
 </body>
 
 </html>
+
+@code {
+    // Rendered in the default language, as the static head's is, whatever the server's culture.
+    private string _splash = "";
+
+    protected override async Task OnInitializedAsync() => _splash = await WebAppPages.RenderSplashAsync(WhiteLabel);
+}

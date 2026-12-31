@@ -1,0 +1,73 @@
+@namespace Masterwork.App.Shared.Chrome
+@using Masterwork.App.Shared.Resources
+@inject IJSRuntime JS
+
+@* An Options row whose ⓘ button shows and hides an explanation under it. A button rather than only a
+   tooltip, so that it works by touch and keyboard. The control goes in ChildContent, with ControlId as its id. *@
+<div class="mws-options-row">
+    <label id="@(ControlId)-label" class="mws-options-label" for="@ControlId">@Label</label>
+    <div class="mws-options-controls">
+        @ChildContent
+        <ChromeButton id="@(ControlId + "-help")" class="mws-options-hint" title="@Hint" aria-label="@AppStrings.MainMenu_Help"
+                      aria-labelledby="@($"{ControlId}-help {ControlId}-label")"
+                      aria-expanded="@(Open ? "true" : "false")" aria-controls="@HintId" OnClick="ToggleAsync">ⓘ</ChromeButton>
+    </div>
+    @if (Open)
+    {
+        <p id="@HintId" class="mws-options-hint-text">@Hint</p>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public string ControlId { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public string Label { get; set; } = "";
+
+    [Parameter, EditorRequired]
+    public string Hint { get; set; } = "";
+
+    /// <summary>The <see cref="ControlId"/> of the row whose explanation is showing, shared by the dialog's rows so that one shows at a time.</summary>
+    [Parameter]
+    public string? OpenHint { get; set; }
+
+    [Parameter]
+    public EventCallback<string?> OpenHintChanged { get; set; }
+
+    [Parameter, EditorRequired]
+    public RenderFragment ChildContent { get; set; } = default!;
+
+    private bool Open => OpenHint == ControlId;
+
+    private string HintId => ControlId + "-hint";
+
+    private Task ToggleAsync() => OpenHintChanged.InvokeAsync(Open ? null : ControlId);
+
+    private bool _wasOpen;
+
+    // On a short screen the hint opens below what the dialog shows, so it's scrolled into view.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Open == _wasOpen)
+        {
+            return;
+        }
+
+        _wasOpen = Open;
+        if (!Open)
+        {
+            return;
+        }
+
+        try
+        {
+            await using var scroller = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Masterwork.App.Shared/timelineScrubber.js");
+            await scroller.InvokeVoidAsync("centerElement", HintId);
+        }
+        catch (JSException)
+        {
+            // The hint is open either way, and can be scrolled to.
+        }
+    }
+}

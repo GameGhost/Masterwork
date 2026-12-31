@@ -15,7 +15,6 @@ public sealed class IndexedDbAssetPackStore(IJSRuntime js) : IAssetPackStore
     private sealed record AssetPackMetaRecord(
         string Id,
         string Version,
-        string Title,
         string Sha256,
         string InstallSource,
         string? ManifestYaml,
@@ -89,7 +88,7 @@ public sealed class IndexedDbAssetPackStore(IJSRuntime js) : IAssetPackStore
         }, progress);
 
         var record = new AssetPackMetaRecord(
-            manifest.Id, manifest.Version, manifest.Title, sha256, source.ToString(),
+            manifest.Id, manifest.Version, sha256, source.ToString(),
             manifestYaml, variablesYaml, restextByLocale, [.. layoutYamls]);
         await jsModule.InvokeVoidAsync("putAssetPackMeta", record);
 
@@ -108,5 +107,8 @@ public sealed class IndexedDbAssetPackStore(IJSRuntime js) : IAssetPackStore
         new IndexedDbAssetPackAssetSource(await ModuleAsync(), assetPackId, version);
 
     private static InstalledAssetPack ToInstalledAssetPack(AssetPackMetaRecord r) =>
-        new(r.Id, r.Version, r.Title, r.Sha256, Enum.Parse<AssetPackInstallSource>(r.InstallSource));
+        new(r.Id, r.Version, r.Sha256, Enum.Parse<AssetPackInstallSource>(r.InstallSource))
+        {
+            Metadata = StoredManifests.MetadataOf(r.ManifestYaml, y => new AssetPackManifestParser().Parse(y).Metadata),
+        };
 }

@@ -102,7 +102,7 @@ public static partial class Reconciler
         passageId.Contains("note", StringComparison.OrdinalIgnoreCase) ||
         passageId.Contains("example", StringComparison.OrdinalIgnoreCase) ||
         passageId.Replace(" ", "", StringComparison.Ordinal).StartsWith("VariableList", StringComparison.OrdinalIgnoreCase) ||
-        passageId is "Extra Code" or "DECREESLIST" or "OUTDATEDFirstPara" or "FixIt";
+        passageId is "Extra Code" or "DECREESLIST" or "OUTDATEDFirstPara";
 
     private static bool IsDevNote(PassageTree passage) =>
         IsDevNotePassage(passage.Id) || passage.Tags.Any(t => t.Equals("NOTE", StringComparison.OrdinalIgnoreCase));
@@ -115,7 +115,7 @@ public static partial class Reconciler
     public static Reconciliation Run(string englishExtractDir, string frenchExtractDir, string moduleDir, IReadOnlyDictionary<string, string>? renames = null, TranslationLocale? locale = null)
     {
         renames ??= CradleFrenchRenames;
-        locale ??= TranslationLocale.For("fr-CA");
+        locale ??= TranslationLocale.For("fr");
         var noRenames = new Dictionary<string, string>();
         var enPassages = PassageAlignment.LoadPassages(Path.Combine(englishExtractDir, "passages"), noRenames);
         var frPassages = PassageAlignment.LoadPassages(Path.Combine(frenchExtractDir, "passages"), renames);

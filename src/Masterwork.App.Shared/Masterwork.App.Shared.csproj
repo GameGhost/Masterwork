@@ -13,13 +13,12 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Aigamo.ResXGenerator" Version="4.4.0">
+    <PackageReference Include="Aigamo.ResXGenerator">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
-    <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="10.0.15" />
-    <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.15" />
-    <PackageReference Include="NuGet.Versioning" Version="7.6.0" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.Web" />
+    <PackageReference Include="Microsoft.Extensions.Http" />
   </ItemGroup>
 
   <ItemGroup>
@@ -47,7 +46,7 @@
     </EmbeddedResource>
   </ItemGroup>
 
-  <!-- With GenerateResource=false, there's no satellite resources.dll to copy for fr-CA etc., but
+  <!-- With GenerateResource=false, there's no satellite resources.dll to copy for fr etc., but
        the SDK's default targets still expect one (MSB3030) — documented workaround from the
        Aigamo.ResXGenerator README. -->
   <Target Name="PreventMSB3030" DependsOnTargets="ComputeIntermediateSatelliteAssemblies" BeforeTargets="GenerateSatelliteAssemblies">

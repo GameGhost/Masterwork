@@ -1,0 +1,48 @@
+@namespace Masterwork.App.Shared.Chrome
+@using Masterwork.App.Shared.Resources
+@using Masterwork.App.Shared.Services
+@using Masterwork.ModuleFormat
+
+@{ AppSettingsApplier.ReassertCulture(); }
+@* Asks which voice track reads a new game, before the game starts. It fills the screen it's shown on,
+   which keeps its own frame and back button. *@
+<div class="mws-voice-step">
+    <h2 id="mws-voice-step-title">@AppStrings.VoiceStep_Title</h2>
+    <p>@AppStrings.VoiceStep_Hint</p>
+    <div class="mws-voice-step-tracks" role="radiogroup" aria-labelledby="mws-voice-step-title">
+        @foreach (var track in Tracks)
+        {
+            <label @key="track.Id">
+                <input type="radio" name="mws-voice-step-track" value="@track.Id" checked="@(track.Id == _selectedId)" @onchange="() => _selectedId = track.Id" />
+                <span>@track.DisplayName(AppUiCultures.Current)</span>
+            </label>
+        }
+    </div>
+    <div class="mws-dialog-actions">
+        <ChromeButton class="mws-btn-sm style-btn-green" disabled="@Disabled" OnClick="Continue">@AppStrings.VoiceStep_Continue</ChromeButton>
+    </div>
+</div>
+
+@code {
+    /// <summary>The tracks to choose between, all in one voice language.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<VoiceTrack> Tracks { get; set; } = [];
+
+    /// <summary>The id of the track selected at first.</summary>
+    [Parameter]
+    public string? Preselected { get; set; }
+
+    /// <summary>Whether Continue is disabled, while the game is starting.</summary>
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    /// <summary>Invoked with the track chosen.</summary>
+    [Parameter, EditorRequired]
+    public EventCallback<VoiceTrack> OnContinue { get; set; }
+
+    private string? _selectedId;
+
+    protected override void OnInitialized() => _selectedId = Preselected;
+
+    private Task Continue() => OnContinue.InvokeAsync(Tracks.First(t => t.Id == _selectedId));
+}

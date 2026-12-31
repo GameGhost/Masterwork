@@ -129,23 +129,16 @@ public sealed class ModuleLoader : IModuleLoader
     {
         var warnings = new ModuleWarnings();
 
-        var variables = variablesYaml is null
-            ? new Dictionary<string, VarDef>()
-            : new Dictionary<string, VarDef>(_variableManifest.Parse(variablesYaml, warnings));
-
         // Hand-authored variable files load after the extractor-owned _variables.yaml: a matching
         // name is replaced, a new one is added — same add/override-by-key semantics as passage
         // and layout-chrome overrides.
-        if (additionalVariableYamls is not null)
+        List<string> variableYamls = [.. additionalVariableYamls ?? []];
+        if (variablesYaml is not null)
         {
-            foreach (var yaml in additionalVariableYamls)
-            {
-                foreach (var (name, def) in _variableManifest.Parse(yaml, warnings))
-                {
-                    variables[name] = def;
-                }
-            }
+            variableYamls.Insert(0, variablesYaml);
         }
+
+        var variables = _variableManifest.Parse(variableYamls, warnings);
 
         IReadOnlyDictionary<string, string> locale = restextText is null
             ? new Dictionary<string, string>()

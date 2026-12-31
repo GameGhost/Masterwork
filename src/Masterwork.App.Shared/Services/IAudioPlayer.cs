@@ -44,6 +44,12 @@ public interface IAudioPlayer
     /// <summary>Plays a one-shot sound effect.</summary>
     Task PlaySfxAsync(string? url);
 
+    /// <summary>
+    /// Opens a sound effect to play later: the returned function plays it, once. From here on it counts as in
+    /// use, so its URL lasts until it has played even if the session ends first.
+    /// </summary>
+    Task<Func<Task>> PrepareSfxAsync(string url);
+
     /// <summary>Reduces (or restores) background music volume to an "ambient" level — wired to <see cref="Masterwork.Engine.GameSession.IsRewound"/>.</summary>
     Task SetAmbientOnlyAsync(bool ambientOnly);
 

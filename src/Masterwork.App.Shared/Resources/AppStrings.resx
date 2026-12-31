@@ -74,6 +74,13 @@
   <data name="Common_ComingSoon" xml:space="preserve"><value>Coming soon…</value></data>
   <data name="Common_Yes" xml:space="preserve"><value>Yes</value></data>
   <data name="Common_No" xml:space="preserve"><value>No</value></data>
+  <data name="Common_Dismiss" xml:space="preserve"><value>Dismiss</value></data>
+  <data name="ErrorBanner_Message" xml:space="preserve"><value>An unhandled error has occurred.</value></data>
+  <data name="ErrorBanner_Reload" xml:space="preserve"><value>Reload</value></data>
+  <data name="NotFound_Title" xml:space="preserve"><value>Not Found</value></data>
+  <data name="NotFound_Body" xml:space="preserve"><value>Sorry, the content you are looking for does not exist.</value></data>
+  <data name="SaveFile_TypeName" xml:space="preserve"><value>Masterwork save</value></data>
+  <data name="SaveFile_ExportTitle" xml:space="preserve"><value>Export Masterwork save</value></data>
 
   <data name="App_Description" xml:space="preserve"><value>A community companion app for {0}, powered by Masterwork.</value></data>
   <data name="MainMenu_Tagline" xml:space="preserve"><value>A community companion app for &lt;em&gt;{0}&lt;/em&gt;.</value></data>
@@ -84,34 +91,59 @@
   <data name="MainMenu_Continue" xml:space="preserve"><value>Continue</value></data>
   <data name="MainMenu_StartNewGame" xml:space="preserve"><value>New Game</value></data>
 
-  <data name="Help_PageTitle" xml:space="preserve"><value>Masterwork — Help</value></data>
+  <data name="Help_PageTitle" xml:space="preserve"><value>{0} — Help</value></data>
   <data name="Help_Heading" xml:space="preserve"><value>Help</value></data>
   <data name="Help_Topic_HowToUse" xml:space="preserve"><value>How to use</value></data>
   <data name="Help_Topic_TimelineAndRewind" xml:space="preserve"><value>Timeline and rewind</value></data>
   <data name="Help_Topic_Saves" xml:space="preserve"><value>Saves</value></data>
+  <data name="Help_Topic_LanguagesAndNarration" xml:space="preserve"><value>Languages and narration</value></data>
+  <data name="Help_Topic_ModulesAndVoicePacks" xml:space="preserve"><value>Modules and voice packs</value></data>
   <data name="Help_HowToUse_Title" xml:space="preserve"><value>How to Use Masterwork</value></data>
-  <data name="Help_HowToUse_Body" xml:space="preserve"><value>Masterwork plays community-authored scenarios for &lt;em&gt;{0}&lt;/em&gt;. Start a module from "Start New Game," follow the passages as they're presented, and use the timeline scrubber to review — not undo — anything you've already decided.</value></data>
+  <data name="Help_HowToUse_Body" xml:space="preserve"><value>Masterwork plays scenario modules for &lt;em&gt;{0}&lt;/em&gt;. Choose "New Game", pick a module, then press the play button. A module that isn't installed yet offers "Download" instead.</value></data>
+  <data name="Help_HowToUse_Playing" xml:space="preserve"><value>Follow the passages as they're presented: choose a link, or fill in what a passage asks for, to move on. During play, the pause button opens the timeline and "Quit", and the options button changes volume, text size and narration.</value></data>
   <data name="Help_TimelineRewind_Title" xml:space="preserve"><value>Timeline and Rewind</value></data>
-  <data name="Help_TimelineRewind_Body" xml:space="preserve"><value>Stepping back lets you review what happened without changing it — links and inputs disable while you're looking at the past. "Resume from here" discards anything after the point you're viewing; "Return to present" just brings you back without discarding it.</value></data>
+  <data name="Help_TimelineRewind_Body" xml:space="preserve"><value>The pause button opens a timeline of your game so far. Step back and forward through it to review what happened without changing it: while it's open, links and inputs are disabled.</value></data>
+  <data name="Help_TimelineRewind_Resume" xml:space="preserve"><value>"Return to present" brings you back without discarding anything. "Resume From Here" carries on from the passage you're viewing and, once you confirm, discards everything after it. At the present, "Resume" just closes the timeline.</value></data>
   <data name="Help_Saves_Title" xml:space="preserve"><value>Saves</value></data>
-  <data name="Help_Saves_Body" xml:space="preserve"><value>Each module keeps one autosave that updates as you play. Quitting from the in-game Options menu offers to save your progress under a name of your choosing before returning to the Continue list.</value></data>
+  <data name="Help_Saves_Body" xml:space="preserve"><value>Each module keeps one autosave, updated as you play. It's deleted when the game reaches an ending.</value></data>
+  <data name="Help_Saves_Quit" xml:space="preserve"><value>"Quit" on the timeline asks how to leave: "Save and Quit" also keeps a save under a name you choose, and "Quit" leaves with just the autosave.</value></data>
+  <data name="Help_Saves_Continue" xml:space="preserve"><value>"Continue" lists every save, newest first. "Resume" picks one up in the language it was started in, and replaces that module's autosave. Starting a module that already has a save asks whether to resume it or restart.</value></data>
+  <data name="Help_Saves_ImportExport" xml:space="preserve"><value>"Export" writes a save to a file you can keep or move to another device. "Import Save" adds such a file to the list, and warns you first if its module isn't installed or is a different version.</value></data>
+  <data name="Help_LanguagesNarration_Title" xml:space="preserve"><value>Languages and Narration</value></data>
+  <data name="Help_LanguagesNarration_App" xml:space="preserve"><value>"App Language", in Settings on the main menu, is the language of the app's own menus and help.</value></data>
+  <data name="Help_LanguagesNarration_Text" xml:space="preserve"><value>A game's text language is the one its story, instructions and in-game text appear in. When the module has more than one, pick it under "Text" on the New Game screen; it stays the same for the whole game. "Preferred Module Language" in Settings picks it for you when the module has that language ("Same as app", the default, means the app language); otherwise the module's default language is used.</value></data>
+  <data name="Help_LanguagesNarration_Voice" xml:space="preserve"><value>A game's voice language is the language of its spoken narration, or "None". When the module has narration, pick it under "Voice" on the New Game screen. "Voice Language" in Settings preselects it:</value></data>
+  <data name="Help_LanguagesNarration_VoiceBestMatch" xml:space="preserve"><value>"Best match" (the default): the text language, else the app language, else the module's default language, whichever has narration.</value></data>
+  <data name="Help_LanguagesNarration_VoiceSameAsModule" xml:space="preserve"><value>"Same as module": the text language only.</value></data>
+  <data name="Help_LanguagesNarration_VoiceNone" xml:space="preserve"><value>"None": no narration.</value></data>
+  <data name="Help_LanguagesNarration_VoiceSpecific" xml:space="preserve"><value>A specific language: narration in that language only.</value></data>
+  <data name="Help_LanguagesNarration_InGame" xml:space="preserve"><value>When the voice language has more than one voice track (one reader's recordings), you choose a voice before the game starts, and the app preselects it next time. During a game, the options button changes the voice language, and "Voice" picks the voice track. Changing the language keeps the same voice track if the new language has it, else uses its first. Each game keeps its own choice, and its saves remember it.</value></data>
+  <data name="Help_LanguagesNarration_Audio" xml:space="preserve"><value>The voice language never changes music or sound effects. Narration plays at the "Sound Effects Volume", so muting sound effects mutes it too.</value></data>
+  <data name="Help_ModulesVoicePacks_Title" xml:space="preserve"><value>Modules and Voice Packs</value></data>
+  <data name="Help_ModulesVoicePacks_Install" xml:space="preserve"><value>New Game lists your installed modules alongside those your sources offer. Choose "Download" to install one marked "Available", or "Update to v…" for one marked "Update".</value></data>
+  <data name="Help_ModulesVoicePacks_Manage" xml:space="preserve"><value>"Manage", on the New Game screen, lists everything installed. "Add" installs a module, asset pack or voice pack from a file, and "Voice packs you can download" adds narration to installed modules ahead of time. "Delete" removes a single voice pack, or a module with or without its saves and voice packs.</value></data>
+  <data name="Help_ModulesVoicePacks_AssetPacks" xml:space="preserve"><value>Some modules need an asset pack of shared music, images and styles. Installing from a source adds it for you. An asset pack can be deleted once no installed module needs it.</value></data>
+  <data name="Help_ModulesVoicePacks_VoicePacks" xml:space="preserve"><value>Narration can come in optional voice packs, so you download only the languages you want. Installing a module also fetches one in your voice language when a source has it, and starting a game in a voice language you don't have offers to download it. You can always play without one; a passage its voice track doesn't cover just has no narration.</value></data>
+  <data name="Help_ModulesVoicePacks_Sources" xml:space="preserve"><value>"Sources", beside "Add", lists where modules come from. "Add source" adds one by its web address, if a publisher the app trusts has signed it. "Hide" takes one of a source's listings off New Game.</value></data>
+  <data name="Help_ModulesVoicePacks_Trust" xml:space="preserve"><value>A file from a publisher the app doesn't recognize asks first: "Install once", or "Trust publisher &amp; install" to trust them from now on, their sources included. An unsigned file warns that it can't be verified. A file whose signature doesn't match its contents is never installed.</value></data>
+  <data name="Help_ModulesVoicePacks_Offline" xml:space="preserve"><value>Everything you install, and your saves, stays on this device. Downloads and updates need a connection; if one fails, you can still play what's installed.</value></data>
   <data name="Help_Topic_About" xml:space="preserve"><value>About</value></data>
   <data name="Help_About_Title" xml:space="preserve"><value>About</value></data>
   <data name="Help_About_Body" xml:space="preserve"><value>This is a free, unofficial community companion app for &lt;em&gt;{0}&lt;/em&gt;, powered by Masterwork. It isn't affiliated with or endorsed by {1}.</value></data>
   <data name="Help_About_Site" xml:space="preserve"><value>Help, feedback and the privacy policy are at {0}.</value></data>
 
-  <data name="Achievements_PageTitle" xml:space="preserve"><value>Masterwork — Achievements</value></data>
+  <data name="Achievements_PageTitle" xml:space="preserve"><value>{0} — Achievements</value></data>
   <data name="Achievements_Tab_Achievements" xml:space="preserve"><value>Achievements</value></data>
   <data name="Achievements_Tab_Memories" xml:space="preserve"><value>Memories</value></data>
   <data name="Achievements_NoModules" xml:space="preserve"><value>No modules installed yet.</value></data>
   <data name="Achievements_NoneForModule" xml:space="preserve"><value>No achievements recorded for this module yet.</value></data>
   <data name="Achievements_NoMemories" xml:space="preserve"><value>No completed sessions yet. Reaching an ending records a Memory here.</value></data>
 
-  <data name="ManageModules_PageTitle" xml:space="preserve"><value>Masterwork — Manage Modules</value></data>
+  <data name="ManageModules_PageTitle" xml:space="preserve"><value>{0} — Manage Modules</value></data>
   <data name="ManageModules_Heading" xml:space="preserve"><value>Installed</value></data>
   <data name="ManageModules_AssetPackLabel" xml:space="preserve"><value>Asset pack</value></data>
 
-  <data name="CatalogSources_PageTitle" xml:space="preserve"><value>Masterwork — Module Sources</value></data>
+  <data name="CatalogSources_PageTitle" xml:space="preserve"><value>{0} — Module Sources</value></data>
   <data name="CatalogSources_Heading" xml:space="preserve"><value>Sources</value></data>
   <data name="CatalogSources_Manage" xml:space="preserve"><value>Sources</value></data>
   <data name="CatalogSources_Add" xml:space="preserve"><value>Add source</value></data>
@@ -162,11 +194,23 @@
   <data name="ManageModules_TrustAndInstall" xml:space="preserve"><value>Trust publisher &amp; install</value></data>
   <data name="ManageModules_SignatureBlockedTitle" xml:space="preserve"><value>Signature check failed</value></data>
   <data name="ManageModules_SignatureBlockedBody" xml:space="preserve"><value>This package's signature doesn't match its contents — it may have been modified or damaged after it was signed. It can't be installed. Try downloading it again from its original source.</value></data>
+  <data name="ManageModules_VoicePackLabel" xml:space="preserve"><value>Voice pack for {0} · {1}</value></data>
+  <data name="ManageModules_AvailableVoicePacksHeading" xml:space="preserve"><value>Voice packs you can download</value></data>
+  <data name="ManageModules_VoicePackNeedsModule" xml:space="preserve"><value>Needs {0} v{1} or later</value></data>
+  <data name="ManageModules_VoicePackDeleteConfirmTitle" xml:space="preserve"><value>Delete this voice pack?</value></data>
+  <data name="ManageModules_VoicePackDeleteConfirmBody" xml:space="preserve"><value>Its narration won't play until you download it again.</value></data>
+  <data name="ManageModules_DeleteVoicePacksToo" xml:space="preserve"><value>Also delete its voice packs</value></data>
+  <data name="ManageModules_VoicePackRefusedTitle" xml:space="preserve"><value>Voice pack not installed</value></data>
+  <data name="ManageModules_VoicePackNeedsModuleBody" xml:space="preserve"><value>'{0}' needs {1} v{2} or later, and v{3} is installed.</value></data>
+  <data name="ManageModules_VoicePackNeedsModuleBodyNoUpdate" xml:space="preserve"><value>'{0}' needs {1} v{2} or later, and v{3} is installed. None of your sources has that version yet.</value></data>
+  <data name="ManageModules_VoicePackTrackConflictBody" xml:space="preserve"><value>'{0}' adds a voice track that '{1}' already installed. Delete '{1}' first to use this one.</value></data>
+  <data name="ManageModules_VoicePackUploadError_Generic" xml:space="preserve"><value>Couldn't install that voice pack: {0}</value></data>
+  <data name="ManageModules_UnsignedTitleVoicePack" xml:space="preserve"><value>Unsigned voice pack</value></data>
+  <data name="ManageModules_UnrecognizedSignerBodyVoicePack" xml:space="preserve"><value>This voice pack was created by '{0}'. Install if you trust the publisher.</value></data>
 
-  <data name="ContinueList_PageTitle" xml:space="preserve"><value>Masterwork — Continue</value></data>
+  <data name="ContinueList_PageTitle" xml:space="preserve"><value>{0} — Continue</value></data>
   <data name="ContinueList_Heading" xml:space="preserve"><value>Continue</value></data>
   <data name="ContinueList_Empty" xml:space="preserve"><value>No saved sessions yet.</value></data>
-  <data name="ContinueList_UnnamedSave" xml:space="preserve"><value>Unnamed save</value></data>
   <data name="ContinueList_ModuleMissing" xml:space="preserve"><value>This save's module isn't installed anymore.</value></data>
   <data name="ContinueList_ModuleMissingTitle" xml:space="preserve"><value>This save's module isn't installed anymore</value></data>
   <data name="ContinueList_ResumeConfirmTitle" xml:space="preserve"><value>Resume this save?</value></data>
@@ -177,6 +221,8 @@
   <data name="ContinueList_DeleteConfirmBody" xml:space="preserve"><value>This can't be undone.</value></data>
   <data name="ContinueList_VersionWarning_Newer" xml:space="preserve"><value>Saved with module v{0}, installed is v{1} — this save is newer than the installed module and may not load correctly.</value></data>
   <data name="ContinueList_VersionWarning_Moved" xml:space="preserve"><value>Saved with module v{0}, installed is v{1} — the module has moved on since this save and it may not be compatible.</value></data>
+  <data name="ContinueList_Blocked_ModuleVersion" xml:space="preserve"><value>Saved with module v{0}. The installed module only reads saves from v{1} or later.</value></data>
+  <data name="ContinueList_Blocked_AppVersion" xml:space="preserve"><value>Saved with an older version of the app. This version only reads saves from v{0} or later.</value></data>
   <data name="ContinueList_ResumeError_ModuleMissing" xml:space="preserve"><value>This save's module isn't installed anymore. Uninstalling a module doesn't remove its saves automatically — delete this one manually if it's no longer needed.</value></data>
   <data name="ContinueList_ResumeError_Exception" xml:space="preserve"><value>Couldn't resume this save: {0}</value></data>
   <data name="ContinueList_ImportSave" xml:space="preserve"><value>Import Save</value></data>
@@ -186,10 +232,12 @@
   <data name="ContinueList_ImportError_Invalid" xml:space="preserve"><value>This file isn't a valid Masterwork save export.</value></data>
   <data name="ContinueList_ImportError_Generic" xml:space="preserve"><value>Couldn't import that save: {0}</value></data>
 
-  <data name="StartNewGame_PageTitle" xml:space="preserve"><value>Masterwork — Start New Game</value></data>
+  <data name="StartNewGame_PageTitle" xml:space="preserve"><value>{0} — Start New Game</value></data>
   <data name="StartNewGame_UploadModule" xml:space="preserve"><value>Add</value></data>
   <data name="StartNewGame_SelectPrompt" xml:space="preserve"><value>Select a module to get started.</value></data>
   <data name="StartNewGame_Play" xml:space="preserve"><value>Play</value></data>
+  <data name="StartNewGame_TextLabel" xml:space="preserve"><value>Text</value></data>
+  <data name="StartNewGame_VoiceLabel" xml:space="preserve"><value>Voice</value></data>
   <data name="StartNewGame_AvailableBadge" xml:space="preserve"><value>Available</value></data>
   <data name="StartNewGame_UpdateBadge" xml:space="preserve"><value>Update</value></data>
   <data name="StartNewGame_Download" xml:space="preserve"><value>Download</value></data>
@@ -227,11 +275,33 @@
   <data name="OptionsDialog_BgmVolume" xml:space="preserve"><value>Background Volume</value></data>
   <data name="OptionsDialog_SfxVolume" xml:space="preserve"><value>Sound Effects Volume</value></data>
   <data name="OptionsDialog_TextSize" xml:space="preserve"><value>Text Size</value></data>
-  <data name="OptionsDialog_UiLanguage" xml:space="preserve"><value>UI Language</value></data>
-  <data name="OptionsDialog_UiLanguageHint" xml:space="preserve"><value>Changes the app's own menus and screens only — not module content.</value></data>
+  <data name="OptionsDialog_AppLanguage" xml:space="preserve"><value>App Language</value></data>
+  <data name="OptionsDialog_AppLanguageHint" xml:space="preserve"><value>The language the menus and help appear in.</value></data>
   <data name="OptionsDialog_PreferredModuleLanguage" xml:space="preserve"><value>Preferred Module Language</value></data>
-  <data name="OptionsDialog_NoPreference" xml:space="preserve"><value>No preference</value></data>
-  <data name="OptionsDialog_ModuleLanguageHint" xml:space="preserve"><value>Only applies if the module you're playing supports this language — otherwise it falls back to the module's own default.</value></data>
+  <data name="OptionsDialog_SameAsApp" xml:space="preserve"><value>Same as app</value></data>
+  <data name="OptionsDialog_ModuleLanguageHint" xml:space="preserve"><value>The language the story, instructions and in-game text appear in. If your preferred language isn't available, the module's default language is used instead.</value></data>
+  <data name="OptionsDialog_VoiceLanguage" xml:space="preserve"><value>Voice Language</value></data>
+  <data name="OptionsDialog_VoiceBestMatch" xml:space="preserve"><value>Best match</value></data>
+  <data name="OptionsDialog_VoiceSameAsModule" xml:space="preserve"><value>Same as module</value></data>
+  <data name="OptionsDialog_VoiceNone" xml:space="preserve"><value>None</value></data>
+  <data name="OptionsDialog_VoiceLanguageHint" xml:space="preserve"><value>Preselects the narration for a new game; each game keeps its own. Spoken narration only, never music or sound effects. Best match: the module language, else the app language, else the module's default language, whichever has narration. Same as module: the module language only. None: no narration. A specific language: narration in that language only.</value></data>
+  <data name="OptionsDialog_VoiceTrack" xml:space="preserve"><value>Voice</value></data>
+  <data name="VoiceStep_Title" xml:space="preserve"><value>Choose a voice</value></data>
+  <data name="VoiceStep_Hint" xml:space="preserve"><value>You can change it during the game, in Options.</value></data>
+  <data name="VoiceStep_Continue" xml:space="preserve"><value>Continue</value></data>
+  <data name="VoicePackPrompt_MissingTitle" xml:space="preserve"><value>Download narration?</value></data>
+  <data name="VoicePackPrompt_MissingBody" xml:space="preserve"><value>Narration in {0} for {1} comes in a voice pack ({2}).</value></data>
+  <data name="VoicePackPrompt_UnavailableTitle" xml:space="preserve"><value>Narration not installed</value></data>
+  <data name="VoicePackPrompt_UnavailableBody" xml:space="preserve"><value>Narration in {0} for {1} isn't installed, and none of your sources has it.</value></data>
+  <data name="VoicePackPrompt_NeedsModuleBody" xml:space="preserve"><value>Narration in {0} needs {1} v{2} or later. Update it from Manage Modules.</value></data>
+  <data name="VoicePackPrompt_UpdateTitle" xml:space="preserve"><value>Update narration?</value></data>
+  <data name="VoicePackPrompt_UpdateBody" xml:space="preserve"><value>An update of the {0} voice pack for {1} is available ({2}).</value></data>
+  <data name="VoicePackPrompt_Download" xml:space="preserve"><value>Download</value></data>
+  <data name="VoicePackPrompt_Update" xml:space="preserve"><value>Update</value></data>
+  <data name="VoicePackPrompt_NotNow" xml:space="preserve"><value>Not now</value></data>
+  <data name="VoicePackPrompt_PlayWithout" xml:space="preserve"><value>Play without narration</value></data>
+  <data name="VoicePackPrompt_Failed" xml:space="preserve"><value>Couldn't download the voice pack. Check your connection and try again.</value></data>
+  <data name="Common_SizeMegabytes" xml:space="preserve"><value>{0:0.#} MB</value></data>
   <data name="OptionsDialog_ManageModules" xml:space="preserve"><value>Manage</value></data>
   <data name="OptionsDialog_Quit" xml:space="preserve"><value>Quit</value></data>
   <data name="OptionsDialog_QuitConfirmTitle" xml:space="preserve"><value>Quit?</value></data>
@@ -259,4 +329,7 @@
   <data name="TimelineScrubber_ResumeConfirmBody" xml:space="preserve"><value>Resuming from here will discard all snapshots and state and reset the game to this snapshot. This cannot be undone.</value></data>
   <data name="TimelineScrubber_ResumeConfirmQuestion" xml:space="preserve"><value>Are you sure you want to resume from here?</value></data>
   <data name="TimelineScrubber_ResumeFromHere" xml:space="preserve"><value>Resume From Here</value></data>
+  <data name="AppRequirement_Title" xml:space="preserve"><value>Newer app needed</value></data>
+  <data name="AppRequirement_NeedsVersion" xml:space="preserve"><value>Needs v{0} or later of the app. This is v{1}.</value></data>
+  <data name="VoicePackPrompt_NeedsAppBody" xml:space="preserve"><value>Narration in {0} for {1} needs v{2} or later of the app.</value></data>
 </root>

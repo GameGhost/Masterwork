@@ -20,9 +20,9 @@ public sealed record InputNode : Node
     public string? Style { get; init; }
 
     /// <summary>
-    /// Session variable that receives the value. The field's value type (string vs. number) is
-    /// derived from this variable's own declared type — there is no separate type declaration on
-    /// the node itself.
+    /// Session variable that receives the value, or a path to one field, item or entry in it. The
+    /// field's value type (string vs. number) is derived from the declared type of what it names —
+    /// there is no separate type declaration on the node itself.
     /// </summary>
     public required string Var { get; init; }
 

@@ -199,6 +199,25 @@ public class ExpressionEvaluatorTests
         Assert.Equal(["B", "C", "A"], result.Select(v => v.AsRecord()["player_name"].AsString()));
     }
 
+    // Enough items that an unstable sort would reorder ties.
+    [Theory]
+    [InlineData("ascending", 0L, 1L, 2L)]
+    [InlineData("descending", 2L, 1L, 0L)]
+    public void ArrayToSorted_KeepsTiesInTheirOriginalOrder(string dir, params long[] pointsInOrder)
+    {
+        StoryValue Player(long seat) => new StoryValue.RecordVal(new Dictionary<string, StoryValue>
+        {
+            ["seat"] = StoryValue.Of(seat),
+            ["points"] = StoryValue.Of(seat % 3),
+        });
+
+        var players = Vars(("players", StoryValue.Of(Enumerable.Range(0, 60).Select(i => Player(i)).ToList())));
+        var result = Eval($"players.toSorted(\"{dir}\", \"points\")", players).AsArray();
+
+        var expected = pointsInOrder.SelectMany(p => Enumerable.Range(0, 60).Select(i => (long)i).Where(seat => seat % 3 == p));
+        Assert.Equal(expected, result.Select(v => v.AsRecord()["seat"].AsInt()));
+    }
+
     // ── Ternary conditional ──────────────────────────────────────────────────
 
     [Fact]

@@ -11,7 +11,7 @@ namespace Masterwork.Engine.Expressions;
 public sealed class ExpressionEvaluator : IExpressionEvaluator
 {
     private readonly IExpressionParser _parser;
-    private readonly ILogger<ExpressionEvaluator> _logger;
+    private readonly ILogger _logger;
     private readonly Dictionary<string, Expr> _cache = new(StringComparer.Ordinal);
     private readonly Lock _cacheLock = new();
 
@@ -21,7 +21,7 @@ public sealed class ExpressionEvaluator : IExpressionEvaluator
     }
 
     /// <summary>Creates an evaluator with an explicit parser dependency, e.g. for testing with mocks.</summary>
-    public ExpressionEvaluator(IExpressionParser parser, ILogger<ExpressionEvaluator>? logger = null)
+    public ExpressionEvaluator(IExpressionParser parser, ILogger? logger = null)
     {
         _parser = parser;
         _logger = logger ?? NullLogger<ExpressionEvaluator>.Instance;
@@ -73,67 +73,52 @@ public sealed class ExpressionEvaluator : IExpressionEvaluator
     // {expr} is evaluated fresh against the CURRENT ctx, so re-evaluating the same literal (e.g. on
     // a re-render) always reflects live variable values, not a value baked in at parse time.
     //
-    // Hand-written brace-depth scan, not a regex — a placeholder's own content can itself contain
-    // MORE braces (a ternary title whose arms are string literals embedding their own {varname}
-    // placeholders, e.g. '{huntresult == "success" ? "A {_rnd_0} Fate" : "Overrun By {_rnd_1}"}').
-    // A non-nesting regex (the previous `\{([^{}]*)\}`) can never match that OUTER pair at all — it
-    // skips straight past it to the two INNER pairs instead, evaluating {_rnd_0} and {_rnd_1} as two
-    // independent bare variable references rather than the ternary's own selected-branch content.
-    // Since only ONE branch's `let` actually ran during body rendering, the OTHER placeholder's
-    // variable was never set — a StoryEvalException at render time, not a silently wrong title.
-    // Scanning for the OUTERMOST balanced pair and handing its full content to Evaluate (which
-    // parses it as one expression) fixes this: Expr.Ternary only evaluates its SELECTED branch, and
-    // Expr.StringLiteral's own recursive ExpandTemplate call resolves that branch's OWN nested
-    // placeholders correctly, against whichever variable that branch's own body content actually set.
+    // Each placeholder is the OUTERMOST balanced brace pair (TemplatePlaceholders), so a ternary
+    // whose arms are string literals with placeholders of their own, e.g.
+    // '{huntresult == "success" ? "A {_rnd_0} Fate" : "Overrun By {_rnd_1}"}', is evaluated as one
+    // expression: Expr.Ternary evaluates only its selected branch, and that branch's own
+    // Expr.StringLiteral expands its own placeholder, so the other branch's variable, which only
+    // that branch's `let` sets, is never read.
     public string ExpandTemplate(string template, IStoryEvalContext ctx)
     {
         var result = new StringBuilder();
-        var i = 0;
-        while (i < template.Length)
+        var last = 0;
+        foreach (var placeholder in TemplatePlaceholders.Find(template))
         {
-            if (template[i] != '{')
-            {
-                result.Append(template[i]);
-                i++;
-                continue;
-            }
-
-            var depth = 1;
-            var j = i + 1;
-            while (j < template.Length && depth > 0)
-            {
-                if (template[j] == '{')
-                {
-                    depth++;
-                }
-                else if (template[j] == '}')
-                {
-                    depth--;
-                }
-
-                if (depth > 0)
-                {
-                    j++;
-                }
-            }
-
-            if (depth != 0)
-            {
-                // No matching close brace anywhere ahead — treat this '{' as a literal character
-                // and keep scanning, same as the old regex leaving an unmatched brace alone.
-                result.Append(template[i]);
-                i++;
-                continue;
-            }
-
-            var content = template[(i + 1)..j];
-            result.Append(content.StartsWith("icon:", StringComparison.Ordinal)
-                ? template[i..(j + 1)]
-                : Evaluate(content, ctx).AsString());
-            i = j + 1;
+            result.Append(template, last, placeholder.Start - last);
+            result.Append(placeholder.IsIcon
+                ? template[placeholder.Start..placeholder.End]
+                : Evaluate(placeholder.Content, ctx).AsString());
+            last = placeholder.End;
         }
 
-        return result.ToString();
+        return result.Append(template, last, template.Length - last).ToString();
+    }
+
+    /// <inheritdoc/>
+    public VariablePath ResolvePath(string source, IStoryEvalContext ctx)
+    {
+        // A plain name needs no parsing, and old modules may use one the parser wouldn't read as a variable.
+        if (source.AsSpan().IndexOfAny('.', '[') < 0)
+        {
+            return new VariablePath(source, []);
+        }
+
+        var steps = new List<VariablePath.Step>();
+        var expr = GetOrParse(source);
+        while (expr is not Expr.VarRef)
+        {
+            (expr, VariablePath.Step step) = expr switch
+            {
+                Expr.PropertyAccess p => (p.Target, (VariablePath.Step)new VariablePath.Field(p.Property)),
+                Expr.IndexAccess { Arg: IndexArg.Single single } ix =>
+                    (ix.Target, new VariablePath.Index(Evaluate(single.Value, ctx), single.FromEnd)),
+                _ => throw new StoryEvalException($"'{source}' isn't a path: only a variable's fields, items and entries can be written"),
+            };
+            steps.Insert(0, step);
+        }
+
+        return new VariablePath(((Expr.VarRef)expr).Name, steps);
     }
 
     private StoryValue EvalProperty(Expr.PropertyAccess p, IStoryEvalContext ctx)
@@ -156,9 +141,35 @@ public sealed class ExpressionEvaluator : IExpressionEvaluator
         return target switch
         {
             StoryValue.ArrayVal arr => EvalArrayIndex(arr.Items, ix.Arg, ctx),
+            StoryValue.MapVal map => EvalMapEntry(map, ix, ctx),
             StoryValue.StringVal str => EvalStringIndex(str.Value, ix.Arg, ctx),
-            _ => throw new StoryEvalException("Indexing requires an array or string target"),
+            _ => throw new StoryEvalException("Indexing requires an array, map or string target"),
         };
+    }
+
+    // An unset choice ('') reads as the item type's default, so a role nobody holds yet doesn't stop a
+    // game. Any other unknown key is a mistake in the module.
+    private StoryValue EvalMapEntry(StoryValue.MapVal map, Expr.IndexAccess ix, IStoryEvalContext ctx)
+    {
+        var name = ix.Target is Expr.VarRef v ? $"Map '{v.Name}'" : "A map";
+        if (ix.Arg is not IndexArg.Single { FromEnd: false } single)
+        {
+            throw new StoryEvalException($"{name} is read by one key, not by position");
+        }
+
+        var key = Evaluate(single.Value, ctx).AsString();
+        if (map.Entries.TryGetValue(key, out var entry))
+        {
+            return entry;
+        }
+
+        if (key.Length > 0)
+        {
+            throw new StoryEvalException($"{name} has no entry '{key}'; its keys are {string.Join(", ", map.Entries.Keys)}");
+        }
+
+        _logger.LogWarning("{Map} was read with an unset key, giving its item type's default", name);
+        return map.ItemDefault;
     }
 
     private StoryValue EvalArrayIndex(IReadOnlyList<StoryValue> items, IndexArg arg, IStoryEvalContext ctx)
@@ -308,18 +319,12 @@ public sealed class ExpressionEvaluator : IExpressionEvaluator
         var dir = args[0].AsString();
         string? prop = args.Count > 1 ? args[1].AsString() : null;
 
-        Comparison<StoryValue> cmp = prop is null
-            ? CompareValues
-            : (a, b) => CompareValues(a.AsRecord()[prop], b.AsRecord()[prop]);
+        var byValue = Comparer<StoryValue>.Create(CompareValues);
+        StoryValue SortKey(StoryValue item) => prop is null ? item : item.AsRecord()[prop];
 
-        var sorted = items.ToList();
-        sorted.Sort(cmp);
-        if (dir == "descending")
-        {
-            sorted.Reverse();
-        }
-
-        return StoryValue.Of(sorted);
+        // OrderBy and OrderByDescending both keep equal items in their original order; List.Sort doesn't.
+        var sorted = dir == "descending" ? items.OrderByDescending(SortKey, byValue) : items.OrderBy(SortKey, byValue);
+        return StoryValue.Of(sorted.ToList());
     }
 
     private static int CompareValues(StoryValue a, StoryValue b) =>
@@ -414,7 +419,13 @@ public sealed class ExpressionEvaluator : IExpressionEvaluator
             }
             else if (el is ArrayElement.Item it)
             {
-                items.Add(Evaluate(it.Value, ctx));
+                var item = Evaluate(it.Value, ctx);
+                if (item is StoryValue.ArrayVal or StoryValue.MapVal)
+                {
+                    throw new StoryEvalException($"An array can't hold {(item is StoryValue.MapVal ? "a map" : "another array")}");
+                }
+
+                items.Add(item);
             }
         }
         return StoryValue.Of(items);
@@ -423,6 +434,11 @@ public sealed class ExpressionEvaluator : IExpressionEvaluator
     private StoryValue EvalRecordLiteral(Expr.RecordLiteral r, IStoryEvalContext ctx)
     {
         var props = r.Properties.ToDictionary(kv => kv.Key, kv => Evaluate(kv.Value, ctx));
+        if (props.FirstOrDefault(p => p.Value.HoldsRecord) is { Key: { } nested })
+        {
+            throw new StoryEvalException($"Field '{nested}' holds a record, but a record can't hold another record");
+        }
+
         return new StoryValue.RecordVal(props);
     }
 }

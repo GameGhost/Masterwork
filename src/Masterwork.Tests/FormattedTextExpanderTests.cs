@@ -119,7 +119,8 @@ public class FormattedTextExpanderTests
 
         Assert.Equal(
             " <em>(They gain 2 <img src=\"assets/icons/creepy_icon.png\" alt=\"creepy_icon\" class=\"mws-inline-icon\" /> and 1 " +
-            "<img src=\"assets/icons/insanity_icon.png\" alt=\"insanity_icon\" class=\"mws-inline-icon\" />.)</em>",
+            "<span class=\"mws-icon-with-punctuation\">" +
+            "<img src=\"assets/icons/insanity_icon.png\" alt=\"insanity_icon\" class=\"mws-inline-icon\" />.)</span></em>",
             result.Value);
     }
 
@@ -165,4 +166,53 @@ public class FormattedTextExpanderTests
             "<em>gain <strong>1 <img src=\"assets/icons/creepy_icon.png\" alt=\"creepy_icon\" class=\"mws-inline-icon\" /> token</strong> total</em>",
             result.Value);
     }
+
+    private const string CreepyIcon = "<img src=\"assets/icons/creepy_icon.png\" alt=\"creepy_icon\" class=\"mws-inline-icon\" />";
+
+    // Expected markup in shorthand: {I} is the icon, and [ ] the element that keeps it and the
+    // punctuation after it on one line.
+    private static string Expected(string shorthand) => shorthand
+        .Replace("[", "<span class=\"mws-icon-with-punctuation\">")
+        .Replace("]", "</span>")
+        .Replace("{I}", CreepyIcon);
+
+    [Theory]
+    [InlineData("Gain {icon:creepy_icon}. Then", "Gain [{I}.] Then")]
+    [InlineData("{icon:creepy_icon}, x", "[{I},] x")]
+    [InlineData("{icon:creepy_icon}; x", "[{I};] x")]
+    [InlineData("{icon:creepy_icon}: x", "[{I}:] x")]
+    [InlineData("{icon:creepy_icon}! x", "[{I}!] x")]
+    [InlineData("{icon:creepy_icon}? x", "[{I}?] x")]
+    [InlineData("(1 {icon:creepy_icon}) x", "(1 [{I})] x")]
+    [InlineData("{icon:creepy_icon}» x", "[{I}&#187;] x")]
+    [InlineData("(1 {icon:creepy_icon}).", "(1 [{I}).]")]
+    public async Task ExpandAsync_PunctuationAfterIcon_IsKeptWithIt(string input, string expected) =>
+        Assert.Equal(Expected(expected), (await Expander.ExpandAsync(input)).Value);
+
+    [Theory]
+    [InlineData("**Gain {icon:creepy_icon}**. Then", "<strong>Gain </strong>[<strong>{I}</strong>.] Then")]
+    [InlineData("_Gain {icon:creepy_icon}_. Then", "<em>Gain </em>[<em>{I}</em>.] Then")]
+    [InlineData("_Gain {icon:creepy_icon}._ Then", "<em>Gain [{I}.]</em> Then")]
+    [InlineData("{icon:creepy_icon}**.** Then", "[{I}<strong>.</strong>] Then")]
+    [InlineData("_(Gain {icon:creepy_icon}_)_._", "<em>(Gain </em>[<em>{I}</em>)<em>.</em>]")]
+    [InlineData("_a **b {icon:creepy_icon}**. c_", "<em>a <strong>b </strong>[<strong>{I}</strong>.] c</em>")]
+    public async Task ExpandAsync_PunctuationAcrossEmphasis_IsKeptWithTheIcon(string input, string expected) =>
+        Assert.Equal(Expected(expected), (await Expander.ExpandAsync(input)).Value);
+
+    [Theory]
+    [InlineData("{icon:creepy_icon}\u202F? Oui", "[{I}\u202F?] Oui")]
+    [InlineData("{icon:creepy_icon}\u00A0: oui", "[{I}&#160;:] oui")]
+    [InlineData("**{icon:creepy_icon}**\u202F! Oui", "[<strong>{I}</strong>\u202F!] Oui")]
+    [InlineData("{icon:creepy_icon}.\u00A0» Oui", "[{I}.&#160;&#187;] Oui")]
+    public async Task ExpandAsync_FrenchSpacedPunctuation_IsKeptWithTheIcon(string input, string expected) =>
+        Assert.Equal(Expected(expected), (await Expander.ExpandAsync(input)).Value);
+
+    [Theory]
+    [InlineData("{icon:creepy_icon} token.", "{I} token.")]
+    [InlineData("{icon:creepy_icon} . x", "{I} . x")]
+    [InlineData("{icon:creepy_icon}\u00A0token", "{I}&#160;token")]
+    [InlineData("{icon:nonexistent_test_icon}. x", "{icon:nonexistent_test_icon}. x")]
+    [InlineData("{icon:creepy_icon}{icon:creepy_icon}. x", "{I}[{I}.] x")]
+    public async Task ExpandAsync_IconWithoutPunctuationAfterIt_CanStillBreak(string input, string expected) =>
+        Assert.Equal(Expected(expected), (await Expander.ExpandAsync(input)).Value);
 }

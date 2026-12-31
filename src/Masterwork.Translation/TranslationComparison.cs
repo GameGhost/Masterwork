@@ -75,6 +75,39 @@ public static partial class TranslationComparison
         return result;
     }
 
+    /// <summary>
+    /// Puts back the spaces the <c>space-after-closer</c> check reports missing, after a closer that
+    /// appears once in the translation and that the source never runs into a letter, so where the
+    /// space goes is unambiguous. All or nothing: the translation is returned unchanged unless the
+    /// result passes the check.
+    /// </summary>
+    internal static string FixLostSpacesAfterClosers(string source, string target, TranslationFileKind kind)
+    {
+        var src = new TranslationText(source, kind);
+        var tgt = new TranslationText(target, kind);
+        if (LostSpacesAfterClosers(src, tgt).Count == 0)
+        {
+            return target;
+        }
+
+        var srcGlued = src.Closers.Where(c => RunsIntoLetter(src, c.End)).Select(c => c.Text).ToHashSet(StringComparer.Ordinal);
+        var srcAll = src.Closers.Select(c => c.Text).ToHashSet(StringComparer.Ordinal);
+        var inserts = tgt.Closers
+            .GroupBy(c => c.Text)
+            .Where(g => g.Count() == 1 && srcAll.Contains(g.Key) && !srcGlued.Contains(g.Key))
+            .Select(g => g.Single().End)
+            .Where(end => RunsIntoLetter(tgt, end))
+            .OrderDescending();
+
+        var result = target;
+        foreach (var at in inserts)
+        {
+            result = result.Insert(at, " ");
+        }
+
+        return LostSpacesAfterClosers(src, new TranslationText(result, kind)).Count == 0 ? result : target;
+    }
+
     internal static IReadOnlyList<string> Placeholders(TranslationText text) =>
         text.Placeholders.Order(StringComparer.Ordinal).ToList();
 
@@ -103,7 +136,7 @@ public static partial class TranslationComparison
         var glued = new List<string>();
         foreach (var (end, closer) in text.Closers)
         {
-            if (end < text.Value.Length && char.IsLetter(text.Value[end]))
+            if (RunsIntoLetter(text, end))
             {
                 glued.Add(closer + new string(text.Value[end..].TakeWhile(char.IsLetter).ToArray()));
             }
@@ -111,4 +144,6 @@ public static partial class TranslationComparison
 
         return glued;
     }
+
+    private static bool RunsIntoLetter(TranslationText text, int end) => end < text.Value.Length && char.IsLetter(text.Value[end]);
 }

@@ -303,6 +303,9 @@ partial class Program
         var restextRelFromPassages = Path.GetRelativePath(
             fullPassagesDir, Path.Combine(Path.GetFullPath(restextOutDir), "en-US.restext")).Replace('\\', '/');
 
+        RestextPreviewEntry? FindEntry(string key) =>
+            commentMap.TryGetValue(key, out var value) ? new RestextPreviewEntry($"{restextRelFromPassages}:{keyLineMap[key]}", value) : null;
+
         // Relative path from the restext file's own directory to the passages dir, for the
         // "# {file}" group-header comments WriteRestextFile emits above each passage's strings.
         var passagesRelFromRestext = Path.GetRelativePath(Path.GetFullPath(restextOutDir), fullPassagesDir).Replace('\\', '/');
@@ -313,8 +316,8 @@ partial class Program
             var yaml = ("---\n" + serializer.Serialize(dict)).Replace("\r\n", "\n").Replace("\r", "\n");
             yaml = InjectSentinelComments(yaml);
             yaml = InjectSourceComments(yaml, passage, relSourcePath);
-            yaml = InjectRestextComments(yaml, commentMap, keyLineMap, restextRelFromPassages);
-            File.WriteAllText(outPath, yaml.Replace("\n", "\r\n"), Encoding.UTF8);
+            yaml = RestextPreviews.Regenerate(yaml, FindEntry);
+            File.WriteAllText(outPath, yaml, Encoding.UTF8);
         }
 
         report.PrintSummary();
@@ -526,94 +529,6 @@ partial class Program
             ? s[1..^1].Replace("''", "'")
             : s;
 
-    // Inserts restext comments above each YAML line that contains one or more restext://Key refs.
-    // The link path is relative to the passages output dir, e.g. "en-US.restext" when it's a
-    // sibling, or "../en-US.restext" when passages/_variables/restext are split across directories.
-    //
-    // Single reference on a line:
-    //   # ../en-US.restext:NNN | "preview"
-    //
-    // Multiple references on a line (one comment per reference, in order):
-    //   # ../en-US.restext:NNN | KEY | "preview"
-    //   # ../en-US.restext:NNN | KEY | "preview"
-    //
-    // Preview: ≤30 chars shown in full; >30 truncated to 25 + "...". Multi-line: [multiline].
-    // The field line itself is kept unchanged (no inline comment appended).
-    [GeneratedRegex(@"restext://([A-Za-z0-9_]+)")]
-    private static partial Regex RestextKeyRegex();
-
-    private static string InjectRestextComments(
-        string yaml,
-        IReadOnlyDictionary<string, string> commentMap,
-        IReadOnlyDictionary<string, int> keyLineMap,
-        string restextRelPath)
-    {
-        if (commentMap.Count == 0)
-        {
-            return yaml;
-        }
-
-        var lines = yaml.Split('\n');
-        var result = new List<string>(lines.Length + commentMap.Count);
-
-        foreach (var line in lines)
-        {
-            var matches = RestextKeyRegex().Matches(line);
-            if (matches.Count == 0)
-            {
-                result.Add(line);
-                continue;
-            }
-
-            var indent = new string(' ', line.Length - line.TrimStart().Length);
-
-            if (matches.Count == 1)
-            {
-                var key = matches[0].Groups[1].Value;
-                if (commentMap.TryGetValue(key, out var value))
-                {
-                    var link = keyLineMap.TryGetValue(key, out var ln) ? $"{restextRelPath}:{ln}" : key;
-                    result.Add($"{indent}# {link} | {FormatRestextPreview(value)}");
-                }
-            }
-            else
-            {
-                foreach (Match m in matches)
-                {
-                    var key = m.Groups[1].Value;
-                    if (!commentMap.TryGetValue(key, out var value))
-                    {
-                        continue;
-                    }
-
-                    var link = keyLineMap.TryGetValue(key, out var ln) ? $"{restextRelPath}:{ln}" : key;
-                    result.Add($"{indent}# {link} | {key} | {FormatRestextPreview(value)}");
-                }
-            }
-
-            result.Add(line);
-        }
-
-        return string.Join('\n', result);
-    }
-
-    // Restext values are single-line only. Source text can still contain embedded newlines
-    // (e.g. multi-paragraph input prompts); collapse them to spaces so every value round-trips
-    // as exactly one physical line, both in the .restext file and in inline preview comments.
-    // Values without embedded newlines pass through unchanged (no incidental trimming).
-    private static string NormalizeRestextValue(string value) =>
-        value.Contains('\n') ? RestextNewlineRun().Replace(value, " ").Trim() : value;
-
-    [GeneratedRegex(@"\s*\r?\n\s*")]
-    private static partial Regex RestextNewlineRun();
-
-    private static string FormatRestextPreview(string value)
-    {
-        var normalized = NormalizeRestextValue(value);
-        var escaped = normalized.Replace("\"", "\\\"");
-        return escaped.Length <= 30 ? $"\"{escaped}\"" : $"\"{escaped[..25]}...\"";
-    }
-
     // Computes the 1-based line number of each restext key in the en-US.restext file
     // by simulating the WriteRestextFile output without actually writing it.
     private static Dictionary<string, int> BuildRestextLineMap(RestextCollector restext)
@@ -665,7 +580,7 @@ partial class Program
                 : $"# {relPath}");
             foreach (var entry in entries)
             {
-                sb.AppendLine($"{entry.Key}={NormalizeRestextValue(entry.Value)}");
+                sb.AppendLine($"{entry.Key}={RestextPreviews.ToSingleLine(entry.Value)}");
                 totalStrings++;
             }
             sb.AppendLine();
@@ -831,8 +746,7 @@ partial class Program
               mw-extract source.cs Modules/my-module/passages --variables-out Modules/my-module --restext-out Modules/my-module
 
             Hand-authored passages are no longer accepted by the extractor — maintain them
-            directly in a module's passages-override/ folder; ModuleLoader applies them at load
-            time (base passages first, then overrides by passage_id).
+            directly in a module's passages/ folder.
 
             _extraction-report.md is always written next to the source file(s), not to
             <passages-out-dir>.
@@ -845,10 +759,10 @@ partial class Program
                                       overrides InferLayout's tag-based result; progress emits a
                                       synthetic _ProgressRound assign at matching
                                       PassageTracker.instance.CheckProgress(...) call sites
-              --audio-map <json>      Path to a passage-name → {male, female, title} JSON map:
-                                      synthesizes an audio_track node with a gendered
-                                      ${narrationVoice == ...} asset expression for a mapped passage.
-                                      See AudioMapper
+              --audio-map <json>      Path to a passage-name → {slug, title} JSON map:
+                                      synthesizes an audio_track node playing the plain
+                                      audio://vo/<slug> for a mapped passage. The player's
+                                      voice track picks the file. See AudioMapper
               --include-debug         Include devpage-gated debug passages
               --dry-run               Parse and report without writing files
               --seed-analysis         Emit seed dependency report

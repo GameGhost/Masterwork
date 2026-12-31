@@ -9,14 +9,18 @@ namespace Masterwork.ModulePacker.Translation;
 /// <summary>The checks' result for one key of a translation pair.</summary>
 /// <param name="Source">Null when the key exists only in the target file.</param>
 /// <param name="Target">Null when the target file has no entry for the key.</param>
-/// <param name="Fixed">True when <c>--fix</c> rewrote this string (normalization or spacing only).</param>
+/// <param name="Fixes">The id of each check whose failure <c>--fix</c> repaired in this string, in the order applied.</param>
 public sealed record StringReport(
     string Key,
     string? Source,
     string? Target,
     IReadOnlyList<TranslationFinding> Failures,
     IReadOnlyList<TranslationFinding> Flags,
-    bool Fixed);
+    IReadOnlyList<string> Fixes)
+{
+    /// <summary>True when <c>--fix</c> rewrote this string.</summary>
+    public bool Fixed => Fixes.Count > 0;
+}
 
 /// <summary>A problem with the target file itself rather than one string, such as a value broken across lines.</summary>
 public sealed record FileProblem(int Line, string Message);

@@ -9,7 +9,7 @@ public sealed record AssignNode : Node
     /// <inheritdoc/>
     public override string Type => "assign";
 
-    /// <summary>The session variable name to write to.</summary>
+    /// <summary>The session variable to write to, or a path to one field, item or entry in it.</summary>
     public required string Var { get; init; }
 
     /// <summary>MWS expression to evaluate and assign to <see cref="Var"/>.</summary>

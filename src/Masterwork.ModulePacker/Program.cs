@@ -1,5 +1,14 @@
 using System.Security.Cryptography.X509Certificates;
+using Masterwork.Authoring;
+using Masterwork.Authoring.Checks;
 using Masterwork.ModuleFormat;
+using Masterwork.ModulePacker;
+using Masterwork.ModulePacker.Checks;
+using Masterwork.ModulePacker.PassageTests;
+using Masterwork.ModulePacker.PlayChecks;
+using Masterwork.ModulePacker.Previews;
+using Masterwork.ModulePacker.Renames;
+using Masterwork.ModulePacker.Traces;
 using Masterwork.ModulePacker.Translation;
 
 void PrintUsage()
@@ -7,8 +16,10 @@ void PrintUsage()
     Console.Error.WriteLine("Usage:");
     Console.Error.WriteLine("  Masterwork.ModulePacker asset <asset-pack-directory> <output.mwassets>");
     Console.Error.WriteLine("  Masterwork.ModulePacker module <module-directory> <output.mwm> [asset-pack-directory ...]");
-    Console.Error.WriteLine("      The asset-pack directories are read for the logic lint only; nothing from them is packed.");
+    Console.Error.WriteLine("      Runs the module checks first (see check). The asset-pack directories are read for the checks only; nothing from them is packed.");
     Console.Error.WriteLine("  Masterwork.ModulePacker standalone <module-directory> <output.mwm> <asset-pack-directory> [asset-pack-directory ...]");
+    Console.Error.WriteLine("  Masterwork.ModulePacker voices <voice-pack-directory> <output.mwvoices> [--module <module-directory>]");
+    Console.Error.WriteLine("      Warns about narration files nothing plays; with --module, also reports each track's coverage of that module.");
     Console.Error.WriteLine("  Masterwork.ModulePacker gencert <common-name> <output.pfx> <password> [validity-years, default 1]");
     Console.Error.WriteLine("      <common-name> is a bare name (\"Masterwork Content Signing\"), not a \"CN=...\" string.");
     Console.Error.WriteLine("  Masterwork.ModulePacker sign <package-file> <pfx-file> <pfx-password> [output-file, default overwrites package-file]");
@@ -16,10 +27,25 @@ void PrintUsage()
     Console.Error.WriteLine("  Masterwork.ModulePacker catalog <output.json> <source-title> <release-tag> <package-file> [package-file ...]");
     Console.Error.WriteLine("      Entry paths become <release-tag>/<file name>. Sign the result with 'signfile'.");
     Console.Error.WriteLine("  Masterwork.ModulePacker signfile <file> <pfx-file> <pfx-password>");
+    Console.Error.WriteLine("      A password given as env:NAME is read from the environment variable NAME, which keeps it off the command line.");
     Console.Error.WriteLine("      Writes a detached <file>.sig beside it.");
     Console.Error.WriteLine("  Masterwork.ModulePacker verifyfile <file>");
     Console.Error.WriteLine("      Checks <file> against its <file>.sig sibling.");
+    Console.Error.WriteLine(CheckCommand.Usage);
+    Console.Error.WriteLine(PassageTestCommand.Usage);
+    Console.Error.WriteLine(PlayCheckCommand.Usage);
     Console.Error.WriteLine(TranslationCheckCommand.Usage);
+    Console.Error.WriteLine(RenameCommand.Usage);
+    Console.Error.WriteLine(PreviewsCommand.Usage);
+    Console.Error.WriteLine(TraceCommands.Usage);
+}
+
+void PrintVoiceWarnings(string directory, IReadOnlyList<string> warnings)
+{
+    foreach (var warning in warnings)
+    {
+        Console.Error.WriteLine($"Warning: {directory}: {warning}");
+    }
 }
 
 if (args.Length < 1)
@@ -30,9 +56,44 @@ if (args.Length < 1)
 
 var mode = args[0];
 
+if (mode == "check")
+{
+    return CheckCommand.Run(args[1..], Console.Out, Console.Error);
+}
+
+if (mode == "test")
+{
+    return PassageTestCommand.Run(args[1..], Console.Out, Console.Error);
+}
+
+if (mode == "playcheck")
+{
+    return PlayCheckCommand.Run(args[1..], Console.Out, Console.Error);
+}
+
 if (mode == "checktranslation")
 {
     return TranslationCheckCommand.Run(args[1..], Console.Out, Console.Error);
+}
+
+if (mode == "rename")
+{
+    return RenameCommand.Run(args[1..], Console.Out, Console.Error);
+}
+
+if (mode == "previews")
+{
+    return PreviewsCommand.Run(args[1..], Console.Out, Console.Error);
+}
+
+if (mode == "record")
+{
+    return TraceCommands.Record(args[1..], Console.Out, Console.Error);
+}
+
+if (mode == "replay")
+{
+    return TraceCommands.Replay(args[1..], Console.Out, Console.Error);
 }
 
 if (mode == "gencert")
@@ -45,7 +106,7 @@ if (mode == "gencert")
 
     var subject = args[1];
     var pfxPath = args[2];
-    var password = args[3];
+    var password = SigningPassword.Resolve(args[3]);
     var years = args.Length > 4 ? int.Parse(args[4]) : 1;
 
     var cert = SelfSignedCertificateGenerator.Create(subject, years);
@@ -72,7 +133,7 @@ if (mode == "sign")
 
     var packagePath = args[1];
     var pfxPath = args[2];
-    var password = args[3];
+    var password = SigningPassword.Resolve(args[3]);
     var outputPath = args.Length > 4 ? args[4] : packagePath;
 
     if (!File.Exists(packagePath))
@@ -153,29 +214,28 @@ if (mode == "catalog")
 
     var built = CatalogBuilder.Build(sourceTitle, inputs);
     var catalogDirectory = Path.GetDirectoryName(Path.GetFullPath(catalogPath))!;
-    Directory.CreateDirectory(catalogDirectory);
-    File.WriteAllBytes(catalogPath, CatalogParser.Write(built.Catalog));
 
     // Thumbnails are published beside the catalog, not inside a release — an entry's thumbnail path
     // is relative to the catalog's own directory, so they must be committed along with it.
-    foreach (var thumbnail in built.Thumbnails)
-    {
-        var thumbnailPath = Path.Combine(catalogDirectory, thumbnail.RelativePath);
-        Directory.CreateDirectory(Path.GetDirectoryName(thumbnailPath)!);
-        File.WriteAllBytes(thumbnailPath, thumbnail.Bytes);
-    }
+    var removedThumbnails = CatalogFiles.Write(catalogPath, built);
 
     Console.WriteLine($"Wrote {catalogPath} ({built.Catalog.Entries.Count} entries)");
     foreach (var entry in built.Catalog.Entries)
     {
         var art = entry.Thumbnail?.Path ?? "no thumbnail";
-        Console.WriteLine($"  {entry.Type,-6} {entry.Id} v{entry.Version}  {entry.Path}  ({entry.Size:N0} bytes)  [{art}]");
+        var target = entry.For is { } voiced ? $"  for {voiced.ModuleId} v{voiced.MinVersion}+" : "";
+        Console.WriteLine($"  {entry.Type,-6} {entry.Id} v{entry.Version}  {entry.Path}  ({entry.Size:N0} bytes)  [{art}]{target}");
     }
 
     if (built.Thumbnails.Count > 0)
     {
         var totalBytes = built.Thumbnails.Sum(t => t.Bytes.LongLength);
         Console.WriteLine($"Wrote {built.Thumbnails.Count} thumbnail(s) under {catalogDirectory} ({totalBytes:N0} bytes total)");
+    }
+
+    foreach (var removed in removedThumbnails)
+    {
+        Console.WriteLine($"Removed {Path.GetRelativePath(catalogDirectory, removed)}, which the catalog no longer references");
     }
 
     Console.WriteLine();
@@ -194,7 +254,7 @@ if (mode == "signfile")
 
     var filePath = args[1];
     var pfx = args[2];
-    var pfxPassword = args[3];
+    var pfxPassword = SigningPassword.Resolve(args[3]);
 
     if (!File.Exists(filePath))
     {
@@ -263,6 +323,7 @@ if (!Directory.Exists(sourceDir))
 }
 
 var assetPackDirs = args[3..];
+Func<string, bool>? includeMarkdown = null;
 if (mode is "module" or "standalone")
 {
     foreach (var dir in assetPackDirs)
@@ -274,17 +335,81 @@ if (mode is "module" or "standalone")
         }
     }
 
-    var findings = ModuleLogicLint.Check(sourceDir, assetPackDirs);
-    if (findings.Count > 0)
+    try
     {
-        Console.Error.WriteLine($"Not packed: {findings.Count} logic lint finding(s) in {sourceDir}.");
-        Console.Error.WriteLine("Logic must compare restext-sourced values by key, not by their text in one language.");
-        foreach (var finding in findings)
+        if (!CheckCommand.PackGate(sourceDir, assetPackDirs, Console.Error))
         {
-            Console.Error.WriteLine($"  - {finding.Message}");
+            return 1;
         }
 
+        if (ProjectFile.Of(ModuleSource.Load(sourceDir)) is { } project)
+        {
+            includeMarkdown = project.Packs;
+        }
+    }
+    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+    {
+        Console.Error.WriteLine(ex.Message);
         return 1;
+    }
+
+    var manifestPath = Path.Combine(sourceDir, "manifest.yaml");
+    var builtInVoices = File.Exists(manifestPath) ? new ManifestParser().Parse(File.ReadAllText(manifestPath)).Voices : [];
+    PrintVoiceWarnings(sourceDir, VoiceCoverage.Warnings(
+        builtInVoices, VoiceCoverage.ListVoiceFiles(sourceDir), VoiceCoverage.CollectNarration(sourceDir)));
+}
+
+if (mode == "voices")
+{
+    string? moduleDir = null;
+    if (assetPackDirs is ["--module", var path])
+    {
+        moduleDir = path;
+    }
+    else if (assetPackDirs.Length > 0)
+    {
+        PrintUsage();
+        return 1;
+    }
+
+    if (moduleDir is not null && !Directory.Exists(moduleDir))
+    {
+        Console.Error.WriteLine($"Module directory not found: {moduleDir}");
+        return 1;
+    }
+
+    var packManifestPath = Path.Combine(sourceDir, "manifest.yaml");
+    if (!File.Exists(packManifestPath))
+    {
+        Console.Error.WriteLine($"No manifest.yaml in {sourceDir}.");
+        return 1;
+    }
+
+    var packManifest = new VoicePackManifestParser().Parse(File.ReadAllText(packManifestPath));
+    var packFiles = VoiceCoverage.ListVoiceFiles(sourceDir);
+    if (moduleDir is null)
+    {
+        PrintVoiceWarnings(sourceDir, VoiceCoverage.Warnings(packManifest.Voices, packFiles, narration: null));
+        Console.WriteLine("Pass --module <module-directory> to check this pack's files and coverage against its module.");
+    }
+    else
+    {
+        var moduleManifest = new ManifestParser().Parse(File.ReadAllText(Path.Combine(moduleDir, "manifest.yaml")));
+        if (moduleManifest.Id != packManifest.For.ModuleId)
+        {
+            Console.Error.WriteLine($"Warning: this pack is for '{packManifest.For.ModuleId}', but {moduleDir} is '{moduleManifest.Id}'.");
+        }
+
+        var narration = VoiceCoverage.CollectNarration(moduleDir);
+        PrintVoiceWarnings(sourceDir, VoiceCoverage.Warnings(packManifest.Voices, packFiles, narration));
+        foreach (var coverage in VoiceCoverage.Coverage(packManifest.Voices, packFiles, narration))
+        {
+            Console.WriteLine($"Track {coverage.Track.Language}/{coverage.Track.Id}: {coverage.Summary}");
+            foreach (var uncovered in coverage.Uncovered)
+            {
+                Console.WriteLine($"  - missing: {uncovered}");
+            }
+        }
     }
 }
 
@@ -292,11 +417,12 @@ byte[] bytes;
 switch (mode)
 {
     case "asset":
+    case "voices":
         bytes = AssetPackPackage.WriteToBytes(sourceDir);
         break;
 
     case "module":
-        bytes = ModulePackage.WriteToBytes(sourceDir);
+        bytes = ModulePackage.WriteToBytes(sourceDir, includeMarkdown);
         break;
 
     case "standalone":
@@ -306,7 +432,7 @@ switch (mode)
             return 1;
         }
 
-        bytes = ModulePackage.WriteStandaloneToBytes(sourceDir, assetPackDirs);
+        bytes = ModulePackage.WriteStandaloneToBytes(sourceDir, assetPackDirs, includeMarkdown);
         break;
 
     default:

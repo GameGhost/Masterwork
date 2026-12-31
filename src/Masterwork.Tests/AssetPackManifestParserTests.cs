@@ -33,6 +33,25 @@ public class AssetPackManifestParserTests
     }
 
     [Fact]
+    public void LocalizedTitleAndDescription_ResolveInTheLocaleAskedFor_ElseTheDefaultLocale()
+    {
+        var manifest = new AssetPackManifestParser().Parse("""
+            id: 'MFW_Common_Assets'
+            title:
+              - en-US: 'MFW Common Assets'
+              - fr-CA: 'Ressources communes MFW'
+            description:
+              - en-US: 'Shared icons.'
+            version: '1.0.0'
+            """);
+
+        Assert.Equal("MFW Common Assets", manifest.Title);
+        Assert.Equal("Ressources communes MFW", manifest.Metadata.TitleIn("fr-CA"));
+        Assert.Equal("Shared icons.", manifest.Metadata.DescriptionIn("fr-CA"));
+        Assert.Equal(["en-US", "fr-CA"], manifest.Metadata.Locales);
+    }
+
+    [Fact]
     public void DefaultLocale_NotDeclared_FallsBackToModuleLocalesDefault()
     {
         var manifest = new AssetPackManifestParser().Parse("""

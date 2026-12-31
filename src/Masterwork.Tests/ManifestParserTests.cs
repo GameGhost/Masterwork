@@ -166,6 +166,81 @@ public class ManifestParserTests
         Assert.Equal("A village beset by fever.", manifest.Description);
     }
 
+    [Fact]
+    public void Metadata_ResolvesEachFieldInTheLocaleAskedFor_AfterOneParse()
+    {
+        var metadata = new ManifestParser().Parse(LocalizedManifestYaml).Metadata;
+
+        Assert.Equal("El Costo de la Enfermedad", metadata.TitleIn("es"));
+        Assert.Equal("180 minutos", metadata.PlaytimeIn("es"));
+        Assert.Equal("The Cost of Disease", metadata.TitleIn("en-US"));
+        Assert.Equal("180 minutes", metadata.PlaytimeIn("en-us"));
+    }
+
+    [Fact]
+    public void Metadata_FallsBackPerField_ToTheDefaultLocaleThenTheFirstEntry()
+    {
+        var metadata = new ManifestParser().Parse("""
+            id: 'x'
+            title:
+              - es: 'El Título'
+              - fr-FR: 'Le Titre'
+            description:
+              - es: 'Descripción'
+            version: '1.0.0'
+            default_locale: 'fr-FR'
+            """).Metadata;
+
+        Assert.Equal("Le Titre", metadata.TitleIn("de-DE"));
+        Assert.Equal("Descripción", metadata.DescriptionIn("de-DE"));
+        Assert.Null(metadata.PlaytimeIn("de-DE"));
+    }
+
+    [Fact]
+    public void Metadata_WithNoExactLocale_MatchesTheLanguage_AndAnExactMatchWins()
+    {
+        var metadata = new ManifestParser().Parse("""
+            id: 'x'
+            title:
+              - en-US: 'A Time of War'
+              - fr-CA: 'Temps de guerre (Canada)'
+              - fr: 'Temps de guerre'
+            description:
+              - en-US: 'The war comes.'
+              - fr-CA: 'La guerre arrive.'
+            version: '1.0.0'
+            """).Metadata;
+
+        Assert.Equal("Temps de guerre", metadata.TitleIn("fr"));
+        Assert.Equal("Temps de guerre (Canada)", metadata.TitleIn("fr-CA"));
+        Assert.Equal("Temps de guerre", metadata.TitleIn("fr-BE"));
+        Assert.Equal("La guerre arrive.", metadata.DescriptionIn("fr"));
+        Assert.Equal("The war comes.", metadata.DescriptionIn("de"));
+    }
+
+    [Fact]
+    public void Metadata_PlainScalars_ResolveTheSameInEveryLocale()
+    {
+        var metadata = new ManifestParser().Parse("""
+            id: 'x'
+            title: 'Plain Title'
+            version: '1.0.0'
+            description: 'Plain description'
+            """).Metadata;
+
+        Assert.Equal("Plain Title", metadata.TitleIn("fr-CA"));
+        Assert.Equal("Plain description", metadata.DescriptionIn(null));
+        Assert.Empty(metadata.Locales);
+    }
+
+    [Fact]
+    public void Metadata_Locales_ListsEveryLocaleAnyFieldDeclares_InFirstSeenOrder()
+    {
+        var metadata = new ManifestParser().Parse(LocalizedManifestYaml).Metadata;
+
+        Assert.Equal(["en-US", "es"], metadata.Locales);
+    }
+
     // ── default_locale: ──────────────────────────────────────────────────────
 
     [Fact]

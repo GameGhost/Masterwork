@@ -66,14 +66,16 @@ public sealed class ManifestParser : IManifestParser
             thumbMap.WarnUnmatchedFields(ctx, "thumbnail", "image", "border-inactive", "border-active");
         }
 
+        var playtime = LocalizedText.None;
         ModuleInfo? info = null;
         if (root.GetMapping("info", ctx) is { } infoMap)
         {
+            playtime = LocalizedText.ReadOptional(infoMap, "playtime", ctx);
             info = new ModuleInfo
             {
                 PlayersMin = infoMap.GetInt("players-min", ctx),
                 PlayersMax = infoMap.GetInt("players-max", ctx),
-                Playtime = GetOptionalLocalizedString(infoMap, "playtime", ctx, preferredLocale, defaultLocale),
+                Playtime = playtime.Resolve(preferredLocale, defaultLocale),
             };
             infoMap.WarnUnmatchedFields(ctx, "info", "players-min", "players-max", "playtime");
         }
@@ -122,19 +124,29 @@ public sealed class ManifestParser : IManifestParser
             ctx.Warn("unexpected_format_version", $"manifest declares format '{format}', expected '{MwsFormatVersion.Current}' — may be stale output from an older extractor/hand-authored file");
         }
 
+        var title = LocalizedText.ReadRequired(root, "title", ctx);
+        var description = LocalizedText.ReadOptional(root, "description", ctx);
+
+        var version = root.GetRequiredString("version", ctx);
+
         var manifest = new ModuleManifest
         {
             Id = root.GetRequiredString("id", ctx),
-            Title = GetRequiredLocalizedString(root, "title", ctx, preferredLocale, defaultLocale),
-            Version = root.GetRequiredString("version", ctx),
+            Title = title.Resolve(preferredLocale, defaultLocale)!,
+            Version = version,
             ModuleType = root.GetString("type", ctx) ?? "module",
             Format = format,
-            Description = GetOptionalLocalizedString(root, "description", ctx, preferredLocale, defaultLocale),
+            Description = description.Resolve(preferredLocale, defaultLocale),
+            Metadata = new PackageMetadata(title, description, playtime, defaultLocale),
             Dependencies = dependencies,
             Languages = root.GetStringList("languages", ctx),
             Thumbnail = thumbnail,
             Info = info,
             Audio = audio,
+            Voices = VoicesBlock.Parse(root, ctx),
+            SaveMetadata = SaveMetadataBlock.Parse(root, ctx),
+            SavesMinVersion = SavesBlock.ParseMinVersion(root, version, ctx),
+            AppMinVersion = MinVersionBlock.Parse(root, "app", ctx),
             Entry = root.GetString("entry", ctx),
             PassagesPath = root.GetString("passages", ctx) ?? "passages",
             PassagesOverridePath = root.GetString("passages_override", ctx) ?? "passages-override",
@@ -144,92 +156,10 @@ public sealed class ManifestParser : IManifestParser
 
         root.WarnUnmatchedFields(ctx, "manifest.yaml",
             "type", "format", "id", "title", "version", "description", "dependencies",
-            "languages", "thumbnail", "info", "audio", "entry", "passages", "passages_override", "style",
-            "default_locale");
+            "languages", "thumbnail", "info", "audio", "voices", "entry", "passages", "passages_override", "style",
+            "default_locale", "save_metadata", "saves", "app");
 
         _logger.LogDebug("Parsed manifest '{Id}' v{Version} ({DependencyCount} dependencies)", manifest.Id, manifest.Version, dependencies.Count);
         return manifest;
-    }
-
-    // `title`/`description`/`info.playtime` may be a plain scalar (simple single-language modules)
-    // or a localized list (`- en-US: 'The Cost of Disease'`, one or more locale:value entries per
-    // list item). Resolves to preferredLocale, falling back to the manifest's own defaultLocale
-    // (itself ModuleLocales.Default unless overridden by default_locale:), then to whichever locale
-    // is actually present.
-    private static string? ResolveLocalizedOrPlainString(YamlNode node, string key, YamlParseContext ctx, string? preferredLocale, string defaultLocale)
-    {
-        if (node is YamlScalarNode s)
-        {
-            return s.Value;
-        }
-
-        if (node is not YamlSequenceNode seq)
-        {
-            return null; // caller decides how to report the wrong shape
-        }
-
-        var localized = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var child in seq.Children)
-        {
-            if (child is not YamlMappingNode entry)
-            {
-                ctx.Warn("wrong_field_type", $"field '{key}' entry: expected a mapping but found a {YamlNodeExtensions.DescribeKind(child)}; skipping it");
-                continue;
-            }
-
-            foreach (var (k, v) in entry.Children)
-            {
-                if (k is YamlScalarNode { Value: { } locale } && v is YamlScalarNode { Value: { } text })
-                {
-                    localized[locale] = text;
-                }
-            }
-        }
-
-        if (localized.Count == 0)
-        {
-            return null;
-        }
-
-        if (preferredLocale is not null && localized.TryGetValue(preferredLocale, out var preferred))
-        {
-            return preferred;
-        }
-
-        return localized.TryGetValue(defaultLocale, out var fallback) ? fallback : localized.Values.First();
-    }
-
-    private static string GetRequiredLocalizedString(YamlMappingNode map, string key, YamlParseContext ctx, string? preferredLocale, string defaultLocale)
-    {
-        var node = map.TryGet(key);
-        if (node is null)
-        {
-            throw new MwsParseException($"{ctx.Source}: missing required field '{key}'");
-        }
-
-        var value = ResolveLocalizedOrPlainString(node, key, ctx, preferredLocale, defaultLocale);
-        if (value is null)
-        {
-            throw new MwsParseException($"{ctx.Source}: field '{key}' must be a text value or a localized list but found a {YamlNodeExtensions.DescribeKind(node)}");
-        }
-
-        return value;
-    }
-
-    private static string? GetOptionalLocalizedString(YamlMappingNode map, string key, YamlParseContext ctx, string? preferredLocale, string defaultLocale)
-    {
-        var node = map.TryGet(key);
-        if (node is null)
-        {
-            return null;
-        }
-
-        var value = ResolveLocalizedOrPlainString(node, key, ctx, preferredLocale, defaultLocale);
-        if (value is null)
-        {
-            ctx.Warn("wrong_field_type", $"field '{key}' expected a text value or a localized list but found a {YamlNodeExtensions.DescribeKind(node)}; ignoring it");
-        }
-
-        return value;
     }
 }

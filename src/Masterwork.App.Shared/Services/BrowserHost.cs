@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Masterwork.ModuleFormat;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
@@ -33,7 +32,12 @@ public static class BrowserHost
         services.AddScoped<IFormattedTextExpander, FormattedTextExpander>();
         services.AddScoped<IModuleStore, IndexedDbModuleStore>();
         services.AddScoped<IAssetPackStore, IndexedDbAssetPackStore>();
+        services.AddScoped<IVoicePackStore, IndexedDbVoicePackStore>();
+        services.AddScoped<IInstalledVoicePacks>(sp => sp.GetRequiredService<IVoicePackStore>());
+        services.AddScoped<NarrationService>();
+        services.AddScoped<KnownLanguagesService>();
         services.AddScoped<GameSessionState>();
+        services.AddScoped<SaveResumer>();
         services.AddScoped<AppNavigationHistory>();
         services.AddScoped<ISaveStore, LocalStorageSaveStore>();
         services.AddScoped<IAppSettingsStore, LocalStorageAppSettingsStore>();
@@ -52,6 +56,7 @@ public static class BrowserHost
         services.AddScoped<SignatureVerifier>();
         services.AddScoped<CatalogService>();
         services.AddScoped<CatalogInstallService>();
+        services.AddScoped<VoicePackService>();
         services.AddScoped<ThumbnailCache>();
         services.AddScoped<ModuleLibrary>();
         services.AddScoped<CatalogSubscriptions>();
@@ -78,11 +83,7 @@ public static class BrowserHost
                 return;
             }
 
-            using var doc = JsonDocument.Parse(json);
-            if (doc.RootElement.TryGetProperty(nameof(AppSettings.UiLocale), out var uiLocale) && uiLocale.GetString() is { } locale)
-            {
-                AppSettingsApplier.ApplyCulture(locale);
-            }
+            AppSettingsApplier.ApplyCulture(AppSettingsJson.Deserialize(json).UiLocale);
         }
         catch
         {

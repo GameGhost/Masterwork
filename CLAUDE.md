@@ -26,13 +26,14 @@ src/Masterwork.slnx
 ├── src/MasterWork.App.Web.StaticPages/        Build-time tool: writes Web.Static's per-flavor index.html and manifest.json (never shipped)
 ├── src/MasterWork.App.Web.Api/                Azure Functions (.NET isolated) deployed with Web.Static as its /api — the content API redirect
 ├── src/MasterWork.Editor/                     module editor placeholder — empty `net10.0` project, platform undecided (see issue #8)
-├── src/MasterWork.Extractor/                  CLI tool: Cradle C# → MWS v0.4 YAML (also owns extractor-internal node types, MwsNodes.cs); its `reconcile` subcommand imports official French into a module's starting fr-CA.restext
-├── src/MasterWork.ModulePacker/                CLI tool: packs a module directory into a versioned .mwm bundle; also signing, the catalog, and the translation checks (`checktranslation`)
-├── src/MasterWork.Translation/                tooling library: comparing a translation with its source (placeholders, prose, closers, length ratio), the checks, per-locale typography and the term base; shared by `reconcile` and `checktranslation`, never shipped in the app
+├── src/MasterWork.Extractor/                  CLI tool: Cradle C# → MWS v0.4 YAML (also owns extractor-internal node types, MwsNodes.cs); its `reconcile` subcommand imports official French into a module's starting fr.restext
+├── src/MasterWork.ModulePacker/                CLI tool: packs a module directory into a versioned .mwm bundle; also signing, the catalog, the module checks (`check`, and before packing), the translation checks (`checktranslation`), renames (`rename`), regenerating restext preview comments (`previews`), the behaviour check (`record`/`replay`), passage tests (`test`), the play check (`playcheck`), and narration-file warnings plus a voice pack's per-track coverage (`voices --module`)
+├── src/MasterWork.Translation/                tooling library: comparing a translation with its source (placeholders, prose, closers, length ratio), the checks, per-locale typography and the term base; shared by `reconcile`, `checktranslation` and the module checks, never shipped in the app
+├── src/MasterWork.Authoring/                  tooling library over Engine and ModuleFormat: plans and verifies a rename map across modules without writing, records and replays traces of a module's playthroughs (`docs/renames.md`), runs the module checks a project file (`.mwproj`) configures (`docs/module-project.md`), and runs a module's passage tests and the play check (`docs/passage-tests.md`), and makes the saves that open a module's passages for screen captures (`docs/passage-captures.md`); ModulePacker's `rename`, `previews`, `record`, `replay`, `check`, `test` and `playcheck` are its front ends, never shipped in the app
 └── src/MasterWork.Tests/                      xUnit test suite
 ```
 
-All sixteen projects (and the WhiteLabel props, as solution items) are registered in `Masterwork.slnx`.
+All seventeen projects (and the WhiteLabel props, as solution items) are registered in `Masterwork.slnx`.
 
 Outside the solution, `site/` is the `masterworkapp.com` information site (static HTML/CSS, its own
 README) and holds the privacy policy both app stores link to — update it whenever what the app stores
@@ -44,6 +45,22 @@ or sends changes.
 dotnet build src/Masterwork.slnx
 dotnet test src/Masterwork.Tests/Masterwork.Tests.csproj
 ```
+
+Package versions live only in the root `Directory.Packages.props` (central package management): a
+`PackageReference` names the package without a `Version`, and a new package gets a `PackageVersion`
+there.
+
+Text files are LF on every platform (`.gitattributes` and `.editorconfig`): tests compare text from C#
+raw strings, which take the source file's line endings.
+
+`Masterwork.App` deliberately has no `Properties/launchSettings.json`: the MAUI template's
+`"Windows Machine"` profile (`commandName: Project`) makes VS Code's C# Dev Kit launch the project as
+a console app, whichever MAUI target is selected, so Debug runs `Masterwork.App.dll` directly and it
+exits with 0x80008083.
+
+A Debug Android APK installed by hand (`adb install`) crashes on launch ("No assemblies found …
+Fast Deployment"): Debug builds leave the assemblies out of the APK and push them separately. Deploy
+with the debugger or `dotnet build -f net10.0-android -t:Run`, or sideload a Release build.
 
 The whole suite must stay green after any change to `ModuleFormat`, `Engine`, `Extractor`, or the
 tested services in `App.Shared`. Don't pin an expected count here — it grows every phase; run the
@@ -91,7 +108,7 @@ WASM (no file log to forward into there either — the browser console stays aut
 ## Key Architecture Decisions
 
 ### V2Serializer (do not bypass)
-`src/Masterwork.Extractor/V2Serializer.cs` converts the extractor-internal `MwsNode` types (in `MwsNodes.cs`, produced by `PassageBodyVisitor`) into current-format (v0.4) YAML dicts at serialization time. The intermediate types are **kept unchanged** — this lets existing tests stay green while the emitted YAML format evolves. When the MWS format changes again, extend the serializer; do not mutate the node types. Both `MwsNodes.cs` and `V2Serializer.cs` live in the `Masterwork.Extractor` project — `ModuleFormat` holds only `VarDef` and the current reader types consumed by the engine. (The class name `V2Serializer` is historical, from the v0.1→v0.2 transition — it's evolved to emit whatever `docs/mws-format-latest.md` currently specifies, not literally tied to "v2" of anything.)
+`src/Masterwork.Extractor/V2Serializer.cs` converts the extractor-internal `MwsNode` types (in `MwsNodes.cs`, produced by `PassageBodyVisitor`) into current-format (v0.4) YAML dicts at serialization time. The intermediate types are **kept unchanged** — this lets existing tests stay green while the emitted YAML format evolves. When the MWS format changes again, extend the serializer; do not mutate the node types. Both `MwsNodes.cs` and `V2Serializer.cs` live in the `Masterwork.Extractor` project — `ModuleFormat` holds `VarDef`, the current reader types consumed by the engine, and the few rules the extractor and the authoring tools must agree on (`RestextKeys`, how a passage ID is written into a restext key, and `RestextPreviews`, the preview comments above restext references), never the extractor-internal node types. (The class name `V2Serializer` is historical, from the v0.1→v0.2 transition — it's evolved to emit whatever `docs/mws-format-latest.md` currently specifies, not literally tied to "v2" of anything.)
 
 ### RestextCollector
 Walks the dict produced by `V2Serializer.ToDict()` and replaces human-readable strings with `restext://Key` URIs, accumulating entries for the `en-US.restext` file. It reads the current format's field names (`value`, `navigation`, `popup`, `input`, `section`). Restext values are single-line only — no multi-line block syntax.
@@ -106,7 +123,7 @@ Tests in `ExtractorTests.cs` check the extractor-internal node types directly (e
 - `Engine/GameSession.cs`: every `SessionSnapshot` captures state from **before** the passage it points to renders. `StepBack`/`StepForward` restore that state and **re-render** the passage (not just redisplay a cached result) — this keeps the live `VariableStore` consistent with what's shown. The one exception is `SnapshotKind.Checkpoint` entries, which capture mid-passage state and can't be reproduced by a fresh top-down render without double-applying earlier assigns; those replay from a cached render instead. See the doc comments on `SessionSnapshot` and `GameSession.RestoreAndRerenderCurrent`.
 - A non-state-affecting `link`/`popup`/`goto` (`snapshot: false`, or inherited from the enclosing action — see `goto`'s own `snapshot` override in `docs/mws-format-latest.md` §6) navigates via `RenderInPlace`, which does **not** add a timeline entry. The live edge tracks at most one such divergence as `GameSession._activeState` (`Session/ActiveState.cs`) so it isn't silently lost: `StepBack`'s first press shows the entry's own anchor render instead of consuming a real timeline entry, and survives **any** amount of further stepping back into real history (it is *not* discarded by `StepBack` itself); `StepForward`/`JumpToPresent` restore it directly rather than replaying whatever produced it. Only `ResumeFromHere` (branching play from a historical point) or a new state-affecting navigation (which supersedes it with a real snapshot) discard it. Persisted through `SessionSave.ActiveState` so resuming a save taken mid-chain doesn't lose it either.
 - Popup content (`popup.content`) is rendered eagerly by `PassageRenderer`, alongside the rest of the passage, against a sandboxed `VariableStore` clone (`RenderedPopup.Sandbox`) — never the live store. This means opening/closing a popup's *display* is a pure UI state toggle with no engine call involved; only `ClosePopupAsync` (Accept) touches the engine, committing the sandbox to the live store and running `onclose` + navigation as a single transaction. This deliberately trades away one thing: an unopened/never-accepted popup's content still gets evaluated (so a seeded random draw inside popup content is "spent" even if the player never opens it) — acceptable since nothing else can mutate the live store while a popup sits unopened on an already-rendered passage.
-  - The commit itself (`VariableStore.CommitChangesTo`) applies only the session variables the sandbox *itself* changed, relative to its own `Clone()`-time baseline — an overlay onto whatever the live store's current state is, not `RestoreSession`'s wholesale replace. This matters because the popup node isn't necessarily the last thing in its passage's own top-level node list: a top-level `assign`/`let` sibling positioned *after* the popup runs directly against the live store during that same render, well before the player ever sees/accepts the popup, since `RenderPopup` only clones the sandbox at the point the popup node itself is reached — it doesn't pause the rest of the node list. A wholesale replace at accept-time would silently discard that later sibling's effect (real bug, found via a player-submitted save file: A Time of War's `AdvancedWeaponryIntro` sets `sepinc1`/`sepinc2`/... in `assign` nodes positioned after its own setup popup; accepting that popup used to wipe them before `Martial1` — which reads `sepinc1` — ever rendered).
+  - The commit itself (`VariableStore.CommitChangesTo`) applies only the session variables the sandbox *itself* changed, relative to its own `Clone()`-time baseline — an overlay onto whatever the live store's current state is, not `RestoreSession`'s wholesale replace. This matters because the popup node isn't necessarily the last thing in its passage's own top-level node list: a top-level `assign`/`let` sibling positioned *after* the popup runs directly against the live store during that same render, well before the player ever sees/accepts the popup, since `RenderPopup` only clones the sandbox at the point the popup node itself is reached — it doesn't pause the rest of the node list. A wholesale replace at accept-time would silently discard that later sibling's effect (real bug, found via a player-submitted save file: A Time of War's `AdvancedWeaponryIntro` sets `sepinc1`/`sepinc2`/... in `assign` nodes positioned after its own setup popup; accepting that popup used to wipe them before `Martial1` — which reads `sepinc1` — ever rendered). The overlay also reaches inside values (`ValueMerge`): records merge field by field, maps entry by entry, and same-length arrays of records item by item, so two popups on one passage that write different players' entries both keep their writes. A part counts as changed when it differs from the baseline or from the sandbox's own last commit, since a popup that stays on its passage can be accepted again.
 
 ### Cryptography under Blazor WASM (certificates and hashing)
 
@@ -135,6 +152,17 @@ one-shot, with no streaming API) instead of holding a whole decompressed package
 digest paths must agree exactly — `PackageDigestTests` pins that, and a change to one without the
 other would make packages signed on a native head fail to verify on the web head.
 
+### A session's blob URLs are released when it ends
+
+On the web heads every module, asset-pack and voice-pack asset shown or played is a `blob:` URL, which
+the browser keeps in memory until it's revoked. `GameSessionState` wraps each source a session uses in a
+`SessionAssetSource`, which creates one URL per asset and remembers it. `Start` and `Clear` only retire
+the last session's sources, since its images and styles are still on screen then: every caller follows
+with `ReleaseEndedAssetsAsync` once they're gone. A new kind of asset source needs nothing extra if it
+reaches the session through `Start` or `SetVoices`. The revoking is in `audio.js`, which holds back a URL
+that a sound still uses, so new playback code there must make its elements with `openAudio` and hand them
+to `closeAudio`.
+
 ### App settings persist through one path on every head
 
 `AppSettings` is saved by a different store per head (`LocalStorageAppSettingsStore` on web,
@@ -148,6 +176,13 @@ So: adding a setting to `AppSettings` needs no store change at all. It does need
 `AppSettingsSerializationTests.FullyPopulated()` — `EveryProperty_IsCoveredByTheFixture` fails until
 it has one, which is the point. The MAUI store still reads the old per-field keys once, to carry an
 upgrading player's settings over; those keys are never written again.
+
+### App strings are translated in the same change
+
+Adding or changing a string in `AppStrings.resx` includes its French: `AppStringsTests` fails while a
+key lacks a French entry. The French comes from Masterwork-Modules' translate-verify runner; follow
+"Adding or changing app strings" in its `tools/translate-verify/README.md`, which covers stale
+entries, quoting interface labels, and the report committed under `docs/`.
 
 ### White-label flavors
 Which theme and content source a build carries is chosen by MSBuild, never by host C#. Every head
@@ -186,8 +221,10 @@ thumbprint) plus whatever the theme's `IThemeModule.ConfigureServices` adds (`IM
   thing that does carry "Masterwork", to tell the app apart from other offerings for the same game —
   see `docs/store-listing.md`; don't fold it into `AppName`.
 - **Flavor-specific text lives in `WhiteLabelConfig`**, not in markup or resx. Resx strings that
-  mention the game take it as `{0}` (HTML-encode it first when the string is rendered as markup).
-  The web head's PWA manifest is served from config (`WebAppManifest.cs`), not a static file.
+  mention the game take it as `{0}` (HTML-encode it first when the string is rendered as markup),
+  filled from `DisplayGameName()`: the game's name in the UI language (`LocalizedGameNames`, e.g. a
+  French edition's own title), else `GameName`. `AppName` and the PWA manifest stay in the default
+  language. The web head's PWA manifest is served from config (`WebAppManifest.cs`), not a static file.
 - **`Package.appxmanifest`'s `Identity Name` stays `maui-package-name-placeholder`.** The build fills it
   from the flavor's `ApplicationId`, and an unpackaged Windows app's data folder
   (`%LOCALAPPDATA%\Masterwork\{ApplicationId}`) is derived from it — a literal id there made every
@@ -203,7 +240,8 @@ thumbprint) plus whatever the theme's `IThemeModule.ConfigureServices` adds (`IM
   per request the way `Masterwork.App.Web` does, so `Masterwork.App.Web.StaticPages` (built for the
   same flavor) fills `index.template.html` and writes `wwwroot/index.html` and `manifest.json`
   (gitignored) from `WebAppPages`. The ASP.NET host serves the same manifest and splash (`WebSplash`)
-  from the same code, so the two can't drift — but the template's other markup mirrors `App.razor` by
+  from the same code (`WebAppPages.RenderSplashAsync`, which pins the default language whatever the
+  server's culture), so the two can't drift — but the template's other markup mirrors `App.razor` by
   hand.
 - **The web server's content API upstream defaults to the flavor's own source**; a `Content` section in
   appsettings overrides only the values it sets. Startup fails if the result isn't an absolute
@@ -288,20 +326,21 @@ pause/resume, wire `AppLifecycleAudioBridge` to `OnResignActivation`/`OnActivate
 
 | File | Purpose |
 |---|---|
-| `docs/mws-format-latest.md` | **Authoritative current spec** — currently v0.5; edit this for changes |
+| `docs/mws-format-latest.md` | **Authoritative current spec** — currently v0.6; edit this for changes |
+| `docs/mws-format-v0.5.md` | Frozen v0.5, kept because v0.6 changed how narration resolves (not additive) |
 
-No frozen prior-version files exist right now. The v0.3→v0.4 transition didn't freeze a
-`mws-format-v0.3.md` before `latest` was revised (a process gap, not a deliberate decision). The
-v0.4→v0.5 transition *did* freeze `mws-format-v0.4.md` briefly, then deleted it on purpose: v0.5 was
-purely additive (new `audio:` fields/`audio_track` node, nothing renamed or removed), and the only
+The extractor stamps `format:` from `MwsFormatVersion.Current`, so bumping that constant is all a new
+version needs on the extractor side. Older frozen versions don't exist: v0.3 wasn't frozen before
+`latest` was revised (a process gap), and `mws-format-v0.4.md` was deleted on purpose because v0.5 was
+purely additive (new `audio:` fields/`audio_track` node, nothing renamed or removed) and the only
 consumers of the format are the template and canonical modules in `Masterwork-Modules`, which get
-updated in lockstep with engine changes anyway — so there was nothing a frozen v0.4 snapshot would
-protect. Freezing remains the default for major revisions (below); skip it only when the same
-reasoning applies (purely additive, no external/frozen consumers depending on the old spec text).
+updated in lockstep with engine changes anyway. Freezing remains the default for major revisions
+(below); skip it only when the same reasoning applies (purely additive, no external/frozen consumers
+depending on the old spec text).
 
 **Versioning protocol for format docs:**
 - **Minor / QoL changes** (clarifications, new examples, field descriptions) → edit `mws-format-latest.md` inline.
-- **Major revisions** (new node types, breaking field renames, structural changes) → first copy `mws-format-latest.md` to `mws-format-vN.md` to freeze the current version, then make the v(N+1) changes to `latest`, unless the additive/no-frozen-consumers exception above applies. Example: before introducing v0.6, copy `latest` as `mws-format-v0.5.md`, then revise `latest` for v0.6.
+- **Major revisions** (new node types, breaking field renames, structural changes) → first copy `mws-format-latest.md` to `mws-format-vN.md` to freeze the current version, then make the v(N+1) changes to `latest`, unless the additive/no-frozen-consumers exception above applies. Example: before introducing v0.7, copy `latest` as `mws-format-v0.6.md`, then revise `latest` for v0.7.
 
 ---
 
@@ -332,6 +371,11 @@ Keep these files updated as the project evolves:
 - `docs/extractor.md` — extractor usage and pipeline description
 - `docs/engine.md` — session/timeline model, seeded randomness, and the popup sandbox-transaction mechanism (GameSession/VariableStore/SessionPrng)
 - `docs/translation-checks.md` — the `checktranslation` command: every check id, per-locale rules, the term-base format and the JSON report
+- `docs/module-project.md` — the project file (`.mwproj`), every module check with its default and options, `suppress:`, which markdown is packed (`pack:`), and the `check` and `previews` commands
+- `docs/passage-tests.md` — the `test` command: the `*.mwtest.yaml` format, how a test names links, popups and draws, and what fails one; and the `playcheck` command: how its walks play, what fails it and how to repeat a failure
+- `docs/passage-captures.md` — `scripts/capture-passages.cs`, which screenshots a module's chosen passages in the web app for review: the `*.mwcaptures.yaml` list and how a passage is opened
+- `docs/naming-convention.md` — the naming convention for passages, restext keys, variables, types, logic values and seed keys, written for module authors, and which parts of it the naming checks enforce
+- `docs/renames.md` — the `rename` command: the rename-map format, where names are renamed, deletions, and the verification checks; and the `record`/`replay` behaviour check and its workflow
 - `docs/adr/` — architecture decision records; add one when a hard-to-reverse, non-obvious trade-off is made
 - `CLAUDE.md` — this file; update when architecture decisions change
 

@@ -18,7 +18,11 @@ public sealed record RenderedLink : RenderedAction
     /// <summary>Whether following this link creates a new timeline snapshot.</summary>
     public required bool StateAffecting { get; init; }
 
-    /// <summary>Optional display label for the timeline scrubber, set via <c>link.snapshot</c>'s string form.</summary>
+    /// <summary>
+    /// Raw display label for the timeline scrubber, set via <c>link.snapshot</c>'s string form. Its
+    /// placeholders are filled by <see cref="GameSession.FollowLinkAsync"/>, not here, so they show what
+    /// the player typed and what <see cref="OnClickRaw"/> set.
+    /// </summary>
     public string? SnapshotLabel { get; init; }
 
     /// <summary>

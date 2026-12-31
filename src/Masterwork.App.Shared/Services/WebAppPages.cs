@@ -70,7 +70,8 @@ public static class WebAppPages
             .Replace(Tokens.Splash, splash);
     }
 
-    private static async Task<string> RenderSplashAsync(WhiteLabelConfig whiteLabel)
+    /// <summary>The <see cref="WebSplash"/> markup, rendered in the default language whatever the current culture.</summary>
+    public static async Task<string> RenderSplashAsync(WhiteLabelConfig whiteLabel)
     {
         var services = new ServiceCollection().AddSingleton(whiteLabel).BuildServiceProvider();
         await using var _ = services;

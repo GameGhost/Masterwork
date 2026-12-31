@@ -1,18 +1,21 @@
 @page "/new-game"
-@using System.Text.Json
+@implements IDisposable
 @using Masterwork.App.Shared.Chrome
 @using Masterwork.App.Shared.Resources
 @using Masterwork.App.Shared.Services
-@using Masterwork.Engine.Session
 @using Masterwork.ModuleFormat
+@using Microsoft.AspNetCore.Components.Routing
 @using Microsoft.Extensions.Logging
 @inject IModuleStore ModuleStore
 @inject ISaveStore SaveStore
+@inject SaveResumer Resumer
 @inject IAppSettingsStore SettingsStore
 @inject GameSessionState State
 @inject IAudioPlayer AudioPlayer
 @inject IModuleStyleInjector StyleInjector
 @inject NavigationManager Nav
+@inject AppNavigationHistory NavHistory
+@inject WhiteLabelConfig WhiteLabel
 @inject ILogger<GameSession> GameSessionLogger
 @inject ILogger<StartNewGame> Logger
 @inject IJSRuntime JS
@@ -20,9 +23,10 @@
 @inject CatalogInstallService Installer
 @inject ThumbnailCache Thumbnails
 @inject ContentSource Source
+@inject VoicePackService VoicePacks
 
 @{ AppSettingsApplier.ReassertCulture(); }
-<PageTitle>@AppStrings.StartNewGame_PageTitle</PageTitle>
+<PageTitle>@string.Format(AppStrings.StartNewGame_PageTitle, WhiteLabel.AppName)</PageTitle>
 
 @* Back button lives outside ErrorBoundary (always rendered, even if the content below crashes) --
    same reason it was already structured this way before this screen grew its own chrome. Wrapping
@@ -30,13 +34,13 @@
    same leather background + main-menu border, rather than only the happy-path content getting it. *@
 <div class="mws-scenario-screen">
     <div class="mws-scenario-border" aria-hidden="true"></div>
-    <ChromeButton class="mws-scenario-back-button" OnClick='() => Nav.NavigateTo("/")'>
+    <ChromeButton class="mws-scenario-back-button" OnClick="Back">
         <span class="mws-visually-hidden">@AppStrings.Common_Back</span>
     </ChromeButton>
 
     <ErrorBoundary @ref="_errorBoundary">
         <ChildContent>
-            <div class="mws-start-new-game">
+            <div class="mws-start-new-game" hidden="@(_voiceStep is not null)">
                 @* Manual module/asset-pack install (upload, conflict/version prompts, progress
                    feedback) all lives on ManageModules.razor now — this button just gets there. *@
                 <div class="mws-module-toolbar">
@@ -90,15 +94,38 @@
                                    choose a language for, or to play, until it's downloaded. *@
                                 @if (_selected.Installed is { } installed)
                                 {
-                                    <select class="mws-module-language" value="@_selectedLanguage" disabled="@(installed.AvailableLanguages.Count <= 1)" @onchange="OnLanguageChanged">
-                                        @foreach (var lang in installed.AvailableLanguages)
-                                        {
-                                            <option value="@lang">@lang</option>
-                                        }
-                                    </select>
-                                    <ChromeButton class="mws-scenario-play-button" disabled="@_busy" OnClick="() => Play(installed)">
-                                        <span class="mws-visually-hidden">@AppStrings.StartNewGame_Play</span>
-                                    </ChromeButton>
+                                    <div class="mws-module-start">
+                                        <div class="mws-module-languages">
+                                            @if (installed.AvailableLanguages.Count > 1)
+                                            {
+                                                <label class="mws-module-language-field">
+                                                    <span>@AppStrings.StartNewGame_TextLabel</span>
+                                                    <select class="mws-module-language" value="@_selectedLanguage" @onchange="OnLanguageChanged">
+                                                        @foreach (var lang in installed.AvailableLanguages)
+                                                        {
+                                                            <option value="@lang">@LanguageNames.InList(lang, installed.AvailableLanguages)</option>
+                                                        }
+                                                    </select>
+                                                </label>
+                                            }
+                                            @if (_voiceLanguages.Count > 0)
+                                            {
+                                                <label class="mws-module-language-field">
+                                                    <span>@AppStrings.StartNewGame_VoiceLabel</span>
+                                                    <select class="mws-module-language mws-module-voice" value="@(_selectedVoice ?? VoiceSelection.None)" @onchange="OnVoiceChanged">
+                                                        <option value="@VoiceSelection.None">@AppStrings.OptionsDialog_VoiceNone</option>
+                                                        @foreach (var lang in _voiceLanguages)
+                                                        {
+                                                            <option value="@lang">@LanguageNames.InList(lang, _voiceLanguages)</option>
+                                                        }
+                                                    </select>
+                                                </label>
+                                            }
+                                        </div>
+                                        <ChromeButton class="mws-scenario-play-button" disabled="@_busy" OnClick="() => Play(installed)">
+                                            <span class="mws-visually-hidden">@AppStrings.StartNewGame_Play</span>
+                                        </ChromeButton>
+                                    </div>
                                 }
                             </div>
                             <div class="mws-module-detail-text">
@@ -115,6 +142,10 @@
                                                 ? AppStrings.StartNewGame_Download
                                                 : string.Format(AppStrings.EffectiveCulture, AppStrings.StartNewGame_UpdateTo, _selected.Catalog!.Version))
                                         </ChromeButton>
+                                    }
+                                    else if (_selected.AppBlockReason is { } appReason)
+                                    {
+                                        <span class="mws-version-warning">@appReason</span>
                                     }
                                     else
                                     {
@@ -148,8 +179,28 @@
                     </div>
                 }
 
-                <LoadingOverlay Show="@_loading" Message="@_loadingMessage" Done="@_loadingDone" Total="@_loadingTotal" />
+                @if (_resumeError is not null)
+                {
+                    <div class="mws-dialog-overlay">
+                        <div class="mws-dialog mws-dialog--sm">
+                            <h3>@AppStrings.ContinueList_ResumeErrorTitle</h3>
+                            <p>@_resumeError</p>
+                            <div class="mws-dialog-actions">
+                                <ChromeButton class="mws-btn-sm style-btn-brown" OnClick="() => _resumeError = null">@AppStrings.Common_Ok</ChromeButton>
+                            </div>
+                        </div>
+                    </div>
+                }
+
+                <VoicePackPrompt @ref="_voicePrompt" />
             </div>
+
+            @if (_voiceStep is { } step)
+            {
+                <VoiceStep Tracks="step.Tracks" Preselected="@step.Preselected" Disabled="@_busy" OnContinue="StartWithTrack" />
+            }
+
+            <LoadingOverlay Show="@_loading" Message="@_loadingMessage" Done="@_loadingDone" Total="@_loadingTotal" />
         </ChildContent>
         <ErrorContent>
             <div class="mws-start-new-game">
@@ -166,6 +217,11 @@
     private string? _selectedId;
     private LibraryEntry? _selected => _entries.FirstOrDefault(e => e.Id == _selectedId);
     private string? _selectedLanguage;
+    private IReadOnlyList<string> _voiceLanguages = [];
+    private string? _selectedVoice;
+    private VoicePackPrompt? _voicePrompt;
+    private PendingStart? _voiceStep;
+    private IDisposable? _locationChangingRegistration;
     private InstalledModule? _conflictModule;
     private SaveEntry? _conflictSave;
     private ErrorBoundary? _errorBoundary;
@@ -186,6 +242,7 @@
     // into /play.
     private bool _busy;
     private string? _installError;
+    private string? _resumeError;
 
     // Carousel back/forward + click-to-select scrolling, same "hide the native scrollbar, scroll
     // the selected element into view via JS" technique PauseBar.razor's own timeline scrubber
@@ -204,6 +261,7 @@
             return;
         }
 
+        _locationChangingRegistration = Nav.RegisterLocationChangingHandler(OnLocationChanging);
         _loading = true;
         _loadingMessage = AppStrings.Common_Loading;
         try
@@ -274,7 +332,7 @@
         return next >= 0 && next < _entries.Count;
     }
 
-    private void StepCarousel(int direction)
+    private async Task StepCarousel(int direction)
     {
         var next = SelectedIndex() + direction;
         if (next < 0 || next >= _entries.Count)
@@ -282,7 +340,51 @@
             return;
         }
 
-        SelectModule(_entries[next].Id);
+        await SelectModule(_entries[next].Id);
+    }
+
+    // From the voice step, back to New Game as it was left; from New Game, to the main menu.
+    private void Back()
+    {
+        if (_voiceStep is null)
+        {
+            Nav.NavigateTo("/");
+        }
+        else if (!_busy)
+        {
+            CloseVoiceStep();
+        }
+    }
+
+    private void CloseVoiceStep()
+    {
+        _voiceStep = null;
+        // Hiding the carousel can lose its scroll position.
+        _lastCenteredId = null;
+    }
+
+    // The browser's back button and the hardware one (MAUI) also go from the voice step to New Game.
+    private ValueTask OnLocationChanging(LocationChangingContext context)
+    {
+        if (_voiceStep is not null && !_busy)
+        {
+            context.PreventNavigation();
+            NavHistory.CancelGoBack(Nav.ToBaseRelativePath(Nav.ToAbsoluteUri(context.TargetLocation).ToString()));
+            CloseVoiceStep();
+            StateHasChanged();
+        }
+
+        return ValueTask.CompletedTask;
+    }
+
+    public void Dispose() => _locationChangingRegistration?.Dispose();
+
+    private void BeginLoading()
+    {
+        _loading = true;
+        _loadingMessage = AppStrings.Common_Loading;
+        _loadingDone = null;
+        _loadingTotal = null;
     }
 
     private void Recover()
@@ -290,15 +392,46 @@
         _errorBoundary?.Recover();
     }
 
-    // Resets the language choice every time the selected module changes: the preferred module
-    // language (Options) if that module actually has it, else the module's own default, else
-    // whatever's there — never carries a previous module's language selection over by accident.
-    private void SelectModule(string moduleId)
+    // Resets the language choice every time the selected module changes (see
+    // VoiceSelection.SelectTextLanguage) — never carries a previous module's language selection over.
+    private async Task SelectModule(string moduleId)
     {
         _selectedId = moduleId;
         _selectedLanguage = _selected?.Installed is { } module
-            ? DefaultLanguageFor(module, _appSettings.PreferredModuleLanguage)
+            ? DefaultLanguageFor(module, _appSettings)
             : null;
+        await LoadVoiceChoicesAsync();
+    }
+
+    // The voice languages installed or offered for the selected module, with the one the global
+    // setting picks for the chosen text language preselected.
+    private async Task LoadVoiceChoicesAsync()
+    {
+        _voiceLanguages = [];
+        _selectedVoice = null;
+        if (_selected?.Installed is not { } module)
+        {
+            return;
+        }
+
+        var languages = await VoicePacks.VoiceLanguagesAsync(module.ModuleId);
+        if (_selected?.Installed?.ModuleId != module.ModuleId)
+        {
+            return;
+        }
+
+        _voiceLanguages = [.. languages.OrderBy(LanguageNames.Native, StringComparer.CurrentCultureIgnoreCase)];
+        PreselectVoice(module);
+    }
+
+    private void PreselectVoice(InstalledModule module) =>
+        _selectedVoice = VoiceSelection.SelectVoiceLanguage(
+            _appSettings.VoiceLanguage, _selectedLanguage, _appSettings.UiLocale, module.DefaultLocale, _voiceLanguages);
+
+    private void OnVoiceChanged(ChangeEventArgs e)
+    {
+        var value = e.Value?.ToString();
+        _selectedVoice = string.IsNullOrEmpty(value) || value == VoiceSelection.None ? null : value;
     }
 
     // An installed module's thumbnail comes out of its own bundle; one that's only published has to
@@ -333,7 +466,7 @@
 
         var progress = new Progress<CatalogInstallProgress>(p =>
         {
-            _loadingMessage = string.Format(AppStrings.EffectiveCulture, InstallPhaseFormat(p.Phase), p.Title, p.Percent);
+            _loadingMessage = p.Message;
             StateHasChanged();
         });
 
@@ -345,6 +478,7 @@
             // Reloaded rather than patched: the install may also have pulled in an asset pack, and
             // the entry's own state has to move from Available/UpdateAvailable to Installed.
             _entries = (await Library.LoadAsync(Source)).Entries;
+            await SelectModule(catalogEntry.Id);
         }
         catch (CatalogInstallException ex)
         {
@@ -358,26 +492,18 @@
         }
     }
 
-    private static string InstallPhaseFormat(CatalogInstallPhase phase) => phase switch
-    {
-        CatalogInstallPhase.Downloading => AppStrings.CatalogInstall_Downloading,
-        CatalogInstallPhase.Verifying => AppStrings.CatalogInstall_Verifying,
-        _ => AppStrings.CatalogInstall_Installing,
-    };
+    private static string DefaultLanguageFor(InstalledModule module, AppSettings settings) =>
+        VoiceSelection.SelectTextLanguage(module.AvailableLanguages, settings.PreferredModuleLanguage, settings.UiLocale, module.DefaultLocale);
 
-    private static string DefaultLanguageFor(InstalledModule module, string? preferred)
+    // Best match and "same as module" follow the text language, so the voice is preselected again.
+    private void OnLanguageChanged(ChangeEventArgs e)
     {
-        if (preferred is not null && module.AvailableLanguages.Contains(preferred))
+        _selectedLanguage = e.Value?.ToString();
+        if (_selected?.Installed is { } module)
         {
-            return preferred;
+            PreselectVoice(module);
         }
-
-        return module.AvailableLanguages.Contains(ModuleLocales.Default)
-            ? ModuleLocales.Default
-            : module.AvailableLanguages[0];
     }
-
-    private void OnLanguageChanged(ChangeEventArgs e) => _selectedLanguage = e.Value?.ToString();
 
     // Shared by the resume/asset-preparation phases, both of which report a real (done, total)
     // rather than showing an indeterminate spinner — each just plugs in its own message format.
@@ -408,9 +534,16 @@
             return null;
         }
 
-        // DisplayName is null for the autosave, so this reads naturally either way: a named save's
-        // own name leads, or (for the autosave) straight into where it left off.
-        var parts = new[] { _conflictSave.DisplayName, _conflictSave.LastStateLabel, _conflictSave.LastPlayedUtc.ToLocalTime().ToString("g", AppStrings.EffectiveCulture), _conflictSave.Language }
+        // A named save leads with its name and a save without one with its date; the autosave goes
+        // straight into where it left off.
+        var save = _conflictSave;
+        var parts = new[]
+            {
+                save.IsAutosave ? null : SaveHeading.For(save),
+                save.LastStateLabel,
+                SaveHeading.TimestampBesideHeading(save),
+                save.Language is { } language ? LanguageNames.Native(language) : null,
+            }
             .Where(s => !string.IsNullOrEmpty(s));
         return string.Join(" · ", parts);
     }
@@ -428,9 +561,9 @@
             // Whichever save (autosave or named) was actually played most recently wins — a manual
             // save taken after the autosave supersedes it here, same as it does everywhere else now
             // (see Play.razor's Save-and-Quit/Abandon, which both leave the autosave in place, and
-            // ContinueList's own newer-autosave check).
+            // ContinueList's own newer-autosave check). One too old to resume is never offered.
             var saves = await SaveStore.ListAsync();
-            var mostRecent = saves.Where(s => s.ModuleId == module.ModuleId).OrderByDescending(s => s.LastPlayedUtc).FirstOrDefault();
+            var mostRecent = SaveCompatibility.MostRecentReadable(saves, module);
             if (mostRecent is not null)
             {
                 _conflictModule = module;
@@ -461,51 +594,29 @@
             _conflictModule = null;
             _conflictSave = null;
 
-            var json = await SaveStore.LoadAsync(saveEntry.Id);
-            if (json is null)
+            // The playthrough keeps its own voice language, even when played without narration
+            // for now, so resuming asks again while its pack is missing. A save made before voice
+            // languages were saved has none, and narration picks one from the settings.
+            var voice = saveEntry.Voice;
+            if (voice is not null && await _voicePrompt!.ConfirmAsync(module.ModuleId, module.Title, voice) is null)
             {
-                await StartFreshAsync(module, _selectedLanguage);
-                return;
-            }
-
-            SessionSave? save;
-            try
-            {
-                save = JsonSerializer.Deserialize<SessionSave>(json);
-            }
-            catch (JsonException)
-            {
-                // A save from an incompatible/older save-format revision — treat exactly like no
-                // save existing rather than crashing the app on a stale format the player can't do
-                // anything about (see SnapshotKind's remarks for a concrete example of how this
-                // happens).
-                save = null;
-            }
-
-            if (save is null)
-            {
-                await StartFreshAsync(module, _selectedLanguage);
                 return;
             }
 
             // Resuming always uses the save's own recorded language, not whatever's currently
             // picked in the dropdown — the save state is what decides, per the "preserved in the
             // save state" rule.
-            _loading = true;
-            _loadingMessage = AppStrings.Common_Loading;
-            _loadingDone = null;
-            _loadingTotal = null;
+            BeginLoading();
             try
             {
-                var loaded = await ModuleStore.LoadAsync(module.ModuleId, saveEntry.Language);
-                loaded = await PreloadAssetsAsync(loaded);
-                var session = GameSession.Restore(loaded.Module, save, logger: GameSessionLogger);
-                State.Start(module.ModuleId, module.Version, saveEntry.Language, loaded, session);
-                await StyleInjector.ApplyAsync(loaded.StyleCss);
-                // See MainLayout.SyncThemeMusicAsync's remarks — stopped explicitly rather than
-                // waiting for its own route-change handler to catch up a tick later.
-                await AudioPlayer.StopBgmAsync();
-                Nav.NavigateTo("/play");
+                // A save that can't be resumed never turns into a fresh game by itself: that would
+                // overwrite the autosave. The player can still pick Restart.
+                var progress = new Progress<(int Done, int Total)>(p => ReportProgress(p, AppStrings.Common_PreparingAssetsPercent));
+                _resumeError = await Resumer.ResumeAsync(saveEntry, progress);
+                if (_resumeError is null)
+                {
+                    Nav.NavigateTo("/play");
+                }
             }
             finally
             {
@@ -518,24 +629,16 @@
         }
     }
 
-    // Fetches every asset the module ships before Play/Resume navigates, with progress — a passage's
+    // Fetches every asset the module ships before a new game starts, with progress — a passage's
     // images/fonts are already resident by the time it first renders instead of popping in one at a
     // time as IAssetResolver's own lazy, per-reference fetches would otherwise complete.
     private async Task<LoadedModuleContent> PreloadAssetsAsync(LoadedModuleContent loaded)
     {
-        // The previous session's preloaded object URLs (if any) are no longer reachable once this
-        // new module's Assets replaces GameSessionState.Assets — revoke them now rather than leaking
-        // their backing blobs for the rest of the tab's lifetime.
-        if (State.Assets is PreloadedModuleAssetSource previous)
-        {
-            await previous.RevokeAllAsync(JS);
-        }
-
         _loadingMessage = AppStrings.Common_PreparingAssets;
         _loadingDone = null;
         _loadingTotal = null;
         var progress = new Progress<(int Done, int Total)>(p => ReportProgress(p, AppStrings.Common_PreparingAssetsPercent));
-        return await loaded.WithPreloadedAssetsAsync(progress);
+        return await loaded.WithPreloadedAssetsAsync(JS, progress);
     }
 
     private async Task DiscardAndStartFresh()
@@ -563,27 +666,92 @@
         }
     }
 
+    /// <summary>A new game waiting on the voice step. Nothing of its session exists yet, so going back leaves nothing behind.</summary>
+    private sealed record PendingStart(
+        InstalledModule Module, string? Language, LoadedModuleContent Content, IReadOnlyList<VoiceTrack> Tracks, string? Preselected);
+
     private async Task StartFreshAsync(InstalledModule module, string? language)
     {
-        _loading = true;
-        _loadingMessage = AppStrings.Common_Loading;
-        _loadingDone = null;
-        _loadingTotal = null;
+        if (await _voicePrompt!.ConfirmAsync(module.ModuleId, module.Title, new SessionVoice(_selectedVoice)) is not { } voice)
+        {
+            return;
+        }
+
+        BeginLoading();
         try
         {
             var loaded = await ModuleStore.LoadAsync(module.ModuleId, language);
-            loaded = await PreloadAssetsAsync(loaded);
-            var session = new GameSession(loaded.Module, masterSeed: Random.Shared.NextInt64(), logger: GameSessionLogger);
-            State.Start(module.ModuleId, module.Version, language, loaded, session);
-            await StyleInjector.ApplyAsync(loaded.StyleCss);
-            // See MainLayout.SyncThemeMusicAsync's remarks — stopped explicitly rather than waiting
-            // for its own route-change handler to catch up a tick later.
-            await AudioPlayer.StopBgmAsync();
-            Nav.NavigateTo("/play");
+            var tracks = await VoicePacks.VoiceTracksAsync(module.ModuleId, loaded.Module, voice);
+            if (tracks.Count > 1)
+            {
+                var remembered = VoiceSelection.PreferredTrackId(_appSettings, module.ModuleId, tracks[0].Language);
+                _voiceStep = new PendingStart(module, language, loaded, tracks,
+                    VoiceSelection.SelectTrack(tracks[0].Language, tracks, remembered)?.Id);
+                return;
+            }
+
+            await StartSessionAsync(module, language, loaded, voice);
         }
         finally
         {
             _loading = false;
         }
+    }
+
+    private async Task StartWithTrack(VoiceTrack track)
+    {
+        if (_busy || _voiceStep is not { } step)
+        {
+            return;
+        }
+
+        _busy = true;
+        BeginLoading();
+        try
+        {
+            await RememberTrackAsync(step.Module.ModuleId, track);
+            await StartSessionAsync(step.Module, step.Language, step.Content, new SessionVoice(track.Language, track.Id));
+        }
+        finally
+        {
+            _loading = false;
+            _busy = false;
+        }
+    }
+
+    // A choice that can't be remembered still plays.
+    private async Task RememberTrackAsync(string moduleId, VoiceTrack track)
+    {
+        try
+        {
+            var settings = VoiceSelection.WithTrackPreference(await SettingsStore.LoadAsync(), moduleId, track.Language, track.Id);
+            await SettingsStore.SaveAsync(settings);
+            _appSettings = settings;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogWarning(ex, "Could not remember voice track {TrackId} for {ModuleId}", track.Id, moduleId);
+        }
+    }
+
+    private async Task StartSessionAsync(InstalledModule module, string? language, LoadedModuleContent loaded, SessionVoice voice)
+    {
+        // Before the assets, whose URLs would be left behind if this failed.
+        var session = new GameSession(loaded.Module, masterSeed: Random.Shared.NextInt64(), logger: GameSessionLogger);
+        loaded = await PreloadAssetsAsync(loaded);
+        State.Start(module.ModuleId, module.Version, language, loaded, session, voice);
+        try
+        {
+            await StyleInjector.ApplyAsync(loaded.StyleCss);
+            // See MainLayout.SyncThemeMusicAsync's remarks — stopped explicitly rather than waiting
+            // for its own route-change handler to catch up a tick later.
+            await AudioPlayer.StopBgmAsync();
+        }
+        finally
+        {
+            await State.ReleaseEndedAssetsAsync(JS);
+        }
+
+        Nav.NavigateTo("/play");
     }
 }

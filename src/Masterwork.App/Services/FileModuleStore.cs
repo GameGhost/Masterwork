@@ -28,7 +28,20 @@ public sealed class FileModuleStore(IModuleLoader loader, IAssetPackStore assetP
         new(id.Select(c => char.IsLetterOrDigit(c) || c is '-' or '_' or '.' ? c : '_').ToArray());
 
     /// <inheritdoc/>
-    public async Task<IReadOnlyList<InstalledModule>> ListAsync() => await ReadIndexAsync();
+    public async Task<IReadOnlyList<InstalledModule>> ListAsync()
+    {
+        // Metadata and the saves floor aren't in the index; they're read from each module's stored manifest.
+        var index = await ReadIndexAsync();
+        var result = new List<InstalledModule>(index.Count);
+        foreach (var entry in index)
+        {
+            var manifestPath = Path.Combine(ModuleDir(entry.ModuleId), "manifest.yaml");
+            var yaml = File.Exists(manifestPath) ? await File.ReadAllTextAsync(manifestPath) : null;
+            result.Add(entry.WithStoredManifest(yaml));
+        }
+
+        return result;
+    }
 
     /// <inheritdoc/>
     public async Task<LoadedModuleContent> LoadAsync(string moduleId, string? locale = null)
@@ -98,10 +111,12 @@ public sealed class FileModuleStore(IModuleLoader loader, IAssetPackStore assetP
             ? await ModuleDependencyResolver.ResolveAsync(manifest.Dependencies, assetPackStore, resolvedLocale)
             : new ModuleDependencyResolver.Result([], [], [], [], []);
 
+        string[] allLayoutYamls = [.. dependencyResult.LayoutChromeYamls, .. layoutYamls];
+        string[] allAdditionalVariableYamls = [.. dependencyResult.AdditionalVariableYamls, .. additionalVariableYamls];
+
         var module = loader.LoadFromSources(
             passageYamls, variablesYaml, restext, overridePassageYamls, restextOverride,
-            [.. dependencyResult.LayoutChromeYamls, .. layoutYamls],
-            [.. dependencyResult.AdditionalVariableYamls, .. additionalVariableYamls],
+            allLayoutYamls, allAdditionalVariableYamls,
             defaultRestext, defaultRestextOverride, dependencyResult.DependencyRestexts);
 
         foreach (var warning in dependencyResult.MissingDependencyWarnings)
@@ -152,7 +167,11 @@ public sealed class FileModuleStore(IModuleLoader loader, IAssetPackStore assetP
         var thumbnailAssets = new FileModuleAssetSource(moduleDir);
         var thumbnailUrl = await ModuleThumbnailResolver.ResolveAsync(thumbnailAssets, manifest.Thumbnail?.Image);
 
-        var entryRecord = new InstalledModule(manifest.Id, manifest.Version, manifest.Title, manifest.Description ?? "", languages, sha256, thumbnailUrl, manifest.Dependencies);
+        var entryRecord = new InstalledModule(manifest.Id, manifest.Version, languages, sha256, thumbnailUrl, manifest.Dependencies, manifest.DefaultLocale, InstalledModule.VoiceLanguagesOf(manifest))
+        {
+            Metadata = manifest.Metadata,
+            SavesMinVersion = manifest.SavesMinVersion,
+        };
         var index = await ReadIndexAsync();
         var updated = index.Where(m => m.ModuleId != entryRecord.ModuleId).Append(entryRecord).ToList();
         await WriteIndexAsync(updated);

@@ -85,7 +85,9 @@ public sealed class PassageYamlParser : IPassageYamlParser
         };
 
         root.WarnUnmatchedFields(ctx, "passage header",
-            "format", "passage_id", "title", "subtitle", "tags", "layout", "debug", "location", "check_progress", "audio", "nodes");
+            "format", "passage_id", "title", "subtitle", "tags", "layout", "debug", "location", "check_progress", "audio", "nodes",
+            // Read only by the module checks, at design time; see docs/module-project.md.
+            "suppress");
 
         _logger.LogDebug("Parsed passage '{PassageId}' with {NodeCount} top-level nodes", passage.PassageId, passage.Nodes.Count);
         return passage;

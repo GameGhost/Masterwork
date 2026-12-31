@@ -1,16 +1,20 @@
 @page "/play"
 @implements IDisposable
 @using System.Text.Json
+@using Microsoft.Extensions.Logging
 @using Masterwork.App.Shared.Chrome
 @using Masterwork.App.Shared.Resources
 @using Masterwork.App.Shared.Services
 @inject GameSessionState State
 @inject IAudioPlayer AudioPlayer
 @inject AudioCoordinator AudioCoordinator
+@inject NarrationService Narration
 @inject IModuleStyleInjector StyleInjector
 @inject ISaveStore SaveStore
 @inject NavigationManager Nav
+@inject IJSRuntime JS
 @inject WhiteLabelConfig WhiteLabel
+@inject ILogger<Play> Logger
 
 @{ AppSettingsApplier.ReassertCulture(); }
 <PageTitle>@WhiteLabel.AppName</PageTitle>
@@ -25,7 +29,7 @@ else
     {
         <div class="mws-play-chrome">
             <ChromeButton class="mws-pause-button" OnClick="() => _paused = true" aria-label="@AppStrings.Play_Pause" title="@AppStrings.Play_Pause"></ChromeButton>
-            <ChromeButton class="mws-options-button" OnClick="() => _showOptions = true" aria-label="@AppStrings.Play_Options" title="@AppStrings.Play_Options"></ChromeButton>
+            <ChromeButton class="mws-options-button" OnClick="OpenOptions" aria-label="@AppStrings.Play_Options" title="@AppStrings.Play_Options"></ChromeButton>
         </div>
     }
 
@@ -33,15 +37,20 @@ else
         <ChildContent>
             @* Paused is its own read-only mode, independent of the session's own IsRewound — pausing
                shows the scrubber without necessarily having stepped back at all yet (see PauseBar). *@
-            <PassageView Result="State.Session.CurrentRender" Session="State.Session" IsRewound="@(State.Session.IsRewound || _paused)"
-                         OnStateChanged="Refresh" OnInputChanged="RefreshUiOnly" />
+            @* Held back until the voice track is chosen, so a first passage's narration resolves
+               (and autoplays) against the right track. *@
+            @if (_voicesReady)
+            {
+                <PassageView Result="State.Session.CurrentRender" Session="State.Session" TextLanguage="@State.TextLanguage" IsRewound="@(State.Session.IsRewound || _paused)"
+                             OnStateChanged="Refresh" OnInputChanged="RefreshUiOnly" />
+            }
         </ChildContent>
         <ErrorContent Context="ex">
             @if (_showQuitFromNavError)
             {
                 <OptionsDialog DialogContext="OptionsDialogContext.InGame" StartAtQuit="true"
                                OnClose="() => _showQuitFromNavError = false"
-                               OnSaveAndQuit="SaveAndQuit" OnAbandonGame="AbandonGame" DefaultSaveName="@DefaultSaveName()" />
+                               OnSaveAndQuit="SaveAndQuit" OnAbandonGame="AbandonGame" />
             }
             else
             {
@@ -70,15 +79,15 @@ else
 
     @if (_showOptions)
     {
-        <OptionsDialog DialogContext="OptionsDialogContext.InGame" OnClose="() => _showOptions = false"
-                       OnSaveAndQuit="SaveAndQuit" OnAbandonGame="AbandonGame" DefaultSaveName="@DefaultSaveName()" />
+        <OptionsDialog DialogContext="OptionsDialogContext.InGame" OnClose="CloseOptionsAsync"
+                       OnSaveAndQuit="SaveAndQuit" OnAbandonGame="AbandonGame" />
     }
 
     @* Always mounted (not @if-gated) once a session exists, so PauseBar's own IsOpen-driven CSS
        transform can animate a slide in/out — an @if would destroy/recreate the component on every
        pause/resume, leaving no element for a transition to animate. *@
     <PauseBar Session="State.Session" IsOpen="_paused" OnStateChanged="Refresh" OnResumed="() => _paused = false"
-              OnSaveAndQuit="SaveAndQuit" OnAbandonGame="AbandonGame" DefaultSaveName="@DefaultSaveName()" />
+              OnSaveAndQuit="SaveAndQuit" OnAbandonGame="AbandonGame" />
 
     @if (_showQuitFromBackNav)
     {
@@ -88,13 +97,14 @@ else
            button does instead of silently discarding progress or leaving on a broken state. *@
         <OptionsDialog DialogContext="OptionsDialogContext.InGame" StartAtQuit="true"
                        OnClose="() => _showQuitFromBackNav = false"
-                       OnSaveAndQuit="SaveAndQuit" OnAbandonGame="AbandonGame" DefaultSaveName="@DefaultSaveName()" />
+                       OnSaveAndQuit="SaveAndQuit" OnAbandonGame="AbandonGame" />
     }
 }
 
 @code {
     private bool _showOptions;
     private bool _paused;
+    private bool _voicesReady;
     private bool _showQuitFromBackNav;
     private ErrorBoundary? _errorBoundary;
     private bool _showQuitFromNavError;
@@ -135,9 +145,35 @@ else
         }
 
         context.PreventNavigation();
+        Narration.PauseAll();
         _showQuitFromBackNav = true;
         StateHasChanged();
         return ValueTask.CompletedTask;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (State.Session is not null)
+        {
+            await Narration.ActivateAsync();
+        }
+
+        _voicesReady = true;
+    }
+
+    // Opening Options pauses narration (background music keeps going); it stays paused after closing.
+    private void OpenOptions()
+    {
+        Narration.PauseAll();
+        _showOptions = true;
+    }
+
+    // A changed voice language or track re-resolves each audio_track in place, without autoplay
+    // (see RenderedAudioTrackView); the passage's engine render doesn't depend on the voice.
+    private async Task CloseOptionsAsync()
+    {
+        _showOptions = false;
+        await Narration.ReselectAsync();
     }
 
     public void Dispose() => _locationChangingRegistration?.Dispose();
@@ -183,10 +219,10 @@ else
         }
 
         var render = State.Session.CurrentRender;
-        // A passage whose first content is an auto-displaying popup gets that popup's own `open`
-        // sound as its arrival sound instead of on_display — RenderedPopupView.OnInitializedAsync
-        // already fires it unconditionally as soon as the popup mounts, so playing on_display too
-        // would audibly overlap it (reported during Milestone C manual testing).
+        // A passage with an auto-displaying popup gets that popup's own `open` sound as its arrival
+        // sound instead of on_display. RenderedPopupView plays it when the popup opens itself (on
+        // arrival, or on resume if a pause held it back), so playing on_display too would audibly
+        // overlap it.
         var hasAutoShowPopup = render.Actions.OfType<RenderedPopup>().Any(p => p.AutoDisplay);
         if (!hasAutoShowPopup)
         {
@@ -243,11 +279,19 @@ else
             await SaveStore.DeleteAsync(SaveIds.Autosave(State.ModuleId));
         }
 
+        await LeaveGameAsync("/");
+    }
+
+    // Ends the session and leaves the page. The game's images, fonts and sounds are released last, once
+    // nothing on screen uses them.
+    private async Task LeaveGameAsync(string destination)
+    {
         await StyleInjector.ApplyAsync(null);
         State.Clear();
         // ReplaceHistoryEntry — /play shouldn't linger as a back-target once the session is gone
         // (see OnInitialized's own redirect, which is the belt-and-suspenders backstop for this).
-        Nav.NavigateTo("/", new NavigationOptions { ReplaceHistoryEntry = true });
+        Nav.NavigateTo(destination, new NavigationOptions { ReplaceHistoryEntry = true });
+        await State.ReleaseEndedAssetsAsync(JS);
     }
 
     // Continuously updates the module's autosave while playing live (not while just reviewing
@@ -259,50 +303,30 @@ else
             return;
         }
 
-        var entry = new SaveEntry(
-            Id: SaveIds.Autosave(State.ModuleId),
-            ModuleId: State.ModuleId,
-            ModuleVersion: State.ModuleVersion ?? "",
-            IsAutosave: true,
-            DisplayName: null,
-            LastStateLabel: State.Session.Current.DisplayLabel ?? State.Session.CurrentRender.PassageId,
-            LastPlayedUtc: DateTimeOffset.UtcNow,
-            Language: State.Language);
-        var json = JsonSerializer.Serialize(State.Session.Serialize());
+        await WriteSaveAsync(SaveIds.Autosave(State.ModuleId), isAutosave: true, name: null);
+    }
+
+    // Writes the active session as a save with its metadata captured now.
+    private async Task WriteSaveAsync(string id, bool isAutosave, string? name)
+    {
+        var entry = SaveCapture.Entry(State, id, isAutosave, name, DateTimeOffset.UtcNow, Logger);
+        var json = JsonSerializer.Serialize(State.Session!.Serialize());
         await SaveStore.SaveAsync(entry, json);
     }
 
-    private string DefaultSaveName()
-    {
-        var townName = State.Session?.Current.Variables.TryGetValue("townname", out var v) == true ? v.AsString() : "Session";
-        return $"{townName} - {DateTime.Now.ToString("yyyy-MM-dd", AppStrings.EffectiveCulture)}";
-    }
-
-    private async Task SaveAndQuit(string name)
+    private async Task SaveAndQuit(string? name)
     {
         if (State.Session is null || State.ModuleId is null)
         {
             return;
         }
 
-        var entry = new SaveEntry(
-            Id: SaveIds.NewNamedSave(),
-            ModuleId: State.ModuleId,
-            ModuleVersion: State.ModuleVersion ?? "",
-            IsAutosave: false,
-            DisplayName: name,
-            LastStateLabel: State.Session.Current.DisplayLabel ?? State.Session.CurrentRender.PassageId,
-            LastPlayedUtc: DateTimeOffset.UtcNow,
-            Language: State.Language);
-        var json = JsonSerializer.Serialize(State.Session.Serialize());
-        await SaveStore.SaveAsync(entry, json);
+        await WriteSaveAsync(SaveIds.NewNamedSave(), isAutosave: false, name);
 
         // The autosave is deliberately left in place — Start New Game and Continue now both consider
         // whichever save (autosave or named) is actually most recent, rather than always assuming the
         // autosave wins, so leaving it here no longer risks silently shadowing this named save.
-        await StyleInjector.ApplyAsync(null);
-        State.Clear();
-        Nav.NavigateTo("/continue", new NavigationOptions { ReplaceHistoryEntry = true });
+        await LeaveGameAsync("/continue");
     }
 
     private async Task AbandonGame()
@@ -310,8 +334,6 @@ else
         // The autosave is deliberately left in place — abandoning just means "stop playing right
         // now," not "erase this progress." The player can still find it via Continue (or get
         // prompted to resume it from Start New Game) later if they change their mind.
-        await StyleInjector.ApplyAsync(null);
-        State.Clear();
-        Nav.NavigateTo("/", new NavigationOptions { ReplaceHistoryEntry = true });
+        await LeaveGameAsync("/");
     }
 }

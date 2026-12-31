@@ -21,7 +21,8 @@ public static class AppSettingsJson
     /// <summary>
     /// Deserializes settings, falling back to defaults for anything unreadable. Fields missing from
     /// older saved JSON take their declared defaults, so adding a setting never breaks loading one
-    /// saved before it existed.
+    /// saved before it existed, and values an older build wrote are brought up to date
+    /// (<see cref="AppSettings.Upgraded"/>).
     /// </summary>
     public static AppSettings Deserialize(string? json)
     {
@@ -32,7 +33,7 @@ public static class AppSettingsJson
 
         try
         {
-            return JsonSerializer.Deserialize<AppSettings>(json) ?? AppSettings.Default;
+            return JsonSerializer.Deserialize<AppSettings>(json)?.Upgraded() ?? AppSettings.Default;
         }
         catch (JsonException)
         {

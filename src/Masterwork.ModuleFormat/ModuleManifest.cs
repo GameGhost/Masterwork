@@ -64,14 +64,14 @@ public sealed record ModuleManifest
     public required string Version { get; init; }
 
     /// <summary>
-    /// <c>"module"</c> or <c>"assets"</c> — lets a caller tell which manifest type to parse a
-    /// <c>manifest.yaml</c> as (<see cref="ManifestParser"/> vs <see cref="AssetPackManifestParser"/>)
-    /// before committing to either one. Defaults to <c>"module"</c> when the field is absent.
+    /// <c>"module"</c>, <c>"assets"</c> or <c>"voices"</c> — lets a caller tell which manifest type to parse a
+    /// <c>manifest.yaml</c> as (<see cref="ManifestParser"/>, <see cref="AssetPackManifestParser"/> or <see cref="VoicePackManifestParser"/>)
+    /// before committing to one. Defaults to <c>"module"</c> when the field is absent.
     /// </summary>
     public string ModuleType { get; init; } = "module";
 
     /// <summary>
-    /// This manifest's own declared MWS format version (<c>format:</c>, e.g. <c>"mws/0.5"</c>), if
+    /// This manifest's own declared MWS format version (<c>format:</c>, e.g. <c>"mws/0.6"</c>), if
     /// present — optional, unlike the same field on a passage/layout-chrome file
     /// (<see cref="PassageYamlParser"/>), since every existing manifest predates this field. A value
     /// that doesn't match <see cref="MwsFormatVersion.Current"/> logs a warning, same as those files.
@@ -80,6 +80,9 @@ public sealed record ModuleManifest
 
     /// <summary>Human-readable description, resolved to the requested/default locale, shown in the Start New Game module detail panel. <c>description:</c> may be a plain string or a localized list, same as <see cref="Title"/>.</summary>
     public string? Description { get; init; }
+
+    /// <summary>Title, description and playtime in every locale the manifest gives, for resolving in the UI language at display time.</summary>
+    public PackageMetadata Metadata { get; init; } = PackageMetadata.None;
 
     /// <summary>Other modules (typically asset packs) this module depends on.</summary>
     public IReadOnlyList<ModuleDependency> Dependencies { get; init; } = [];
@@ -105,6 +108,18 @@ public sealed record ModuleManifest
 
     /// <summary>Module-level default background music and sound effects, if declared.</summary>
     public ModuleAudioManifest? Audio { get; init; }
+
+    /// <summary>The module's built-in voice tracks (<c>voices:</c>), in manifest order. Empty if not declared.</summary>
+    public IReadOnlyList<VoiceTrack> Voices { get; init; } = [];
+
+    /// <summary>The module metadata captured with every save (<c>save_metadata:</c>), in manifest order. Empty if not declared.</summary>
+    public IReadOnlyList<ModuleMetadataDefinition> SaveMetadata { get; init; } = [];
+
+    /// <summary>The oldest app version that can install this package (<c>app: min_version:</c>), or <see langword="null"/> when any can.</summary>
+    public string? AppMinVersion { get; init; }
+
+    /// <summary>The oldest version of this module whose saves it still reads (<c>saves: min_version:</c>), or <see langword="null"/> when it refuses none.</summary>
+    public string? SavesMinVersion { get; init; }
 
     /// <summary>
     /// Entry passage id, if declared. Authoritative over the <c>Begins-Here</c>

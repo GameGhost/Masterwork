@@ -20,10 +20,6 @@ h1:focus {
     color: white;
 }
 
-    .blazor-error-boundary::after {
-        content: "An error has occurred."
-    }
-
 .darker-border-checkbox.form-check-input {
     border-color: #929292;
 }
@@ -420,6 +416,11 @@ h1:focus {
     vertical-align: text-bottom;
 }
 
+/* An icon and the punctuation after it, so the punctuation never starts a line on its own. */
+.mws-icon-with-punctuation {
+    white-space: nowrap;
+}
+
 .mws-image-missing {
     padding: 0.5rem;
     margin: 0.5rem 0;
@@ -506,6 +507,8 @@ body {
 
 .mws-help-content {
     flex: 1;
+    min-width: 0;
+    overflow-wrap: break-word;
 }
 
 .mws-empty-state {
@@ -625,10 +628,81 @@ body {
     border-radius: 0.5rem;
 }
 
+/* The language pickers with Play beside them. The pickers sit side by side, and stack when their
+   names don't fit. */
+.mws-module-start {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.75rem;
+    min-width: 0;
+}
+
+.mws-module-languages {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.4rem 0.75rem;
+    min-width: 0;
+}
+
+.mws-module-language-field {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    gap: 0.15rem;
+    max-width: 100%;
+    font-size: 0.85rem;
+}
+
 .mws-module-language {
-    position: absolute;
-    bottom: 0.75rem;
-    right: 1rem;
+    width: 100%;
+    text-overflow: ellipsis;
+}
+
+/* New Game stays in the page behind the voice step, so going back finds it as it was. */
+.mws-start-new-game[hidden] {
+    display: none;
+}
+
+/* The voice step (VoiceStep.razor): centred in the screen, scrolling when the tracks don't fit. */
+.mws-voice-step {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    box-sizing: border-box;
+    width: min(32rem, 100%);
+    min-height: 0;
+    margin: auto;
+    overflow-y: auto;
+}
+
+.mws-voice-step h2,
+.mws-voice-step p {
+    margin: 0;
+    text-align: center;
+}
+
+.mws-voice-step-tracks {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+}
+
+.mws-voice-step-tracks label {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    min-height: 2.6rem;
+    cursor: pointer;
+}
+
+.mws-voice-step-tracks input {
+    flex: none;
+}
+
+.mws-voice-step .mws-dialog-actions {
+    justify-content: center;
+    margin-top: 0;
 }
 
 .mws-save-row {
@@ -659,6 +733,8 @@ body {
     display: flex;
     flex-direction: column;
     gap: 0.5em;
+    min-width: 0;
+    overflow-wrap: anywhere;
 }
 
 .mws-save-timestamp {
@@ -683,9 +759,33 @@ body {
     color: #999;
 }
 
+/* A save's module metadata: one item per manifest save_metadata entry, each also classed
+   mws-save-meta-{key} for the theme. */
+.mws-save-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25em 1em;
+}
+
+.mws-save-meta-label {
+    margin-right: 0.4em;
+    font-size: 0.85em;
+    opacity: 0.8;
+}
+
 .mws-version-warning {
     font-size: 0.85em;
     color: #b32121;
+}
+
+.mws-screen-subheading {
+    margin: 1rem 0 0.5rem;
+    font-size: 1em;
+}
+
+.mws-options-status {
+    font-size: 0.85em;
+    margin: 0.25rem 0;
 }
 
 .mws-dialog-overlay {
@@ -727,15 +827,54 @@ body {
 
 .mws-options-controls input[type="range"] {
     flex: 1;
+    min-width: 0;
 }
 
+/* min-width: 0 lets a long name (a voice track's) shorten rather than push past the dialog. */
 .mws-options-controls select {
     flex: 1;
+    min-width: 0;
+    text-overflow: ellipsis;
 }
 
+/* Shows and hides the explanation under its row (OptionsHintRow.razor). Big enough to tap, with a
+   negative margin so that it doesn't make the row taller. */
 .mws-options-hint {
-    cursor: help;
-    opacity: 0.7;
+    flex: none;
+    width: 2.75rem;
+    height: 2.75rem;
+    margin: -0.25rem -0.7rem -0.25rem -0.25rem;
+    padding: 0;
+    background: none;
+    border: none;
+    color: inherit;
+    font: inherit;
+    font-size: 1.35rem;
+    cursor: pointer;
+    opacity: 0.8;
+}
+
+.mws-options-hint:hover,
+.mws-options-hint[aria-expanded="true"] {
+    opacity: 1;
+}
+
+.mws-options-hint-text {
+    margin: 0;
+    font-size: 0.9em;
+}
+
+/* A checkbox with its label beside it, in a dialog. */
+.mws-dialog-check {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.6rem;
+    cursor: pointer;
+}
+
+.mws-dialog-check input {
+    flex: none;
 }
 
 .mws-dialog-actions {
@@ -908,6 +1047,16 @@ body {
     gap: 0.5rem;
 }
 
+/* The source's address and its Remove button stack when they don't fit side by side. */
+.mws-source-header {
+    flex-wrap: wrap;
+}
+
+.mws-module-row > button,
+.mws-source-listing > button {
+    flex: none;
+}
+
 .mws-source-divider {
     width: 100%;
     margin: 0.5rem 0;
@@ -962,5 +1111,10 @@ body {
     .mws-screen-header > .mws-module-toolbar {
         grid-column: 1;
         justify-self: center;
+    }
+
+    .mws-screen-header > .mws-module-toolbar {
+        flex-wrap: wrap;
+        justify-content: center;
     }
 }

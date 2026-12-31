@@ -69,6 +69,6 @@ public sealed class PreferencesAppSettingsStore : IAppSettingsStore
             TextSizeStep = Preferences.Get(LegacyTextSizeStepKey, defaults.TextSizeStep),
             UiLocale = Preferences.Get(LegacyUiLocaleKey, defaults.UiLocale),
             PreferredModuleLanguage = string.IsNullOrEmpty(preferredModuleLanguage) ? null : preferredModuleLanguage,
-        };
+        }.Upgraded();
     }
 }

@@ -189,7 +189,10 @@ public class ModulePackageTests
             File.WriteAllText(Path.Combine(dir, ".source", "en-US.common.restext"), "Common_001=Hello");
             File.WriteAllText(Path.Combine(dir, "README.md"), "# Module readme");
             File.WriteAllText(Path.Combine(dir, "VIEW-REQUIREMENTS.md"), "# View requirements");
-            File.WriteAllText(Path.Combine(dir, ModuleLogicLint.AllowlistFileName), "literals: []");
+            File.WriteAllText(Path.Combine(dir, "module.mwproj"), "format: 'mwproj/0.1'");
+            Directory.CreateDirectory(Path.Combine(dir, "tests"));
+            File.WriteAllText(Path.Combine(dir, "tests", "hub.mwtest.yaml"), "format: 'mwtest/0.1'");
+            File.WriteAllText(Path.Combine(dir, "module.mwcaptures.yaml"), "format: 'mwcaptures/0.1'");
 
             var bytes = ModulePackage.WriteToBytes(dir);
 
@@ -198,7 +201,9 @@ public class ModulePackageTests
             Assert.DoesNotContain(archive.Entries, e => e.FullName.StartsWith(".source/", StringComparison.OrdinalIgnoreCase));
             Assert.DoesNotContain(archive.Entries, e => e.FullName.Equals("README.md", StringComparison.OrdinalIgnoreCase));
             Assert.DoesNotContain(archive.Entries, e => e.FullName.Equals("VIEW-REQUIREMENTS.md", StringComparison.OrdinalIgnoreCase));
-            Assert.DoesNotContain(archive.Entries, e => e.FullName.Equals(ModuleLogicLint.AllowlistFileName, StringComparison.OrdinalIgnoreCase));
+            Assert.DoesNotContain(archive.Entries, e => e.FullName.EndsWith(".mwproj", StringComparison.OrdinalIgnoreCase));
+            Assert.DoesNotContain(archive.Entries, e => e.FullName.EndsWith(ModulePackage.PassageTestExtension, StringComparison.OrdinalIgnoreCase));
+            Assert.DoesNotContain(archive.Entries, e => e.FullName.EndsWith(ModulePackage.CaptureListExtension, StringComparison.OrdinalIgnoreCase));
             // Confirm the package isn't just empty — other root content still made it in.
             Assert.Contains(archive.Entries, e => e.FullName.Equals("manifest.yaml", StringComparison.OrdinalIgnoreCase));
         }
@@ -262,8 +267,7 @@ public class ModulePackageTests
             var expected = ModulePackage.ReadFromBytes(bytes);
 
             var entries = new List<ModulePackageEntry>();
-            var progressReports = new List<(int Done, int Total)>();
-            var progress = new Progress<(int Done, int Total)>(p => progressReports.Add(p));
+            var progress = new RecordingProgress<(int Done, int Total)>();
 
             await ModulePackage.ExtractEntriesAsync(bytes, entry =>
             {
@@ -287,9 +291,9 @@ public class ModulePackageTests
 
             // Progress is reported at least once at the start (0 done) and once at the end (all done),
             // and the reported total matches how many entries the zip actually contains.
-            Assert.NotEmpty(progressReports);
-            Assert.Equal(0, progressReports[0].Done);
-            var finalReport = progressReports[^1];
+            Assert.NotEmpty(progress.Reports);
+            Assert.Equal(0, progress.Reports[0].Done);
+            var finalReport = progress.Reports[^1];
             Assert.Equal(finalReport.Total, finalReport.Done);
         }
         finally
@@ -357,7 +361,7 @@ public class ModulePackageTests
                 default: false
             """);
         File.WriteAllText(Path.Combine(dir, "layouts", "note.mws.yaml"), """
-            format: 'mws/0.5'
+            format: 'mws/0.6'
             layout_id: 'note'
             """);
         File.WriteAllBytes(Path.Combine(dir, "assets", "images", "shared.png"), [9, 9, 9]);
@@ -442,7 +446,7 @@ public class ModulePackageTests
                 nodes: []
                 """);
             File.WriteAllText(Path.Combine(moduleDir, "layouts", "note.mws.yaml"), """
-                format: 'mws/0.5'
+                format: 'mws/0.6'
                 layout_id: 'note'
                 header:
                 - type: 'text'

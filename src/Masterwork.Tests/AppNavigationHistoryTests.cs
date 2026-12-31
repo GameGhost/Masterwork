@@ -35,6 +35,22 @@ public class AppNavigationHistoryTests
     }
 
     [Fact]
+    public void CancelGoBack_KeepsTheRouteForTheNextBack_Once()
+    {
+        var history = new AppNavigationHistory();
+        history.Track("");
+        history.Track("new-game");
+        history.TryGoBack(out _);
+
+        history.CancelGoBack("");
+        history.CancelGoBack("");
+
+        Assert.True(history.TryGoBack(out var previous));
+        Assert.Equal("", previous);
+        Assert.False(history.TryGoBack(out _));
+    }
+
+    [Fact]
     public void TryGoBack_PopsMostRecentFirst()
     {
         var history = new AppNavigationHistory();

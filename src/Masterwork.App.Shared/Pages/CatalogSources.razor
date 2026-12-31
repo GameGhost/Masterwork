@@ -8,10 +8,11 @@
 @inject CatalogSubscriptions Subscriptions
 @inject ContentSource Source
 @inject NavigationManager Nav
+@inject WhiteLabelConfig WhiteLabel
 @inject ILogger<CatalogSources> Logger
 
 @{ AppSettingsApplier.ReassertCulture(); }
-<PageTitle>@AppStrings.CatalogSources_PageTitle</PageTitle>
+<PageTitle>@string.Format(AppStrings.CatalogSources_PageTitle, WhiteLabel.AppName)</PageTitle>
 
 @* One view per source, because what a source publishes is only meaningful alongside which of its
    listings are hidden — and hiding is per source, not per module. Installing happens on New Game;
@@ -81,7 +82,7 @@
                     <hr class="mws-source-divider" />
                     <div class="mws-source-listing @(isHidden ? "hidden-listing" : "")" @key="entry.Id">
                         <div class="mws-module-row-info">
-                            <strong>@entry.Title</strong>
+                            <strong>@entry.DisplayTitle()</strong>
                             <span class="mws-module-version">v@(entry.Version)</span>
                             @if (ResolvedFrom(entry.Id) is { } winner && winner != source.Key)
                             {

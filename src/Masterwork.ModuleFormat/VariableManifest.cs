@@ -6,12 +6,11 @@ namespace Masterwork.ModuleFormat;
 
 /// <summary>
 /// <inheritdoc cref="IVariableManifest"/> Each entry under <c>variables:</c> is normally a bare
-/// <c>name: type</c> line — the engine seeds it with its type's canonical zero value (empty
-/// string, <c>0</c>, <c>false</c>, empty record, empty array) at session start. A variable only
-/// gets the expanded <c>name: {type: ..., default: ...}</c> form when it needs a non-canonical
-/// starting value, which the extractor only ever derives from an actual Cradle <c>VarDefs</c>
-/// field initializer (never from a heuristic guess at what a variable's "real" starting value
-/// might be — see <c>CradleExtractor</c>'s variable-discovery pass).
+/// <c>name: type</c> line, and the variable starts at its type's own default (see
+/// <see cref="VarDef.Default"/>). The expanded <c>name: {type: ..., default: ...}</c> form sets another
+/// starting value, inline <c>values:</c>, or an array's or map's <c>itemType</c>/<c>keyType</c>.
+/// <c>types:</c> names choice types (<c>values:</c>) and record types (<c>fields:</c>). The format is
+/// specified in <c>docs/mws-format-latest.md</c> §2.
 ///
 /// <c>standard_variables:</c> is a legacy-compat read path only — the extractor no longer
 /// generates it (every discovered variable, including nameA-E, townname, players, etc., now gets
@@ -37,115 +36,267 @@ public sealed class VariableManifest : IVariableManifest
     }
 
     /// <inheritdoc/>
-    public IReadOnlyDictionary<string, VarDef> Parse(string yamlText, ModuleWarnings? warnings = null)
+    public IReadOnlyDictionary<string, VarDef> Parse(IReadOnlyList<string> yamlTexts, ModuleWarnings? warnings = null)
     {
-        var ctx = new YamlParseContext(warnings, "_variables.yaml", _logger);
-
-        var stream = new YamlStream();
-        stream.Load(new StringReader(yamlText));
-        var root = (YamlMappingNode)stream.Documents[0].RootNode;
-
+        var ctx = new YamlParseContext(warnings, "variable declarations", _logger);
+        var roots = yamlTexts.Select(LoadRoot).ToList();
+        var types = ParseTypes(roots, ctx);
         var result = new Dictionary<string, VarDef>(StringComparer.Ordinal);
 
-        // Legacy compat: modules extracted before the extractor stopped special-casing these
-        // names may still have a populated standard_variables: list. Re-extracting a module
-        // (or hand-writing a fresh _variables.yaml) makes this an empty list — see the class
-        // doc comment above.
-        foreach (var name in root.GetStringList("standard_variables", ctx))
+        foreach (var root in roots)
         {
-            result[name] = new VarDef
+            // Legacy compat: modules extracted before the extractor stopped special-casing these
+            // names may still have a populated standard_variables: list. Re-extracting a module
+            // (or hand-writing a fresh _variables.yaml) makes this an empty list — see the class
+            // doc comment above.
+            foreach (var name in root.GetStringList("standard_variables", ctx))
             {
-                Name = name,
-                VarType = name == "players" ? VarKind.Integer : VarKind.String,
-                IsStandard = true,
-            };
-        }
-
-        if (root.GetMapping("variables", ctx) is { } varsMap)
-        {
-            foreach (var (keyNode, valueNode) in varsMap.Children)
-            {
-                var name = keyNode is YamlScalarNode { Value: { } n } ? n : "";
-
-                if (valueNode is YamlScalarNode { Value: { } typeText })
-                {
-                    // Common case: `name: type` — no explicit default, canonical zero applies.
-                    if (!TryParseVarKind(typeText, name, ctx, out var kind))
-                    {
-                        continue;
-                    }
-
-                    result[name] = new VarDef { Name = name, VarType = kind, IsStandard = false };
-                    continue;
-                }
-
-                if (valueNode is not YamlMappingNode def)
-                {
-                    ctx.Warn("wrong_field_type", $"variable '{name}': expected a type name or a mapping but found a {YamlNodeExtensions.DescribeKind(valueNode)}; skipping it");
-                    continue;
-                }
-
-                var typeName = def.GetRequiredString("type", ctx);
-                if (!TryParseVarKind(typeName, name, ctx, out var varType))
-                {
-                    continue;
-                }
-
-                var defaultNode = def.TryGet("default");
                 result[name] = new VarDef
                 {
                     Name = name,
-                    VarType = varType,
-                    Default = defaultNode is null ? null : ParseDefaultValue(defaultNode, varType),
-                    IsStandard = false,
+                    VarType = name == "players" ? VarKind.Integer : VarKind.String,
+                    IsStandard = true,
                 };
-                def.WarnUnmatchedFields(ctx, $"variable '{name}'", "type", "default");
             }
+
+            foreach (var (name, node) in Entries(root.GetMapping("variables", ctx)))
+            {
+                result[name] = ParseDeclaration(name, $"variable '{name}'", node, types, ctx);
+            }
+
+            root.WarnUnmatchedFields(ctx, "variable file", "standard_variables", "types", "variables");
         }
 
-        root.WarnUnmatchedFields(ctx, "_variables.yaml", "standard_variables", "variables");
-
-        _logger.LogDebug("Parsed variable manifest: {Count} variables", result.Count);
+        _logger.LogDebug("Parsed variable manifest: {Count} variables, {TypeCount} types", result.Count, types.Count);
         return result;
     }
 
-    // A malformed type name means the variable would otherwise silently fall back to a wrong
-    // declared type (and thus a wrong seeded default) — treated as a warning + skip, not a hard
-    // parse failure, so one bad entry doesn't take down the whole module's variable manifest.
-    private static bool TryParseVarKind(string typeText, string name, YamlParseContext ctx, out VarKind kind)
+    private static YamlMappingNode LoadRoot(string yamlText)
     {
-        try
-        {
-            kind = VarKindText.Parse(typeText);
-            return true;
-        }
-        catch (FormatException)
-        {
-            ctx.Warn("wrong_field_type", $"variable '{name}': unrecognized type '{typeText}'; skipping it");
-            kind = default;
-            return false;
-        }
+        var stream = new YamlStream();
+        stream.Load(new StringReader(yamlText));
+        return (YamlMappingNode)stream.Documents[0].RootNode;
     }
 
-    private static object? ParseDefaultValue(YamlNode node, VarKind varType)
+    private static IEnumerable<(string Name, YamlNode Node)> Entries(YamlMappingNode? map) =>
+        map?.Children.Select(c => (c.Key is YamlScalarNode { Value: { } name } ? name : "", c.Value)) ?? [];
+
+    // ── types: ───────────────────────────────────────────────────────────────
+
+    // Choice types come first, since a record's fields may use one declared after it. Records are flat,
+    // so a field never needs another record type.
+    private static Dictionary<string, VarDef> ParseTypes(List<YamlMappingNode> roots, YamlParseContext ctx)
     {
-        if (varType is VarKind.StringArray or VarKind.IntArray or VarKind.BooleanArray or VarKind.RecordArray)
+        var declared = new Dictionary<string, YamlMappingNode>(StringComparer.Ordinal);
+        if (roots.Select(r => r.TryGet("types")).FirstOrDefault(t => t is not (null or YamlMappingNode)) is { } misshapen)
         {
-            return node is YamlSequenceNode seq
-                ? seq.Children.OfType<YamlScalarNode>().Select(s => (object)(s.Value ?? "")).ToList()
-                : [];
+            throw Invalid(ctx, "'types'", $"expected a mapping but found a {YamlNodeExtensions.DescribeKind(misshapen)}");
         }
 
-        if (node is not YamlScalarNode s)
+        foreach (var (name, node) in roots.SelectMany(r => Entries(r.GetMapping("types", ctx))))
         {
-            return null;
+            var label = $"type '{name}'";
+            if (name.Length == 0 || VarKindText.TryParse(name, out _))
+            {
+                throw Invalid(ctx, label, "a built-in type's name can't name a type");
+            }
+
+            if (node is not YamlMappingNode map || map.TryGet("values") is null == map.TryGet("fields") is null)
+            {
+                throw Invalid(ctx, label, "expected a mapping with either 'values' or 'fields'");
+            }
+
+            map.WarnUnmatchedFields(ctx, label, "values", "fields");
+            declared[name] = map;
         }
 
-        return varType switch
+        var types = new Dictionary<string, VarDef>(StringComparer.Ordinal);
+        foreach (var (name, map) in declared)
         {
-            VarKind.Integer => long.TryParse(s.Value, out var l) ? l : 0L,
-            VarKind.Boolean => bool.TryParse(s.Value, out var b) && b,
-            _ => s.Value ?? "",
+            types[name] = map.TryGet("values") is { } values
+                ? new VarDef { Name = name, TypeName = name, VarType = VarKind.String, Values = ParseValues($"type '{name}'", values, ctx) }
+                : new VarDef { Name = name, TypeName = name, VarType = VarKind.Record };
+        }
+
+        foreach (var (name, map) in declared.Where(d => types[d.Key].VarType == VarKind.Record))
+        {
+            types[name].Fields = ParseFields(name, map.TryGet("fields")!, types, ctx);
+        }
+
+        return types;
+    }
+
+    private static List<string> ParseValues(string label, YamlNode node, YamlParseContext ctx)
+    {
+        var values = (node as YamlSequenceNode)?.Children.Select(c => (c as YamlScalarNode)?.Value).ToList();
+        if (values is not { Count: > 0 } || values.Any(string.IsNullOrEmpty))
+        {
+            throw Invalid(ctx, label, "'values' must be a list of one or more words, none of them empty");
+        }
+
+        if (values.GroupBy(v => v, StringComparer.Ordinal).FirstOrDefault(g => g.Count() > 1) is { } repeated)
+        {
+            throw Invalid(ctx, label, $"'values' lists '{repeated.Key}' twice");
+        }
+
+        return values!;
+    }
+
+    private static Dictionary<string, VarDef> ParseFields(
+        string typeName, YamlNode node, Dictionary<string, VarDef> types, YamlParseContext ctx)
+    {
+        if (node is not YamlMappingNode { Children.Count: > 0 } map)
+        {
+            throw Invalid(ctx, $"type '{typeName}'", "'fields' must be a mapping of one or more field names to types");
+        }
+
+        var fields = new Dictionary<string, VarDef>(StringComparer.Ordinal);
+        foreach (var (name, fieldNode) in Entries(map))
+        {
+            var label = $"field '{typeName}.{name}'";
+            var field = ParseDeclaration(name, label, fieldNode, types, ctx);
+            if ((field.ItemType ?? field).VarType == VarKind.Record)
+            {
+                throw Invalid(ctx, label, "a record can't hold another record");
+            }
+
+            fields[name] = field;
+        }
+
+        return fields;
+    }
+
+    // ── Declarations ─────────────────────────────────────────────────────────
+
+    // A variable or a record field: a type name, or a mapping with a 'type'.
+    private static VarDef ParseDeclaration(
+        string name, string label, YamlNode node, Dictionary<string, VarDef> types, YamlParseContext ctx)
+    {
+        var map = node as YamlMappingNode;
+        if (map is null && node is not YamlScalarNode)
+        {
+            throw Invalid(ctx, label, $"expected a type name or a mapping but found a {YamlNodeExtensions.DescribeKind(node)}");
+        }
+
+        var type = map is null ? ResolveType(label, "type", node, types, ctx) : TypeField(label, map, "type", types, ctx);
+        var def = new VarDef
+        {
+            Name = name, TypeName = type.TypeName, VarType = type.VarType, Values = type.Values, Fields = type.Fields, ItemType = type.ItemType,
+        };
+
+        if (map?.TryGet("values") is { } values)
+        {
+            if (type.VarType != VarKind.String || type.Values is not null)
+            {
+                throw Invalid(ctx, label, "'values' needs the type 'string'");
+            }
+
+            def.Values = ParseValues(label, values, ctx);
+        }
+
+        if (def.VarType is VarKind.Array or VarKind.Map)
+        {
+            def.ItemType = TypeField(label, map, "itemType", types, ctx);
+            if (def.ItemType.ItemType is not null || def.ItemType.VarType is VarKind.Array or VarKind.Map)
+            {
+                throw Invalid(ctx, label, $"'itemType' can't be an array or a map, but is '{def.ItemType.Name}'");
+            }
+        }
+        else if (map?.TryGet("itemType") is not null)
+        {
+            throw Invalid(ctx, label, "'itemType' needs the type 'array' or 'map'");
+        }
+
+        if (def.VarType == VarKind.Map)
+        {
+            def.KeyType = TypeField(label, map, "keyType", types, ctx);
+            if (def.KeyType.Values is null)
+            {
+                throw Invalid(ctx, label, $"'keyType' must be a declared type with 'values', but is '{def.KeyType.Name}'");
+            }
+        }
+        else if (map?.TryGet("keyType") is not null)
+        {
+            throw Invalid(ctx, label, "'keyType' needs the type 'map'");
+        }
+
+        if (map?.TryGet("default") is { } defaultNode)
+        {
+            def.Default = ParseDefault(label, defaultNode, def, ctx);
+        }
+
+        map?.WarnUnmatchedFields(ctx, label, "type", "default", "values", "itemType", "keyType");
+        return def;
+    }
+
+    private static VarDef TypeField(
+        string label, YamlMappingNode? map, string field, Dictionary<string, VarDef> types, YamlParseContext ctx) =>
+        map?.TryGet(field) is { } node
+            ? ResolveType(label, field, node, types, ctx)
+            : throw Invalid(ctx, label, $"missing required field '{field}'");
+
+    private static VarDef ResolveType(
+        string label, string field, YamlNode node, Dictionary<string, VarDef> types, YamlParseContext ctx)
+    {
+        if (node is not YamlScalarNode { Value: { } typeName })
+        {
+            throw Invalid(ctx, label, $"'{field}' must be a type name but is a {YamlNodeExtensions.DescribeKind(node)}");
+        }
+
+        if (VarKindText.TryParse(typeName, out var kind))
+        {
+            return new VarDef { Name = typeName, TypeName = typeName, VarType = kind, ItemType = OldArrayItemType(kind) };
+        }
+
+        return types.TryGetValue(typeName, out var type)
+            ? type
+            : throw Invalid(ctx, label, $"'{field}' names an unknown type '{typeName}'");
+    }
+
+    // The old array names say their item type in the name.
+    private static VarDef? OldArrayItemType(VarKind kind) => kind switch
+    {
+        VarKind.StringArray => new VarDef { Name = "string", TypeName = "string", VarType = VarKind.String },
+        VarKind.IntArray => new VarDef { Name = "int", TypeName = "int", VarType = VarKind.Integer },
+        VarKind.BooleanArray => new VarDef { Name = "bool", TypeName = "bool", VarType = VarKind.Boolean },
+        VarKind.RecordArray => new VarDef { Name = "record", TypeName = "record", VarType = VarKind.Record },
+        _ => null,
+    };
+
+    // ── default: ─────────────────────────────────────────────────────────────
+
+    private static object ParseDefault(string label, YamlNode node, VarDef def, YamlParseContext ctx) =>
+        def.ItemType is not { } itemType ? ParseScalarDefault(label, node, def, ctx)
+        : def.VarType == VarKind.Map ? ParseScalarDefault(label, node, itemType, ctx)
+        : ParseListDefault(label, node, itemType, ctx);
+
+    private static List<object> ParseListDefault(string label, YamlNode node, VarDef itemType, YamlParseContext ctx) =>
+        node is YamlSequenceNode list
+            ? list.Children.Select(item => ParseScalarDefault(label, item, itemType, ctx)).ToList()
+            : throw Invalid(ctx, label, "an array's 'default' must be a list");
+
+    private static object ParseScalarDefault(string label, YamlNode node, VarDef type, YamlParseContext ctx)
+    {
+        if (type.VarType == VarKind.Record)
+        {
+            throw Invalid(ctx, label, "a record can't be given in 'default'; it starts with its fields' defaults");
+        }
+
+        if (node is not YamlScalarNode { Value: { } text })
+        {
+            throw Invalid(ctx, label, $"'default' must be a single value but is a {YamlNodeExtensions.DescribeKind(node)}");
+        }
+
+        return type.VarType switch
+        {
+            VarKind.Integer => long.TryParse(text, out var number) ? number : throw Invalid(ctx, label, $"'default' must be an integer but is '{text}'"),
+            VarKind.Boolean => bool.TryParse(text, out var flag) ? flag : throw Invalid(ctx, label, $"'default' must be 'true' or 'false' but is '{text}'"),
+            _ when type.Values is { } values && !values.Contains(text) =>
+                throw Invalid(ctx, label, $"'default' must be one of {string.Join(", ", values)} but is '{text}'"),
+            _ => text,
         };
     }
+
+    private static MwsParseException Invalid(YamlParseContext ctx, string label, string problem) =>
+        new($"{ctx.Source}: {label}: {problem}");
 }

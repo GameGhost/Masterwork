@@ -176,6 +176,21 @@ public class DeserializerWarningsTests
     }
 
     [Fact]
+    public void SuppressHeaderField_IsKnown_SoItLogsNoWarning()
+    {
+        var (_, warnings) = LoadOne("""
+            format: 'mws/0.6'
+            passage_id: 'P1'
+            suppress:
+            - undeclared-variable
+            layout: 'narration'
+            nodes: []
+            """);
+
+        Assert.DoesNotContain(warnings.Items, w => w.Kind == "unmatched_field");
+    }
+
+    [Fact]
     public void UnmatchedNodeField_LogsWarning()
     {
         var (_, warnings) = LoadOne("""
@@ -330,16 +345,15 @@ public class DeserializerWarningsTests
     }
 
     [Fact]
-    public void WrongShapedVariableDef_LogsWarningAndSkips()
+    public void WrongShapedVariableDef_FailsNamingTheVariable()
     {
-        var module = new ModuleLoader().LoadFromSources([], variablesYaml: """
+        var ex = Assert.Throws<MwsParseException>(() => new ModuleLoader().LoadFromSources([], variablesYaml: """
             standard_variables: []
             variables:
               round: 'not a mapping'
-            """);
+            """));
 
-        Assert.DoesNotContain("round", module.Variables.Keys);
-        Assert.Contains(module.Warnings.Items, w => w.Kind == "wrong_field_type" && w.Message.Contains("round"));
+        Assert.Contains("'round'", ex.Message);
     }
 
     [Fact]

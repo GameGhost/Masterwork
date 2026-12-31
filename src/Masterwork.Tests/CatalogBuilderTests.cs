@@ -77,6 +77,74 @@ public class CatalogBuilderTests
     }
 
     [Fact]
+    public void Build_LocalizedManifest_KeepsTheDefaultLocaleOnTop_AndEveryOtherLocaleInLocalized()
+    {
+        var bytes = Package("""
+            type: 'module'
+            id: 'test.module'
+            title:
+              - en-US: 'A Time of War'
+              - fr-CA: 'Temps de guerre'
+              - cs-CZ: 'Čas války'
+            version: '1.0.0'
+            description:
+              - en-US: 'The war comes.'
+              - fr-CA: 'La guerre arrive.'
+            info:
+              playtime:
+              - en-US: '180 minutes'
+              - fr-CA: '180 minutes de jeu'
+            """);
+
+        var entry = Assert.Single(CatalogBuilder.Build("S", [new CatalogBuilder.PackageInput("v1/m.mwm", bytes)]).Catalog.Entries);
+
+        Assert.Equal(("A Time of War", "The war comes.", "180 minutes"), (entry.Title, entry.Description, entry.Playtime));
+        Assert.Equal(["fr-CA", "cs-CZ"], entry.Localized.Keys);
+        Assert.Equal(new CatalogLocalizedText("Temps de guerre", "La guerre arrive.", "180 minutes de jeu"), entry.Localized["fr-CA"]);
+
+        // Only what cs-CZ itself gives; the rest falls back at read time.
+        Assert.Equal(new CatalogLocalizedText("Čas války"), entry.Localized["cs-CZ"]);
+    }
+
+    [Fact]
+    public void Build_LocalizedVoiceAndAssetPacks_CarryTheirOtherLocalesToo()
+    {
+        var assets = Package("""
+            type: 'assets'
+            id: 'test.assets'
+            title:
+              - en-US: 'Common Assets'
+              - fr-CA: 'Ressources communes'
+            version: '0.1.0'
+            """);
+        var voices = Package("""
+            type: 'voices'
+            id: 'test.voices'
+            title:
+              - en-US: 'English narration'
+              - fr-CA: 'Narration anglaise'
+            version: '1.0.0'
+            for:
+              id: 'test.module'
+              min_version: '1.0.0'
+            """);
+
+        var entries = CatalogBuilder.Build("S", [new("v1/a.mwassets", assets), new("v1/v.mwvoices", voices)]).Catalog.Entries;
+
+        Assert.Equal("Ressources communes", entries[0].TitleIn("fr-CA"));
+        Assert.Equal("Narration anglaise", entries[1].TitleIn("fr-CA"));
+        Assert.Equal("English narration", entries[1].Title);
+    }
+
+    [Fact]
+    public void Build_PlainStringManifest_HasNoLocalizedBlock()
+    {
+        var entry = Assert.Single(CatalogBuilder.Build("S", [new CatalogBuilder.PackageInput("v1.2.3/test.mwm", Package(ModuleManifestYaml))]).Catalog.Entries);
+
+        Assert.Empty(entry.Localized);
+    }
+
+    [Fact]
     public void Build_MeasuresHashAndSizeFromTheActualBytes()
     {
         var bytes = Package(ModuleManifestYaml);
@@ -106,6 +174,55 @@ public class CatalogBuilderTests
         Assert.Empty(entry.Dependencies);
     }
 
+    private static string VoicePackManifestYaml(string version = "1.0.0") => $"""
+        type: 'voices'
+        id: 'test.voices.en'
+        title: 'Test Narration'
+        version: '{version}'
+        for:
+          id: 'test.module'
+          min_version: '1.2.0'
+        voices:
+          en-US:
+            - id: 'male'
+            - id: 'female'
+          en-GB:
+            - id: 'reader'
+        """;
+
+    [Fact]
+    public void Build_AVoicePackEntry_ListsItsVoiceLanguagesAndTheModuleItVoices()
+    {
+        var built = CatalogBuilder.Build(
+            "Test Source",
+            [new CatalogBuilder.PackageInput("v1.0.0/test-voices-en.mwassets", Package(VoicePackManifestYaml()))]);
+
+        var entry = Assert.Single(built.Catalog.Entries);
+        Assert.Equal("voices", entry.Type);
+        Assert.Equal("test.voices.en", entry.Id);
+        Assert.Equal("Test Narration", entry.Title);
+        Assert.Equal(["en-US", "en-GB"], entry.Languages);
+        Assert.Equal(new VoicePackTarget { ModuleId = "test.module", MinVersion = "1.2.0" }, entry.For);
+        Assert.Null(entry.Players);
+        Assert.Null(entry.Thumbnail);
+        Assert.Empty(entry.Dependencies);
+    }
+
+    [Fact]
+    public void Build_ListsOnlyTheLatestVersionOfEachPackage()
+    {
+        var built = CatalogBuilder.Build("Test Source",
+        [
+            new CatalogBuilder.PackageInput("v1.2.0/test-voices-en.mwassets", Package(VoicePackManifestYaml("1.2.0"))),
+            new CatalogBuilder.PackageInput("v1.10.0/test-voices-en.mwassets", Package(VoicePackManifestYaml("1.10.0"))),
+            new CatalogBuilder.PackageInput("v1.9.0/test-voices-en.mwassets", Package(VoicePackManifestYaml("1.9.0"))),
+        ]);
+
+        var entry = Assert.Single(built.Catalog.Entries);
+        Assert.Equal("1.10.0", entry.Version);
+        Assert.Equal("v1.10.0/test-voices-en.mwassets", entry.Path);
+    }
+
     [Fact]
     public void Build_ProducesACatalogThatParsesBack()
     {
@@ -113,12 +230,14 @@ public class CatalogBuilderTests
         [
             new CatalogBuilder.PackageInput("v1.2.3/test.mwm", Package(ModuleManifestYaml)),
             new CatalogBuilder.PackageInput("v0.1.0/test.mwassets", Package(AssetPackManifestYaml)),
+            new CatalogBuilder.PackageInput("v1.0.0/test-voices-en.mwassets", Package(VoicePackManifestYaml())),
         ]);
 
         var reparsed = CatalogParser.Parse(CatalogParser.Write(built.Catalog));
 
         Assert.Equal(CatalogFormatVersion.Current, reparsed.Format);
-        Assert.Equal(2, reparsed.Entries.Count);
+        Assert.Equal(3, reparsed.Entries.Count);
+        Assert.Equal("test.module", reparsed.VoicePacks.Single().For!.ModuleId);
     }
 
     [Fact]
