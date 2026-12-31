@@ -42,6 +42,12 @@ internal sealed class ModuleScan(string moduleId)
     /// <summary>Every place a variable is named: declared, assigned, bound or read.</summary>
     public List<VariableSite> Variables { get; } = [];
 
+    /// <summary>Every place a text map is named: declared, or read.</summary>
+    public List<VariableSite> TextMaps { get; } = [];
+
+    /// <summary>The text maps the module declares.</summary>
+    public HashSet<string> DeclaredTextMaps { get; } = new(StringComparer.Ordinal);
+
     /// <summary>Every place a passage is named, and every word that could name one: a string literal, a <c>match:</c> pattern and so on.</summary>
     public List<PassageSite> Passages { get; } = [];
 
@@ -137,13 +143,22 @@ internal static partial class ModuleScanner
 
     /// <summary>The variable names in a value of the given role, at offsets into <paramref name="value"/>.</summary>
     /// <exception cref="ExprParseException">The value, or a placeholder in it, doesn't parse.</exception>
-    public static List<NameAt> NamesIn(ScalarRole role, string value) => role switch
+    public static List<NameAt> NamesIn(ScalarRole role, string value) =>
+        role is ScalarRole.Declaration || (role is ScalarRole.VariableName && !IsPath(value)) ? [new NameAt(0, value)]
+            : In(role, value, ValueNames.InExpression, ValueNames.InTemplate);
+
+    /// <summary>The names of text maps in a value of the given role, at offsets into <paramref name="value"/>.</summary>
+    /// <exception cref="ExprParseException">The value, or a placeholder in it, doesn't parse.</exception>
+    public static List<NameAt> TextMapsIn(ScalarRole role, string value) =>
+        role is ScalarRole.TextMapDeclaration ? [new NameAt(0, value)] : In(role, value, ValueNames.TextMapsInExpression, ValueNames.TextMapsInTemplate);
+
+    // Names in a value that holds an expression, or text with placeholders.
+    private static List<NameAt> In(ScalarRole role, string value, Func<string, List<NameAt>> inExpression, Func<string, List<NameAt>> inTemplate) => role switch
     {
-        ScalarRole.VariableName when IsPath(value) => ValueNames.InExpression(value),
-        ScalarRole.VariableName or ScalarRole.Declaration => [new NameAt(0, value)],
-        ScalarRole.Expression => ValueNames.InExpression(value),
-        ScalarRole.WrappedExpression => ValueNames.InExpression(value[2..^1]).Select(n => n with { Start = n.Start + 2 }).ToList(),
-        ScalarRole.Template => ValueNames.InTemplate(value),
+        ScalarRole.VariableName when IsPath(value) => inExpression(value),
+        ScalarRole.Expression => inExpression(value),
+        ScalarRole.WrappedExpression => inExpression(value[2..^1]).Select(n => n with { Start = n.Start + 2 }).ToList(),
+        ScalarRole.Template => inTemplate(value),
         _ => [],
     };
 
@@ -176,6 +191,11 @@ internal static partial class ModuleScanner
                 AddPassageSites(scan, file, scalar);
             }
 
+            if (scalarRole is ScalarRole.TextMapDeclaration)
+            {
+                scan.DeclaredTextMaps.Add(node.Value ?? "");
+            }
+
             if (scalarRole is ScalarRole.TypeName or ScalarRole.FieldDeclaration)
             {
                 scan.TypeAndFieldNames.Add(node.Value ?? "");
@@ -187,10 +207,10 @@ internal static partial class ModuleScanner
             }
 
             var value = node.Value ?? "";
-            List<NameAt> names;
+            List<NameAt> names, textMaps;
             try
             {
-                names = NamesIn(scalarRole, value);
+                (names, textMaps) = (NamesIn(scalarRole, value), TextMapsIn(scalarRole, value));
             }
             catch (ExprParseException ex)
             {
@@ -198,20 +218,16 @@ internal static partial class ModuleScanner
                 continue;
             }
 
-            if (names.Count == 0)
+            if (names.Count + textMaps.Count == 0)
             {
                 continue;
             }
 
             var offsets = ScalarOffsets.Map(file.Text, node);
-            var sites = offsets is null ? null : Locate(file, names, n => offsets[n.Start], inPreview: false);
-            if (sites is null)
+            if (offsets is null || !AddNames(scan, file, names, textMaps, n => offsets[n.Start]))
             {
                 scan.Unparsed.Add(new UnparsedValue(Location(scan, file, (int)node.Start.Index), value, "its names couldn't be located in the file"));
-                continue;
             }
-
-            scan.Variables.AddRange(sites);
         }
 
         ScanYamlComments(scan, file);
@@ -251,14 +267,7 @@ internal static partial class ModuleScanner
     private static void AddPassageSites(ModuleScan scan, SourceFile file, List<NameAt> words, Func<NameAt, int> offset, PassageSiteKind kind, bool inPreview = false) =>
         scan.Passages.AddRange(words.Where(w => IsSpelledAt(file, offset(w), w.Name)).Select(w => new PassageSite(file.Path, offset(w), w.Name, kind, inPreview)));
 
-    private static List<NameAt> WordsIn(ScalarRole role, string value) => role switch
-    {
-        ScalarRole.VariableName when IsPath(value) => ValueNames.WordsInExpression(value),
-        ScalarRole.Expression => ValueNames.WordsInExpression(value),
-        ScalarRole.WrappedExpression => ValueNames.WordsInExpression(value[2..^1]).Select(w => w with { Start = w.Start + 2 }).ToList(),
-        ScalarRole.Template => ValueNames.WordsInTemplate(value),
-        _ => [],
-    };
+    private static List<NameAt> WordsIn(ScalarRole role, string value) => In(role, value, ValueNames.WordsInExpression, ValueNames.WordsInTemplate);
 
     private static void ScanYamlComments(ModuleScan scan, SourceFile file)
     {
@@ -295,8 +304,7 @@ internal static partial class ModuleScanner
         var text = preview.Groups["text"];
         try
         {
-            var names = ValueNames.InTemplate(text.Value);
-            scan.Variables.AddRange(Locate(file, names, n => start + text.Index + n.Start, inPreview: true) ?? []);
+            AddNames(scan, file, ValueNames.InTemplate(text.Value), ValueNames.TextMapsInTemplate(text.Value), n => start + text.Index + n.Start, inPreview: true);
             AddPassageSites(scan, file, ValueNames.WordsInTemplate(text.Value), w => start + text.Index + w.Start, PassageSiteKind.Word, inPreview: true);
         }
         catch (ExprParseException)
@@ -323,8 +331,7 @@ internal static partial class ModuleScanner
                 var valueStart = lineStart + eq + 1;
                 try
                 {
-                    var names = ValueNames.InTemplate(value);
-                    scan.Variables.AddRange(Locate(file, names, n => valueStart + n.Start, inPreview: false)!);
+                    AddNames(scan, file, ValueNames.InTemplate(value), ValueNames.TextMapsInTemplate(value), n => valueStart + n.Start);
                     AddPassageSites(scan, file, ValueNames.WordsInTemplate(value), w => valueStart + w.Start, PassageSiteKind.Word);
                 }
                 catch (ExprParseException ex)
@@ -354,15 +361,12 @@ internal static partial class ModuleScanner
         {
             try
             {
-                var names = ValueNames.InTemplate(s.Value);
-                var sites = Locate(file, names, n => s.Offsets[n.Start], inPreview: false);
-                if (sites is null)
+                if (!AddNames(scan, file, ValueNames.InTemplate(s.Value), ValueNames.TextMapsInTemplate(s.Value), n => s.Offsets[n.Start]))
                 {
                     scan.Unparsed.Add(new UnparsedValue(Location(scan, file, s.Offsets[0]), s.Value, "its names couldn't be located in the file"));
                     continue;
                 }
 
-                scan.Variables.AddRange(sites);
                 AddPassageSites(scan, file, ValueNames.WordsInTemplate(s.Value), w => s.Offsets[w.Start], PassageSiteKind.Word);
             }
             catch (ExprParseException ex)
@@ -370,6 +374,19 @@ internal static partial class ModuleScanner
                 scan.Unparsed.Add(new UnparsedValue(Location(scan, file, s.Offsets[0]), s.Value, ex.Message));
             }
         }
+    }
+
+    // Adds a value's names at their file offsets: all of them, or none when one isn't spelled out there.
+    private static bool AddNames(ModuleScan scan, SourceFile file, List<NameAt> variables, List<NameAt> textMaps, Func<NameAt, int> offset, bool inPreview = false)
+    {
+        if (Locate(file, variables, offset, inPreview) is not { } variableSites || Locate(file, textMaps, offset, inPreview) is not { } textMapSites)
+        {
+            return false;
+        }
+
+        scan.Variables.AddRange(variableSites);
+        scan.TextMaps.AddRange(textMapSites);
+        return true;
     }
 
     // The names at their file offsets, or null if any of them isn't spelled out there as it is: an
@@ -401,6 +418,6 @@ internal static partial class ModuleScanner
     [GeneratedRegex(@"restext://([A-Za-z0-9_-]+)")]
     internal static partial Regex RestextReference();
 
-    [GeneratedRegex(@"^#\s*\.\./\S+\.restext:\d+\s*\|\s*""(?<text>.*?)""?\s*$")]
+    [GeneratedRegex(@"^#\s*\S+\.restext:\d+\s*\|\s*""(?<text>.*?)""?\s*$")]
     private static partial Regex RestextPreview();
 }

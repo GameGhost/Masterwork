@@ -16,7 +16,7 @@ public static class RenameCommand
     public const string Usage =
         "  Masterwork.ModulePacker rename <map.yaml|map-directory> <module-directory> [module-directory ...] [--reverse] [--dry-run]\n" +
         "      Applies a rename map, or every *.yaml map in a directory in name order, to the modules in place: names, and\n" +
-        "      passages, keys and variables to delete. Each map is\n" +
+        "      passages, keys, variables and text maps to delete. Each map is\n" +
         "      checked against the modules first and the result verified against them after: a rejected map or a\n" +
         "      failed check writes nothing. --reverse applies the maps backwards, last first. --dry-run reports only.\n" +
         "      Exit 0 applied (or would apply), 1 rejected or failed verification, 2 bad arguments or unreadable input.";
@@ -82,14 +82,17 @@ public static class RenameCommand
 
             stdout.WriteLine($"{map.Source}: {plan.Changes.Count} files, {plan.VariableReferences} variable references, {plan.KeyReferences} key references" +
                 (map.Passages.Count + map.ModulePassages.Count > 0 ? $", {plan.PassageReferences} passage references" : "") +
-                (map.Types.Count + map.Fields.Count > 0 ? $", {plan.TypeReferences} type names, {plan.FieldReferences} field names." : "."));
+                (map.Types.Count + map.Fields.Count > 0 ? $", {plan.TypeReferences} type names, {plan.FieldReferences} field names" : "") +
+                (map.Values.Count > 0 ? $", {plan.ValueReferences} choice values" : "") +
+                (map.TextMaps.Count > 0 ? $", {plan.TextMapReferences} text map references." : "."));
             if (map.Deletions.Count > 0)
             {
-                stdout.WriteLine($"  Deleted {plan.DeletedFiles.Count} passage files, {plan.DeletedKeyLines} restext lines and {plan.DeletedDeclarations} variable declarations.");
+                stdout.WriteLine($"  Deleted {plan.DeletedFiles.Count} passage files, {plan.DeletedKeyLines} restext lines" +
+                    (plan.DeletedTextMaps > 0 ? $", {plan.DeletedDeclarations} variable declarations and {plan.DeletedTextMaps} text maps." : $" and {plan.DeletedDeclarations} variable declarations."));
                 if (plan.NotFound.Count > 0)
                 {
                     stdout.WriteLine($"  {plan.NotFound.Count} names to delete aren't in any of these modules; check their spelling:");
-                    WriteList(stdout, plan.NotFound.Select(d => $"{d.Kind.ToString().ToLowerInvariant()} '{d.Name}'" + (d.ModuleId is null ? "" : $" (in {d.ModuleId})")));
+                    WriteList(stdout, plan.NotFound.Select(d => $"{(d.Kind == DeletedKind.TextMap ? "text map" : d.Kind.ToString().ToLowerInvariant())} '{d.Name}'" + (d.ModuleId is null ? "" : $" (in {d.ModuleId})")));
                 }
             }
 
@@ -111,7 +114,7 @@ public static class RenameCommand
 
             if (plan.Unparsed.Count > 0)
             {
-                stdout.WriteLine($"  {plan.Unparsed.Count} values couldn't be read, so any old name in them was left:");
+                stdout.WriteLine($"  {plan.Unparsed.Count} values couldn't be read, or aren't known to be what an old name means, so any old name in them was left:");
                 WriteList(stdout, plan.Unparsed.Select(u => $"{u.Where}: {u.Error}: {u.Text}"));
             }
 

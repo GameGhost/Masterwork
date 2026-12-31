@@ -25,7 +25,7 @@ public sealed class VariableCamelCaseCheck : IModuleCheck
     public IEnumerable<CheckIssue> Run(ModuleCheckContext module, YamlMappingNode options)
     {
         var passageIds = NamingConvention.PassageIds(module);
-        foreach (var declared in NamingConvention.Names(module))
+        foreach (var declared in NamingConvention.Names(module).Where(n => n.Kind != DeclaredNameKind.TextMap))
         {
             var problem = declared.Kind switch
             {

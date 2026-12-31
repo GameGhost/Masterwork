@@ -87,9 +87,11 @@ no markdown from its asset packs.
 
 | Id | Default | Options | Finds |
 |---|---|---|---|
-| `undeclared-variable` | error | none | A variable reference that isn't a declared session variable, or a let or loop variable in scope, and an expression that doesn't parse. |
-| `variable-type` | error | none | A value that doesn't fit its declared type, a word outside a choice's values, a `switch` that misses one, or a map key that may not be one of the map's. |
-| `stored-text` | error | none | Text from restext in a session variable or a comparison, and a choice value shown to players. |
+| `undeclared-variable` | error | none | A variable reference that isn't a declared session variable, or a let or loop variable in scope, a text map that isn't declared or is read with the wrong brackets, and an expression that doesn't parse. |
+| `variable-type` | error | none | A value that doesn't fit its declared type, a word outside a choice's values, a `switch` that misses one, or a key that may not be one of the map's or text map's. |
+| `stored-text` | error | none | Text from restext or a text map in a session variable or a comparison, and a choice value shown to players. |
+| `text-map` | error | none | A text map that leaves a value out, leads back to itself or draws at random, and a let or loop variable with a text map's name. |
+| `unused-text-map` | warning | none | A text map that nothing reads. |
 | `in-place-popup-write` | warning | none | A popup that stays on its passage and writes a session variable. |
 | `snapshot-label-fallback` | warning | none | A timeline entry with no label, on a passage with no title. |
 | `fragment-join` | warning | none | Two pieces of text that meet with no space between them, or with one before a full stop or comma. |
@@ -105,10 +107,11 @@ no markdown from its asset packs.
 | `run-numbering` | warning | none | A run whose numbers aren't two digits from `01`, have gaps or repeats, or aren't in reading order. |
 | `variable-camel-case` | warning | none | A declared variable, type or field that isn't camelCase, or a choice value that is neither camelCase nor one capital letter. |
 | `variable-type-marker` | warning | none | A declared variable, type or field that ends in a type marker. |
+| `text-map-pascal-case` | warning | none | A text map whose name isn't PascalCase. |
 
-The last seven are the **naming checks**, which enforce the naming convention in
+The last eight are the **naming checks**, which enforce the naming convention in
 [`docs/naming-convention.md`](naming-convention.md). The two passage checks default to `error`. The
-other five default to `warning`, so a new module gets the feedback without being blocked, and a module
+other six default to `warning`, so a new module gets the feedback without being blocked, and a module
 raises them to `error` once its names follow the convention.
 
 Three kinds of finding come from the checking itself rather than a check. A project file can't
@@ -118,7 +121,7 @@ configure them and a passage can't suppress them:
 |---|---|---|
 | `project-file` | as above | A problem with the project file. |
 | `suppress` | warning | A passage's `suppress:` that names no check, or isn't a list. |
-| `source` | error | A passage, layout, variables file or manifest that isn't valid YAML, or whose document isn't a mapping; or an invalid type or variable declaration, which stops the module from loading. |
+| `source` | error | A passage, layout, variables file or manifest that isn't valid YAML, or whose document isn't a mapping; or an invalid type, variable or text map declaration, which stops the module from loading. |
 
 ### `undeclared-variable`
 
@@ -142,6 +145,11 @@ property after a `.` never does.
   passage's scope. Its `header`, `content`, `onclick` and `onclose` are read after them, in that
   order, and its `target` and `snapshot` label last; a let they set stays inside the link or popup. A passage's `title`,
   `subtitle` and `audio` are evaluated after its nodes, so they see every let.
+- A **text map** is read with double brackets, `BuildingName[[building]]`, and must be declared under
+  `textMaps:` in one of the same files. Reading one with single brackets or none, reading anything else with
+  double ones, and assigning to one are findings.
+- **A text map's own texts**, and the restext they lead to, read only session variables, text maps and icons. Such a
+  finding names the text map, and no passage can suppress it.
 - A layout is read more strictly than the engine runs it: it sees only its own lets, not those of the
   passage or popup it's drawn around, so it must not rely on one.
 - **Where references are read:** expression fields (`expr`, `if`, `on`, `in`), `${…}` values, the
@@ -173,7 +181,9 @@ expression can give, following lets, loop variables and both branches of a terna
   rest do nothing.
 - **A map key** that can't be shown to be of the key type. A value of that type can, or of a type whose
   values it includes, and so can a literal word. A plain `string` and `""` can't.
-- **The v0.5 array names** (`string_array` and the others) in a v0.6 module. Those of a module whose
+- **A text map's key** of another type than its `keyType`: a number for a choice, or another choice with
+  values the text map's doesn't have. `""` is fine, since an unset choice reads the `default:`.
+- **The v0.5 array names** (`string_array` and the others) in a module of v0.6 or later. Those of a module whose
   `format` is older are left alone.
 
 A `default:` outside `values:` stops the module from loading, so it's a `source` error instead.
@@ -184,18 +194,36 @@ bare `record`, is never reported.
 
 ### `stored-text`
 
-Session variables and logic never hold text from restext, and players never see a choice value ("Text in
+Session variables and logic never hold text from restext or a text map, and players never see a choice value ("Text in
 logic" in `docs/mws-format-latest.md`; `docs/adr/0010-session-variables-hold-no-localized-text.md` says
 why). The check reports:
 
-- **Text stored**: a `restext://` reference, or a let that may hold one, assigned to a session variable
+- **Text stored**: a `restext://` reference, text from a text map, or a let that may hold either, assigned to a session variable
   or part of one, or used as an input option's `value:`.
 - **Text compared**: the same with `==`, `!=`, `match:`, `countif()`, `contains()` or `except()`.
 - **A choice value shown**: a variable with `values:` in a `{…}` placeholder of display text or
-  `save_metadata`, directly or through a let or loop variable.
+  `save_metadata`, directly or through a let or loop variable. Showing it through a text map is the way to put it right.
 
 Both this check and `variable-type` read restext the way `undeclared-variable` does, and report a problem
 in it at the restext entry.
+
+### `text-map`
+
+What a text map's declaration can get wrong and still load (`docs/mws-format-latest.md` §2 *Text Maps*). The
+check reports:
+
+- **A value left out**: a text map keyed by a choice, or by `bool`, with neither a text for every value nor a
+  `default:`. One keyed by `int` is fine without either, since its keys have no end.
+- **A loop**: texts that lead back to their own text map, through others or restext in any locale. It's reported
+  once, at the first text map in it.
+- **A random draw** in a text, which could give a different result each time it's read.
+- **A let or loop variable** with a text map's name, ignoring case. The passage's `suppress:` covers this one.
+
+### `unused-text-map`
+
+Every text map is read somewhere: a passage, a layout, `save_metadata`, another text map or any restext value. One
+that only its own texts read counts as unused. An asset pack's text maps aren't reported, even when the pack
+is checked by itself, since the modules that use it read them.
 
 ### `in-place-popup-write`
 
@@ -272,7 +300,7 @@ holds anything besides `restext://` references, `{…}` placeholders, `{icon:…
 marks `**` and `_`. A lone space, tab or full stop counts. An empty value is fine, and what's inside a
 placeholder isn't read.
 
-The display fields are a passage's `title`, `subtitle` and `location` name; a `text`'s `value`; a
+A text map's texts and `default:` are read the same way, and a finding there names the text map. The display fields are a passage's `title`, `subtitle` and `location` name; a `text`'s `value`; a
 `snapshot` label; the `label`, `okay`, `cancel` and `title` of any node; an input option's `label`; and a
 checkpoint's `display`.
 
@@ -361,7 +389,7 @@ Only the owner's `suppress:` covers them, and the collision itself isn't reporte
   and the keys the stem's passage references, taken in document order with each key at its first
   reference, have rising numbers. A key the passage doesn't reference is left out of the order.
 
-**Variables.** The two variable checks read the session variables and types the module declares in
+**Variables.** The first two of these checks read the session variables and types the module declares in
 `_variables.yaml` and `variables/` (under `variables:`, `types:` or the legacy `standard_variables:`),
 and report each at its declaration, so no passage can suppress them. Reserved variable names, which
 start with `_`, aren't checked. Neither are lets and loop variables.
@@ -377,6 +405,8 @@ start with `_`, aren't checked. Neither are lets and loop variables.
   `nameStrA`, `votesArray2` and `nameStr2A` are findings. A name that's only a marker followed by
   those (`strA`, a stat) isn't, and neither is a next-passage variable whose base is a passage ID.
   `Text` isn't a marker: in `playerCountText` it's the meaning.
+- **`text-map-pascal-case`**: a text map's name, under `textMaps:` in the same files, is a capital ASCII
+  letter followed by ASCII letters and digits. It's reported at the declaration too.
 
 ## What the checks see
 
@@ -460,7 +490,7 @@ whole. `line` is 1-based, or 0 when the finding has no one line.
 
 ## Regenerating previews
 
-`previews` rewrites the preview comments in every passage and layout of the modules it's given, in place:
+`previews` rewrites the preview comments in every passage, layout and variable file of the modules it's given, in place:
 
 ```powershell
 dotnet run --project src\Masterwork.ModulePacker -- previews <module-dir> [<module-dir> ...]

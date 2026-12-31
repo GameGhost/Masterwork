@@ -15,19 +15,20 @@ public static partial class Renamer
     /// changes, if the map has problems of its own (<see cref="RenameMap.Validate"/>), if a new name is
     /// already a name a module uses and isn't renamed away there, if a module uses a per-module
     /// variable or passage without an entry of its own, or if a name to delete is still used. A map that renames
-    /// types or fields is rejected too if a module's declarations are invalid, or if one place reads a field of two
-    /// types the map gives different names.
+    /// types, fields or values is rejected too if a module's declarations are invalid, or if one place names a field or a
+    /// value of two types that the map gives different names.
     /// </summary>
     public static RenamePlan Plan(RenameMap map, IReadOnlyList<ModuleSource> modules)
     {
         var scans = modules.Select(ModuleScanner.Scan).ToList();
-        var renamesTypes = map.Types.Count > 0 || map.Fields.Count > 0;
+        var renamesTypes = map.NeedsTypes;
         var typeNames = modules.Select(m => renamesTypes ? TypeNames.Find(m, modules) : null).ToList();
         var passageFiles = modules.Zip(scans, (module, scan) => PassageFiles.Of(map, module, scan)).ToList();
         var removals = modules.Zip(passageFiles, (module, files) => Removals.Find(map, module, files)).ToList();
         var problems = map.Validate()
             .Concat(scans.SelectMany(scan => ModuleProblems(map, scan)))
             .Concat(renamesTypes ? modules.Zip(typeNames).SelectMany(m => TypeProblems(map, m.First, m.Second)) : [])
+            .Concat(modules.Zip(typeNames, scans).SelectMany(m => m.Second is null ? [] : ValueProblems(map, m.First, m.Second, m.Third)))
             .Concat(modules.SelectMany((module, i) => PassageProblems(map, module, scans[i], passageFiles[i], removals[i])))
             .Concat(modules.SelectMany((module, i) => NameUses.Find(module, scans[i], kind => map.DeletedFrom(module.Id, kind), removals[i])
                 .Select(use => $"{use.Where} {use.What}, which the map deletes.")))
@@ -43,12 +44,13 @@ public static partial class Renamer
         var mentions = new List<CommentMention>();
         var words = new List<PassageWord>();
         var result = new List<ModuleSource>();
-        int variableReferences = 0, keyReferences = 0, typeReferences = 0, fieldReferences = 0, passageReferences = 0;
+        int variableReferences = 0, keyReferences = 0, typeReferences = 0, fieldReferences = 0, valueReferences = 0, textMapReferences = 0, passageReferences = 0;
         for (var i = 0; i < modules.Count; i++)
         {
             var (module, scan, names, removed) = (modules[i], scans[i], typeNames[i], removals[i]);
             var variables = map.VariablesFor(module.Id);
             var sitesByFile = scan.Variables.Where(v => variables.ContainsKey(v.Name) && !removed.Cover(v.Path, v.Start)).ToLookup(v => v.Path);
+            var textMapSites = scan.TextMaps.Where(t => map.TextMaps.ContainsKey(t.Name) && !removed.Cover(t.Path, t.Start)).ToLookup(t => t.Path);
             var passages = map.PassagesFor(module.Id);
             var passageSites = scan.Passages.Where(p => passages.TryGetValue(p.Name, out var name) && name != p.Name && !removed.Cover(p.Path, p.Start)).ToLookup(p => p.Path);
             var newPaths = passageFiles[i].Where(f => f.NewPath is not null).ToDictionary(f => f.Path, f => f.NewPath!, StringComparer.Ordinal);
@@ -56,12 +58,16 @@ public static partial class Renamer
             var typeEdits = names is null ? default : TypeEdits(map, module, names);
             typeReferences += typeEdits.Types;
             fieldReferences += typeEdits.Fields;
+            valueReferences += typeEdits.Values;
             unparsed.AddRange(scan.Unparsed.Where(u => !removed.Files.Contains(u.Where.Path)).Concat(typeEdits.Unknown ?? []).Select(u => u with { Where = After(u.Where) }));
             var files = new List<SourceFile>();
             foreach (var file in module.Files.Values.Where(f => !removed.Files.Contains(f.Path)))
             {
                 var edits = sitesByFile[file.Path].Select(v => new TextEdit(v.Start, v.Name.Length, variables[v.Name])).ToList();
                 variableReferences += edits.Count;
+                var textMapEdits = textMapSites[file.Path].Select(t => new TextEdit(t.Start, t.Name.Length, map.TextMaps[t.Name])).ToList();
+                textMapReferences += textMapEdits.Count;
+                edits.AddRange(textMapEdits);
                 edits.AddRange(typeEdits.Edits?[file.Path] ?? []);
                 if (FileRoles.Of(file.Path) != FileRole.History)
                 {
@@ -108,10 +114,13 @@ public static partial class Renamer
             KeyReferences = keyReferences,
             TypeReferences = typeReferences,
             FieldReferences = fieldReferences,
+            ValueReferences = valueReferences,
+            TextMapReferences = textMapReferences,
             PassageReferences = passageReferences,
             DeletedKeyLines = removals.Sum(r => r.KeyLines),
             NotFound = map.Deletions.Where(d => !modules.Zip(scans).Any(m => (d.ModuleId is null || d.ModuleId == m.First.Id) && Has(m.Second, d))).ToList(),
             DeletedDeclarations = removals.Sum(r => r.Declarations),
+            DeletedTextMaps = removals.Sum(r => r.TextMaps),
         };
     }
 
@@ -119,6 +128,7 @@ public static partial class Renamer
     {
         DeletedKind.Passage => scan.PassageIds().Contains(name.Name),
         DeletedKind.Key => scan.DefinedKeys.Contains(name.Name),
+        DeletedKind.TextMap => scan.TextMaps.Any(t => t.Name == name.Name),
         _ => scan.Variables.Any(v => v.Name == name.Name),
     };
 
@@ -157,6 +167,11 @@ public static partial class Renamer
             }
         }
 
+        foreach (var problem in TextMapProblems(map, scan, used, variables, deletedVariables))
+        {
+            yield return problem;
+        }
+
         var keys = scan.DefinedKeys.Union(scan.ReferencedKeys).ToHashSet(StringComparer.Ordinal);
         foreach (var (old, name) in map.Keys.OrderBy(kv => kv.Key, StringComparer.Ordinal))
         {
@@ -170,6 +185,11 @@ public static partial class Renamer
                 yield return $"Key '{old}' is also a variable name in {scan.ModuleId}, and a key is replaced as a whole token everywhere.";
             }
 
+            if (scan.TextMaps.Any(t => t.Name == old))
+            {
+                yield return $"Key '{old}' is also a text map's name in {scan.ModuleId}, and a key is replaced as a whole token everywhere.";
+            }
+
             if (scan.TypeAndFieldNames.Contains(old))
             {
                 yield return $"Key '{old}' is also a type or field name in {scan.ModuleId}, and a key is replaced as a whole token everywhere.";
@@ -179,6 +199,31 @@ public static partial class Renamer
         foreach (var key in map.Keys.Keys.Concat(deletedKeys).Where(scan.PassageIds().Contains).Order(StringComparer.Ordinal))
         {
             yield return $"Key '{key}' is also a passage ID in {scan.ModuleId}, and a key is looked for as a whole token everywhere.";
+        }
+    }
+
+    // A text map's new name is one no other has, nor a variable or let, ignoring case.
+    private static IEnumerable<string> TextMapProblems(
+        RenameMap map, ModuleScan scan, HashSet<string> used, IReadOnlyDictionary<string, string> variables, IReadOnlySet<string> deletedVariables)
+    {
+        var textMaps = scan.TextMaps.Select(t => t.Name).ToHashSet(StringComparer.Ordinal);
+        var deleted = map.DeletedFrom(scan.ModuleId, DeletedKind.TextMap);
+        foreach (var (old, name) in map.TextMaps.OrderBy(kv => kv.Key, StringComparer.Ordinal))
+        {
+            if (textMaps.Contains(old) && textMaps.Contains(name) && !map.TextMaps.ContainsKey(name) && !deleted.Contains(name))
+            {
+                yield return $"Text map '{old}' becomes '{name}', which {scan.ModuleId} already has.";
+            }
+        }
+
+        var variablesAfter = used.Except(deletedVariables).ToLookup(v => variables.GetValueOrDefault(v, v), StringComparer.OrdinalIgnoreCase);
+        foreach (var textMap in textMaps.Except(deleted).Order(StringComparer.Ordinal))
+        {
+            var name = map.TextMaps.GetValueOrDefault(textMap, textMap);
+            foreach (var variable in variablesAfter[name].Where(v => name != textMap || variables.GetValueOrDefault(v, v) != v))
+            {
+                yield return $"The text map '{name}' and the variable or let '{variables.GetValueOrDefault(variable, variable)}' would have the same name in {scan.ModuleId}, ignoring case.";
+            }
         }
     }
 
@@ -260,19 +305,29 @@ public static partial class Renamer
                 : Values(field.Value));
     }
 
-    // The edits that rename a module's types and fields, and the uses of an old field name on a value of
-    // unknown type, which are left as they are.
-    private static (ILookup<string, TextEdit> Edits, int Types, int Fields, List<UnparsedValue> Unknown) TypeEdits(RenameMap map, ModuleSource module, TypeNames names)
+    // The edits that rename a module's types, fields and values, and the old names of fields and values that
+    // aren't known to belong to a type, which are left as they are.
+    private static (ILookup<string, TextEdit> Edits, int Types, int Fields, int Values, List<UnparsedValue> Unknown) TypeEdits(RenameMap map, ModuleSource module, TypeNames names)
     {
         var types = names.Types.Where(t => map.Types.ContainsKey(t.Name))
             .Select(t => (t.Place, Edit: new TextEdit(t.Place.Start, t.Name.Length, map.Type(t.Name)))).ToList();
         var fields = Renamed(names.Fields).ToList();
-        var edits = types.Concat(fields).Concat(Renamed(names.Previews)).ToLookup(e => e.Place.Path, e => e.Edit, StringComparer.Ordinal);
+        var values = RenamedValues(names.Values).ToList();
+        var edits = types.Concat(fields).Concat(Renamed(names.Previews)).Concat(values).Concat(RenamedValues(names.ValuePreviews)).ToLookup(e => e.Place.Path, e => e.Edit, StringComparer.Ordinal);
 
         var old = map.Fields.Values.SelectMany(f => f.Keys).ToHashSet(StringComparer.Ordinal);
         var unknown = names.UnknownFields.Where(f => old.Contains(f.Field)).DistinctBy(f => f.Place)
             .Select(f => new UnparsedValue(Location(module, f.Place), f.Field, "reads a field of a value whose type isn't known")).ToList();
-        return (edits, types.Count, fields.Count, unknown);
+        var oldValues = map.Values.Values.SelectMany(v => v.Keys).ToHashSet(StringComparer.Ordinal);
+        unknown.AddRange(names.UnknownValues.Where(v => oldValues.Contains(v.Word))
+            .Select(v => new UnparsedValue(Location(module, v.Place), v.Word, "equals a choice's old value, but isn't known to be one")));
+        return (edits, types.Count, fields.Count, values.Count, unknown);
+
+        IEnumerable<(SourcePlace Place, TextEdit Edit)> RenamedValues(IEnumerable<ValueUse> uses) => uses
+            .Select(v => (v.Place, Edit: new TextEdit(v.Place.Start, v.Word.Length, map.Value(v.Type!, v.Word)), v.Word))
+            .Where(v => v.Edit.Replacement != v.Word)
+            .Select(v => (v.Place, v.Edit))
+            .Distinct();
 
         IEnumerable<(SourcePlace Place, TextEdit Edit)> Renamed(IEnumerable<FieldUse> uses) => uses
             .Select(f => (f.Place, Edit: new TextEdit(f.Place.Start, f.Field.Length, map.Field(f.Type!, f.Field)), f.Field))
@@ -326,7 +381,55 @@ public static partial class Renamer
         {
             yield return $"{Location(module, type.Place)}: the type '{type.Name}' couldn't be located in the file, so it can't be renamed in place.";
         }
+    }
 
+    // A value's new name is one its type doesn't have, and every place that names it agrees on it.
+    private static IEnumerable<string> ValueProblems(RenameMap map, ModuleSource module, TypeNames names, ModuleScan scan)
+    {
+        var passages = scan.PassageIds();
+        var words = names.Values.ToLookup(v => v.Type!, v => v.Word, StringComparer.Ordinal);
+        foreach (var (type, renames) in map.Values.OrderBy(kv => kv.Key, StringComparer.Ordinal))
+        {
+            var used = words[type].ToHashSet(StringComparer.Ordinal);
+            foreach (var (old, name) in renames.Where(r => used.Contains(r.Key)))
+            {
+                if (used.Contains(name) && !renames.ContainsKey(name))
+                {
+                    yield return $"Value '{type}.{old}' becomes '{name}', which '{type}' already has in {module.Id}.";
+                }
+                else if (passages.Contains(name))
+                {
+                    yield return $"Value '{type}.{old}' becomes '{name}', which is a passage's ID in {module.Id}.";
+                }
+            }
+        }
+
+        foreach (var place in names.Values.GroupBy(v => v.Place))
+        {
+            var word = place.First().Word;
+            var renamed = place.Select(v => map.Value(v.Type!, v.Word)).Distinct(StringComparer.Ordinal).ToList();
+            if (renamed.Count > 1)
+            {
+                yield return $"{Location(module, place.Key)}: '{word}' is a value of {string.Join(" and ", place.Select(v => Named(v.Type!)))}, " +
+                    "which the map gives different names.";
+            }
+            else if (renamed[0] != word && !IsAt(module, place.Key, word))
+            {
+                yield return $"{Location(module, place.Key)}: the value '{word}' couldn't be located in the file, so it can't be renamed in place.";
+            }
+        }
+
+        // Where one choice's values go into another's, a word both have has to stay the same word.
+        foreach (var meeting in names.Meetings)
+        {
+            if (meeting.Words.FirstOrDefault(w => map.Value(meeting.From, w) != map.Value(meeting.To, w)) is { } word)
+            {
+                yield return $"{Location(module, new SourcePlace(meeting.Path, meeting.Start))}: values of {Named(meeting.From)} are used as {Named(meeting.To)} here, " +
+                    $"and '{word}' is a value of both, which the map gives different names.";
+            }
+        }
+
+        static string Named(string type) => type == "string" ? "a choice declared on a variable" : $"'{type}'";
     }
 
     private static bool IsAt(ModuleSource module, SourcePlace place, string name) =>

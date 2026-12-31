@@ -242,6 +242,12 @@ here). Runtime notes worth keeping separate from the format spec:
   item type's default along with its entries, because the evaluator sees values and not declarations:
   reading with an unset key gives that value, and still does after a save or in a `let` copy. The warning
   goes to the session's own logger.
+- A text map read (`X[[key]]`) is an expression of its own kind (`Expr.TextMapRead`), so neither bracket form can
+  stand in for the other. The texts are resolved once, when the module loads, in that load's language, and the
+  `VariableStore` only points at them: they're never copied into a snapshot, a popup sandbox or a save.
+- A text map's text is expanded each time it's read, against session variables and text maps only
+  (`IStoryEvalContext.GetSessionVariable`), so a passage's `let` never reaches it. The names and keys being read are
+  tracked, and one that comes round again is an error instead of an endless loop.
 - Values are immutable, so timeline entries, popup sandboxes and a map's own entries may share one. A
   write to a path (`VariablePath`) builds new containers along the path and reuses everything beside it.
 - A path's indexes are evaluated when its node renders. An `assign` writes at once; an `input` keeps the

@@ -29,13 +29,13 @@ internal sealed record ValueSite(Action<ValueRule, string> Report, Func<int, Sou
 /// lets in scope, without running it. Along the way it reports what breaks the declared types, and
 /// collects where record fields are named.
 /// </summary>
-/// <param name="declared">The declared session variables, whose types a value stored in one has to fit.</param>
+/// <param name="declared">The declared session variables, whose types a value stored in one has to fit, and the text maps.</param>
 /// <param name="read">What reading a session variable can give, or null when it isn't declared.</param>
 /// <param name="lets">What the let or loop variable of a name can hold, or null when there's none in scope.</param>
 /// <param name="restext">Each value a restext key has, one per locale, with where it is.</param>
-/// <param name="uses">Collects the record fields named, when they're wanted.</param>
+/// <param name="uses">Collects the record fields and choice values named, when they're wanted.</param>
 internal sealed class ExpressionTyper(
-    IReadOnlyDictionary<string, VarDef> declared,
+    ModuleDeclarations declared,
     Func<string, IReadOnlyList<Shape>?> read,
     Func<string, IReadOnlyList<Shape>?> lets,
     Func<string, ValueSite, IEnumerable<(string Text, ValueSite Site)>> restext,
@@ -73,6 +73,7 @@ internal sealed class ExpressionTyper(
     public Shape.Text Template(string text, ValueSite site, bool shown)
     {
         bool fromRestext = false, showsChoice = false;
+        string? textMap = null;
         var last = 0;
         foreach (var placeholder in TemplatePlaceholders.Find(text).Where(p => !p.IsIcon))
         {
@@ -80,6 +81,7 @@ internal sealed class ExpressionTyper(
             last = placeholder.End;
             var values = Expression(placeholder.Content, site.Part(i => i + placeholder.ContentStart));
             fromRestext |= values.Any(v => v.HoldsRestext);
+            textMap ??= values.OfType<Shape.Text>().Select(t => t.TextMap).FirstOrDefault(m => m is not null);
             if (values.Any(v => v.HoldsChoice))
             {
                 showsChoice = true;
@@ -87,13 +89,13 @@ internal sealed class ExpressionTyper(
                 {
                     site.Report(ValueRule.StoredText,
                         $"{{{placeholder.Content}}} shows players a choice value, which is the same word in every language. " +
-                        "Choose the text for it here, with a ternary or a switch.");
+                        "Give it text here, with a text map, a ternary or a switch.");
                 }
             }
         }
 
         References(text[last..]);
-        return new Shape.Text(FromRestext: fromRestext, ShowsChoice: showsChoice);
+        return new Shape.Text(FromRestext: fromRestext, ShowsChoice: showsChoice, TextMap: textMap);
 
         void References(string plain)
         {
@@ -115,12 +117,17 @@ internal sealed class ExpressionTyper(
         }
     }
 
+    /// <summary>A word that's a whole value, or part of one.</summary>
+    /// <param name="offset">Where it starts in the value at <paramref name="site"/>.</param>
+    public Shape.Text Word(string word, ValueSite site, int offset = 0) =>
+        new([word], Literal: uses is not null && site.Locate(offset) is { } place ? uses.Word(word, place) : null);
+
     /// <summary>The declared type of what a <c>var:</c> names, or null when it isn't known or the path is already reported.</summary>
     public VarDef? Target(string path, ValueSite site)
     {
         if (!ModuleScanner.IsPath(path))
         {
-            return declared.GetValueOrDefault(path);
+            return declared.Variables.GetValueOrDefault(path);
         }
 
         try
@@ -139,7 +146,7 @@ internal sealed class ExpressionTyper(
         switch (path)
         {
             case Expr.VarRef variable:
-                return declared.GetValueOrDefault(variable.Name);
+                return declared.Variables.GetValueOrDefault(variable.Name);
 
             case Expr.PropertyAccess access:
                 if (Target(access.Target, source) is not { } record)
@@ -178,6 +185,11 @@ internal sealed class ExpressionTyper(
     /// <param name="what">What it's stored in, for messages.</param>
     public void Store(IReadOnlyList<Shape> values, VarDef type, string what, ValueSite site)
     {
+        if (type.Values is not null)
+        {
+            uses?.Meet(values, type.TypeName!, type.Values, site.Locate(0));
+        }
+
         // Several numbers, or several words, are one problem.
         var numbers = values.OfType<Shape.Number>().ToList();
         var words = values.OfType<Shape.Text>().Where(t => t is { Words: not null, Choice: null }).ToList();
@@ -270,12 +282,12 @@ internal sealed class ExpressionTyper(
     // ── Comparing ────────────────────────────────────────────────────────────
 
     // Two values tested for equality, by ==, != or except().
-    private static void Compare(IReadOnlyList<Shape> left, IReadOnlyList<Shape> right, ValueSite site)
+    private void Compare(IReadOnlyList<Shape> left, IReadOnlyList<Shape> right, ValueSite site)
     {
         if (left.Concat(right).Any(v => v.HoldsRestext))
         {
             site.Report(ValueRule.StoredText,
-                "This compares text from restext, which differs by language. Compare a choice value, a number or a bool instead.");
+                $"This compares {Shape.SourceOfText(left.Concat(right))}, which differs by language. Compare a choice value, a number or a bool instead.");
         }
 
         CompareRecords(left, right, site);
@@ -286,7 +298,7 @@ internal sealed class ExpressionTyper(
 
     // A record literal compared with a declared record names that type's fields, and equals it only when it
     // has all of them.
-    private static void CompareRecords(IReadOnlyList<Shape> records, IReadOnlyList<Shape> others, ValueSite site)
+    private void CompareRecords(IReadOnlyList<Shape> records, IReadOnlyList<Shape> others, ValueSite site)
     {
         foreach (var record in records.OfType<Shape.Record>())
         {
@@ -319,12 +331,14 @@ internal sealed class ExpressionTyper(
 
     // What the values on one side can never equal, going by the declared type of the other side. Two choices
     // with no word in common are reported from one side only.
-    private static void CompareWords(IReadOnlyList<Shape> known, IReadOnlyList<Shape> others, ValueSite site, bool reversed = false)
+    private void CompareWords(IReadOnlyList<Shape> known, IReadOnlyList<Shape> others, ValueSite site, bool reversed = false)
     {
         if (known.Count == 0)
         {
             return;
         }
+
+        Meet(known, [.. known, .. others], site);
 
         if (ChoiceWords(known) is { Count: > 0 } words)
         {
@@ -360,6 +374,26 @@ internal sealed class ExpressionTyper(
         }
     }
 
+    // What is compared with a choice, or with a list of them, is one of its words.
+    private void Meet(IReadOnlyList<Shape> known, IReadOnlyList<Shape> others, ValueSite site)
+    {
+        if (uses is null)
+        {
+            return;
+        }
+
+        foreach (var choice in known.OfType<Shape.Text>().Where(t => t is { Choice: not null, Words: not null }))
+        {
+            uses.Meet(others, choice.Choice!, choice.Words!, site.Locate(0));
+        }
+
+        var items = known.OfType<Shape.List>().SelectMany(l => l.Items).ToList();
+        if (items.Count > 0)
+        {
+            Meet(items, [.. others.OfType<Shape.List>().SelectMany(l => l.Items)], site);
+        }
+    }
+
     /// <summary>Tests values against a pattern string, as a <c>match:</c> or <c>countif()</c> does.</summary>
     public void Match(IReadOnlyList<Shape> values, string pattern, ValueSite site)
     {
@@ -369,7 +403,7 @@ internal sealed class ExpressionTyper(
         {
             var name = pattern[..colon].Trim();
             var start = pattern.IndexOf(name, StringComparison.Ordinal);
-            Match(Field(values, name, site.Locate(start), site), pattern[(colon + 1)..].Trim(), site.Part(i => i + colon + 1));
+            Match(Field(values, name, site.Locate(start), site), pattern[(colon + 1)..], site.Part(i => i + colon + 1));
             return;
         }
 
@@ -381,15 +415,17 @@ internal sealed class ExpressionTyper(
         }
 
         operand = operand[op.Length..].Trim();
+        var at = pattern.IndexOf(op, StringComparison.Ordinal) + op.Length;
+        at += pattern[at..].Length - pattern[at..].TrimStart().Length;
         if (operand.Contains('{'))
         {
             return; // Only known in play.
         }
 
-        operand = operand is ['"', .. var inner, '"'] ? inner : operand;
+        (operand, at) = operand is ['"', .. var inner, '"'] ? (inner, at + 1) : (operand, at);
         Shape tested = operand.Contains("restext://", StringComparison.Ordinal) ? new Shape.Text(FromRestext: true)
             : long.TryParse(operand, out var number) ? new Shape.Number(number)
-            : new Shape.Text([operand]);
+            : Word(operand, site, at);
         Compare(values, [tested], site);
     }
 
@@ -434,6 +470,8 @@ internal sealed class ExpressionTyper(
                 return [Literal(literal, source)];
             case Expr.VarRef variable:
                 return lets(variable.Name) ?? read(variable.Name) ?? Reported;
+            case Expr.TextMapRead read:
+                return TextMap(read, source);
             case Expr.PropertyAccess access:
                 return Field(Infer(access.Target, source), access.Property, source.Site.Locate(source.Tokens.Of(access).Start), source.Site);
             case Expr.IndexAccess access:
@@ -469,7 +507,7 @@ internal sealed class ExpressionTyper(
     {
         if (!TemplatePlaceholders.Find(literal.Value).Any(p => !p.IsIcon) && !literal.Value.Contains("restext://", StringComparison.Ordinal))
         {
-            return new Shape.Text([literal.Value]);
+            return Word(literal.Value, source.Site, source.Tokens.Of(literal).Start + 1);
         }
 
         return Template(literal.Value, Inside(literal, source), shown: false);
@@ -573,6 +611,38 @@ internal sealed class ExpressionTyper(
         return result;
     }
 
+    // Reads a text map with a key. A name that isn't one is undeclared-variable's to report.
+    private IReadOnlyList<Shape> TextMap(Expr.TextMapRead read, Source source)
+    {
+        var keys = Infer(read.Key, source);
+        if (!declared.TextMaps.TryGetValue(read.Name, out var textMap))
+        {
+            return Reported;
+        }
+
+        if (textMap.KeyType is { Values: { } keyWords, TypeName: { } type })
+        {
+            uses?.Meet(keys, type, keyWords, source.Site.Locate(0));
+        }
+
+        foreach (var key in keys.Where(k => !IsKey(k, textMap.KeyType)))
+        {
+            var problem = key is Shape.Text { Choice: null, Words: { } words } && textMap.KeyType.Values is { } values ? Quoted(Outside(words, values)) : key.Describe();
+            source.Site.Report(ValueRule.VariableType,
+                $"The text map '{read.Name}' is keyed by {Shape.Describe(textMap.KeyType)}, and {problem} can't be shown to be one.{(textMap.KeyType.Values is null ? "" : Among(textMap.KeyType))}");
+        }
+
+        return [new Shape.Text(FromRestext: true, TextMap: read.Name)];
+    }
+
+    // An unset choice is a key too, and gives the default. A value nothing is known of may be right.
+    private static bool IsKey(Shape key, VarDef type) => (key, type.VarType) switch
+    {
+        (Shape.Unknown, _) or (Shape.Number, VarKind.Integer) or (Shape.Flag, VarKind.Boolean) => true,
+        (Shape.Text { Words: { } words }, VarKind.String) => Outside(words, type.Values!).Count == 0,
+        _ => false,
+    };
+
     private IReadOnlyList<Shape> Infer(IndexArg arg, Source source)
     {
         switch (arg)
@@ -587,8 +657,9 @@ internal sealed class ExpressionTyper(
     }
 
     // A key has to be shown to be one of the map's: any other word stops the game when it's read.
-    private static void CheckKey(Shape.Map map, IReadOnlyList<Shape> keys, ValueSite site)
+    private void CheckKey(Shape.Map map, IReadOnlyList<Shape> keys, ValueSite site)
     {
+        uses?.Meet(keys, map.KeyType, map.Keys, site.Locate(0));
         foreach (var key in keys)
         {
             var problem = key switch
@@ -789,7 +860,7 @@ internal sealed class ExpressionTyper(
     private static Shape.Text Joined(IEnumerable<Shape.Text> parts)
     {
         var all = parts.ToList();
-        return new Shape.Text(FromRestext: all.Any(p => p.FromRestext), ShowsChoice: all.Any(p => p.HoldsChoice));
+        return new Shape.Text(FromRestext: all.Any(p => p.FromRestext), ShowsChoice: all.Any(p => p.HoldsChoice), TextMap: all.Select(p => p.TextMap).FirstOrDefault(m => m is not null));
     }
 
     private static Shape.Text Part(Shape.Text text) => Joined([text]);

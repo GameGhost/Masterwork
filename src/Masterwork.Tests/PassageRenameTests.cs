@@ -255,7 +255,7 @@ public class PassageRenameTests
 
         Assert.Equal("variables:\n", renamed.Files["_variables.yaml"].Text);
         Assert.Equal("variables: { c: 'int' }\n", renamed.Files["variables/flow.yaml"].Text);
-        Assert.Equal(["c"], new ModuleFormat.VariableManifest().Parse([.. renamed.Files.Values.Where(f => f.Path.Contains("variables", StringComparison.Ordinal)).Select(f => f.Text)]).Keys);
+        Assert.Equal(["c"], new ModuleFormat.VariableManifest().Parse([.. renamed.Files.Values.Where(f => f.Path.Contains("variables", StringComparison.Ordinal)).Select(f => f.Text)]).Variables.Keys);
     }
 
     [Fact]

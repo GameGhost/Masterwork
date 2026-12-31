@@ -155,6 +155,10 @@ internal static class PlayerView
             {
                 propertyValue = names.InExpression(name);
             }
+            else if (value is RenderedInput { Options: { } options } input && property.Name == nameof(RenderedInput.Options))
+            {
+                propertyValue = options.Select(o => o with { Value = Word(o.Value, names.TypeOf(input.Path), names) }).ToList();
+            }
             else if (propertyValue is string id && NamesPassage(value, property.Name) && !id.StartsWith("${", StringComparison.Ordinal))
             {
                 propertyValue = names.Passage(id);
@@ -191,13 +195,16 @@ internal static class PlayerView
     public static string Value(StoryValue value, VarDef? type, NameTranslation names) => value switch
     {
         StoryValue.IntVal i => i.Value.ToString(CultureInfo.InvariantCulture),
-        StoryValue.StringVal s => Quote(names.Passage(s.Value)),
+        StoryValue.StringVal s => Quote(names.Passage(Word(s.Value, type, names))),
         StoryValue.BoolVal b => b.Value ? "true" : "false",
         StoryValue.ArrayVal a => "[" + string.Join(", ", a.Items.Select(i => Value(i, type?.ItemType, names))) + "]",
         StoryValue.RecordVal r => Members(r.Properties.Select(p => (type?.Fields is null ? p.Key : names.Field(type.TypeName!, p.Key), Value(p.Value, type?.Fields?.GetValueOrDefault(p.Key), names)))),
-        StoryValue.MapVal m => Members(m.Entries.Select(e => (e.Key, Value(e.Value, type?.ItemType, names)))),
+        StoryValue.MapVal m => Members(m.Entries.Select(e => (Word(e.Key, type?.KeyType, names), Value(e.Value, type?.ItemType, names)))),
         _ => value.ToString() ?? "",
     };
+
+    private static string Word(string value, VarDef? type, NameTranslation names) =>
+        type is { Values: not null, TypeName: { } name } ? names.Value(name, value) : value;
 
     private static string Members(IEnumerable<(string Name, string Value)> members) =>
         "{" + string.Join(", ", members.OrderBy(m => m.Name, StringComparer.Ordinal).Select(m => $"{m.Name}: {m.Value}")) + "}";

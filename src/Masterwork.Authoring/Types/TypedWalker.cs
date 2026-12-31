@@ -19,15 +19,15 @@ internal sealed class TypedWalker : ScopeWalker<IReadOnlyList<Shape>>
     private readonly Action<string, IReadOnlyList<Shape>>? _stored;
 
     /// <param name="root">The document.</param>
-    /// <param name="declared">The declared session variables.</param>
+    /// <param name="declared">The declared session variables and text maps.</param>
     /// <param name="read">What reading a session variable can give, or null when it isn't declared.</param>
     /// <param name="site">Where a value of the document is.</param>
     /// <param name="restext">Each value a restext key has, with where it is.</param>
-    /// <param name="uses">Collects the record fields named, when they're wanted.</param>
+    /// <param name="uses">Collects the record fields and choice values named, when they're wanted.</param>
     /// <param name="stored">Collects what each session variable is given, when it's wanted.</param>
     public TypedWalker(
         YamlMappingNode root,
-        IReadOnlyDictionary<string, VarDef> declared,
+        ModuleDeclarations declared,
         Func<string, IReadOnlyList<Shape>?> read,
         Func<YamlScalarNode, ValueSite> site,
         Func<string, ValueSite, IEnumerable<(string Text, ValueSite Site)>> restext,
@@ -67,7 +67,7 @@ internal sealed class TypedWalker : ScopeWalker<IReadOnlyList<Shape>>
         if (values.Any(v => v.HoldsRestext))
         {
             _site(expr).Report(ValueRule.StoredText,
-                $"This stores text from restext in '{path}', so the variable holds a different value in each language. " +
+                $"This stores {Shape.SourceOfText(values)} in '{path}', so the variable holds a different value in each language. " +
                 "Store a choice value, and choose the text for it where it's shown.");
         }
 
@@ -100,12 +100,12 @@ internal sealed class TypedWalker : ScopeWalker<IReadOnlyList<Shape>>
             var value = _typer.Template(option.Value ?? "", _site(option), shown: false);
             if (value.FromRestext)
             {
-                _site(option).Report(ValueRule.StoredText, $"This option stores text from restext in '{path}'. Store a choice value, and give the text in the option's label.");
+                _site(option).Report(ValueRule.StoredText, $"This option stores {Shape.SourceOfText([value])} in '{path}'. Store a choice value, and give the text in the option's label.");
             }
 
             if (type is not null)
             {
-                var stored = OptionValue(option.Value ?? "", value, type);
+                var stored = OptionValue(option.Value ?? "", value, type, _site(option));
                 _stored?.Invoke(path, [stored]);
                 _typer.Store([stored], type, $"'{path}'", _site(option));
             }
@@ -120,12 +120,12 @@ internal sealed class TypedWalker : ScopeWalker<IReadOnlyList<Shape>>
     }
 
     // An option's value is converted to the variable's type when it's stored.
-    private static Shape OptionValue(string text, Shape.Text value, VarDef type) => type.VarType switch
+    private Shape OptionValue(string text, Shape.Text value, VarDef type, ValueSite site) => type.VarType switch
     {
         VarKind.Integer when long.TryParse(text, out _) => new Shape.Number(),
         VarKind.Boolean when bool.TryParse(text, out _) => new Shape.Flag(),
         _ when text.Contains('{') || value.FromRestext => value,
-        _ => new Shape.Text([text]),
+        _ => _typer.Word(text, site),
     };
 
     protected override void VisitSwitch(YamlScalarNode? on, YamlMappingNode node)

@@ -25,6 +25,9 @@ public abstract record Expr
     /// <summary>Index or range access, e.g. <c>arr[0]</c>, <c>arr[^1]</c>, <c>arr[1..3]</c>.</summary>
     public sealed record IndexAccess(Expr Target, IndexArg Arg) : Expr;
 
+    /// <summary>A text map read with a key, e.g. <c>SuitName[[trump]]</c>.</summary>
+    public sealed record TextMapRead(string Name, Expr Key) : Expr;
+
     /// <summary>A prefix unary operator: <c>!</c> (logical not) or <c>-</c> (negation).</summary>
     public sealed record Unary(string Op, Expr Operand) : Expr;
 

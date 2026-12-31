@@ -21,7 +21,8 @@ internal static partial class NameUses
     public static IEnumerable<NameUse> Find(ModuleSource module, ModuleScan scan, Func<DeletedKind, IReadOnlySet<string>> names, Removals? removals = null)
     {
         var (passages, keys, variables) = (names(DeletedKind.Passage), names(DeletedKind.Key), names(DeletedKind.Variable));
-        return PassageUses().Concat(KeyUses()).Concat(VariableUses()).Concat(UnreadUses());
+        var textMaps = names(DeletedKind.TextMap);
+        return PassageUses().Concat(KeyUses()).Concat(VariableUses()).Concat(TextMapUses()).Concat(UnreadUses());
 
         IEnumerable<NameUse> PassageUses() => scan.Passages
             .Where(p => !p.InPreview && passages.Contains(p.Name) && !IsRemoved(p.Path, p.Start))
@@ -48,11 +49,15 @@ internal static partial class NameUses
                 .SelectMany(f => TestVariables(f).Where(v => variables.Contains(v.Value!)).Select(v => (f.Path, Start: (int)v.Start.Index, Name: v.Value!))))
             .Select(v => new NameUse(Location(module, v.Path, v.Start), $"uses the variable '{v.Name}'"));
 
+        IEnumerable<NameUse> TextMapUses() => scan.TextMaps
+            .Where(t => !t.InPreview && textMaps.Contains(t.Name) && !IsRemoved(t.Path, t.Start))
+            .Select(t => new NameUse(Location(module, t.Path, t.Start), $"uses the text map '{t.Name}'"));
+
         // What can't be parsed can't be searched for uses, so a name written in it counts as one.
         IEnumerable<NameUse> UnreadUses() =>
             from value in scan.Unparsed
             where !IsRemoved(value.Where.Path, ModuleScanner.OffsetOf(module.Files[value.Where.Path].Text, value.Where.Line))
-            from word in Renamer.VariableToken().Matches(value.Text).Select(m => m.Value).Where(variables.Contains)
+            from word in Renamer.VariableToken().Matches(value.Text).Select(m => m.Value).Where(w => variables.Contains(w) || textMaps.Contains(w))
                 .Concat(passages.Where(p => value.Text.Contains($"\"{p}\"", StringComparison.Ordinal))).Distinct(StringComparer.Ordinal)
             select new NameUse(value.Where, $"has '{word}' in a value that can't be read");
 

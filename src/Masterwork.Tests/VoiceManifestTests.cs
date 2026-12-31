@@ -202,7 +202,7 @@ public class VoiceManifestTests
         var warnings = new ModuleWarnings();
         new VoicePackManifestParser().Parse("""
             type: 'voices'
-            format: 'mws/0.6'
+            format: 'mws/0.7'
             id: 'pack'
             title: 'Pack'
             description: 'English narration'

@@ -23,10 +23,13 @@ internal abstract record Shape
     /// <summary>A string.</summary>
     /// <param name="Words">The only words it can be, or null for any text. An unset choice's <c>""</c> isn't listed.</param>
     /// <param name="Choice">For a value of a declared choice, its type's name, or <c>string</c> when its values are declared inline.</param>
-    /// <param name="FromRestext">Whether it may hold text from restext, which differs by language.</param>
+    /// <param name="FromRestext">Whether it may hold text from restext or a text map, which differs by language.</param>
     /// <param name="ShowsChoice">Whether a choice value was spliced into it.</param>
+    /// <param name="TextMap">The text map that <paramref name="FromRestext"/> text was read from, or null when it came straight from restext.</param>
+    /// <param name="Literal">The place it was written, for a literal when those are collected.</param>
     public sealed record Text(
-        IReadOnlyList<string>? Words = null, string? Choice = null, bool FromRestext = false, bool ShowsChoice = false) : Shape;
+        IReadOnlyList<string>? Words = null, string? Choice = null, bool FromRestext = false, bool ShowsChoice = false,
+        string? TextMap = null, WordUse? Literal = null) : Shape;
 
     /// <summary>An array.</summary>
     /// <param name="Items">What its items can be; none for an empty array.</param>
@@ -85,6 +88,20 @@ internal abstract record Shape
         _ => false,
     };
 
+    /// <summary>Where the text in these values that differs by language is from, for a message.</summary>
+    public static string SourceOfText(IEnumerable<Shape> values) =>
+        values.Select(v => v.TextMapRead).FirstOrDefault(m => m is not null) is { } textMap ? $"text from the text map '{textMap}'" : "text from restext";
+
+    // The text map that text held here, at any depth, was read from.
+    private string? TextMapRead => this switch
+    {
+        Text text => text.TextMap,
+        List list => list.Items.Select(i => i.TextMapRead).FirstOrDefault(m => m is not null),
+        Map map => map.Items.Select(i => i.TextMapRead).FirstOrDefault(m => m is not null),
+        Record record => record.Fields?.Values.SelectMany(f => f).Select(v => v.TextMapRead).FirstOrDefault(m => m is not null),
+        _ => null,
+    };
+
     /// <summary>The value for a message, such as <c>the word "witch"</c>.</summary>
     public string Describe() => this switch
     {
@@ -92,7 +109,7 @@ internal abstract record Shape
         Number => "a number",
         Flag => "a bool",
         Text { Choice: { } choice, Words: { } words } => choice == "string" ? $"one of the words {WordList(words)}" : $"a value of the type '{choice}'",
-        Text { FromRestext: true } => "text from restext",
+        Text { FromRestext: true } => SourceOfText([this]),
         Text { Words: [""] } => "the empty string",
         Text { Words: { Count: > 0 } words } => (words.Count == 1 ? "the word " : "the words ") + WordList([.. words.Select(w => $"\"{w}\"")]),
         Text => "text",

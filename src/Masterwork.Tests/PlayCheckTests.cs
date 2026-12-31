@@ -132,6 +132,29 @@ public sealed class PlayCheckTests
         Assert.Equal(24, report.Endings);
     }
 
+    [Theory]
+    [InlineData("'A': 'Ann', 'B': 'Bo'", true)]
+    [InlineData("'A': 'Ann'", false)]
+    public void ATextMapWithoutATextForAKeyReached_Fails(string values, bool passes)
+    {
+        var report = Run(Module("- { type: 'assign', var: 'holder', expr: '\"B\"' }\n" + Next, "- { type: 'text', value: '{PlayerName[[holder]]}' }\n" + Finish,
+            ("_variables.yaml", $$"""
+                types: { player: { values: ['A', 'B'] } }
+                variables: { holder: 'player' }
+                textMaps: { PlayerName: { keyType: 'player', values: { {{values}} } } }
+                """),
+            ("tests/a.mwtest.yaml", "format: 'mwtest/0.1'\ntests:\n- { name: 'a', start: Second, vars: { holder: A }, steps: [ { expect: { passage: Second } } ] }\n")));
+
+        Assert.Empty(report.Tests!.Failures);
+        Assert.Equal(passes, report.Passed);
+        if (!passes)
+        {
+            var failure = Assert.Single(report.Failures);
+            Assert.Equal((PlayFailureKind.Warning, "Second"), (failure.Kind, failure.Passage));
+            Assert.Contains("Text map 'PlayerName' has no text for 'B'", failure.Found);
+        }
+    }
+
     [Fact]
     public void LocalesThatBranchDifferently_FailAtTheStepTheyPart()
     {

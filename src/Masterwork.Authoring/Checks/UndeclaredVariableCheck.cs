@@ -11,7 +11,8 @@ namespace Masterwork.Authoring.Checks;
 /// starts with, must be a declared session variable, a <c>lets:</c> entry a let in scope, and an
 /// expression, a path's brackets, a <c>{…}</c> placeholder (in the module's text, in the restext of every
 /// locale it references, and in a double-quoted string literal) and a manifest <c>save_metadata</c> value
-/// only names either. An expression that doesn't parse is a finding too. The scope rules are
+/// only names either. A text map is declared and read with double brackets, and its own texts read nothing but
+/// session variables and text maps. An expression that doesn't parse is a finding too. The scope rules are
 /// <see cref="ScopeWalker{T}"/>'s. Specified in <c>docs/module-project.md</c>.
 /// </summary>
 public sealed class UndeclaredVariableCheck : IModuleCheck
@@ -32,6 +33,7 @@ public sealed class UndeclaredVariableCheck : IModuleCheck
     public IEnumerable<CheckIssue> Run(ModuleCheckContext module, YamlMappingNode options)
     {
         var declared = Declared(module);
+        var textMaps = module.Declarations?.TextMaps.Keys.ToHashSet(StringComparer.Ordinal);
         var texts = new ReferencedTexts(module);
         var issues = new Issues();
         foreach (var document in module.Documents)
@@ -39,10 +41,13 @@ public sealed class UndeclaredVariableCheck : IModuleCheck
             switch (document.Kind)
             {
                 case DocumentKind.Passage or DocumentKind.Layout:
-                    new DocumentWalker(document, declared, texts, issues).Walk();
+                    new DocumentWalker(document, declared, textMaps, texts, issues).Walk();
                     break;
                 case DocumentKind.Manifest:
-                    CheckManifest(document, declared, issues);
+                    CheckManifest(document, declared, textMaps, issues);
+                    break;
+                case DocumentKind.Variables:
+                    CheckTextMaps(document, declared, textMaps, texts, issues);
                     break;
             }
         }
@@ -52,22 +57,79 @@ public sealed class UndeclaredVariableCheck : IModuleCheck
 
     // save_metadata is evaluated against the live session when a save is written, so only session
     // variables are in scope there.
-    private static void CheckManifest(ModuleDocument manifest, HashSet<string> declared, Issues issues)
+    private static void CheckManifest(ModuleDocument manifest, HashSet<string> declared, HashSet<string>? textMaps, Issues issues)
     {
         foreach (var (node, role) in YamlValues.Walk(manifest.Root, FileRole.Manifest).Where(s => YamlValues.HoldsNames(s.Role)))
         {
             var line = (int)node.Start.Line;
             try
             {
-                foreach (var name in ModuleScanner.NamesIn(role, node.Value ?? "").Select(n => n.Name).Where(n => !declared.Contains(n)))
+                foreach (var problem in Problems("save_metadata", ModuleScanner.NamesIn(role, node.Value ?? ""), ModuleScanner.TextMapsIn(role, node.Value ?? ""),
+                    textMaps, declared.Contains, "isn't a declared session variable."))
                 {
-                    issues.Add(new CheckIssue(manifest.File, line, $"'{name}' in save_metadata isn't a declared session variable."));
+                    issues.Add(new CheckIssue(manifest.File, line, problem));
                 }
             }
             catch (ExprParseException ex)
             {
                 issues.Add(new CheckIssue(manifest.File, line, $"'{node.Value}' in save_metadata doesn't parse: {ex.Message}"));
             }
+        }
+    }
+
+    // A text map's texts are filled in where it's read, but never with the lets there.
+    private static void CheckTextMaps(ModuleDocument document, HashSet<string> declared, HashSet<string>? textMaps, ReferencedTexts texts, Issues issues)
+    {
+        foreach (var scalar in YamlValues.Walk(document.Root, FileRole.Variables).Where(s => s.Role == ScalarRole.Template))
+        {
+            var where = $"text map '{scalar.Owner}'";
+            var value = scalar.Node.Value ?? "";
+            Check(value, $"'{value}'", message => issues.Add(new CheckIssue(document.File, (int)scalar.Node.Start.Line, $"{where}: {message}")));
+            foreach (var key in ModuleScanner.RestextReference().Matches(value).Select(m => m.Groups[1].Value).Distinct(StringComparer.Ordinal))
+            {
+                foreach (var text in texts.Of(key))
+                {
+                    var (file, line) = text.Entry is { } entry ? (entry.File, entry.Line) : (document.File, (int)scalar.Node.Start.Line);
+                    Check(text.Text, $"{key}'s {text.Locale} text{(text.PackId is null ? "" : $" (from {text.PackId})")}",
+                        message => issues.Add(new CheckIssue(file, line, $"{where}: {message}")));
+                }
+            }
+        }
+
+        void Check(string text, string what, Action<string> report)
+        {
+            try
+            {
+                foreach (var problem in Problems(what, ValueNames.InTemplate(text), ValueNames.TextMapsInTemplate(text), textMaps, declared.Contains,
+                    "isn't a declared session variable. A text map's text reads only session variables and other text maps, never a let or loop variable."))
+                {
+                    report(problem);
+                }
+            }
+            catch (ExprParseException ex)
+            {
+                report($"A placeholder in {what} doesn't parse: {ex.Message}");
+            }
+        }
+    }
+
+    // What's wrong with the names a value reads as variables, and with those it reads as text maps. When a
+    // declaration is invalid the text maps aren't known, so nothing is said about them.
+    private static IEnumerable<string> Problems(
+        string where, IEnumerable<NameAt> variables, IEnumerable<NameAt> read, HashSet<string>? textMaps, Func<string, bool> inScope, string outOfScope)
+    {
+        foreach (var name in variables.Select(n => n.Name).Where(n => !inScope(n)))
+        {
+            yield return textMaps?.Contains(name) == true
+                ? $"'{name}' in {where} is a text map, which is read with a key in double brackets: {name}[[key]]."
+                : $"'{name}' in {where} {outOfScope}";
+        }
+
+        foreach (var name in read.Select(n => n.Name).Where(n => textMaps?.Contains(n) == false))
+        {
+            yield return inScope(name)
+                ? $"'{name}' in {where} isn't a text map. An array or a map is read with single brackets: {name}[key]."
+                : $"'{name}' in {where} isn't a declared text map.";
         }
     }
 
@@ -114,7 +176,7 @@ public sealed class UndeclaredVariableCheck : IModuleCheck
     private static YamlNode? Child(YamlMappingNode map, string key) =>
         map.Children.TryGetValue(new YamlScalarNode(key), out var value) ? value : null;
 
-    private sealed class DocumentWalker(ModuleDocument document, HashSet<string> declared, ReferencedTexts texts, Issues issues)
+    private sealed class DocumentWalker(ModuleDocument document, HashSet<string> declared, HashSet<string>? textMaps, ReferencedTexts texts, Issues issues)
         : ScopeWalker<bool>(document.Root)
     {
         private string? Passage => document.Kind == DocumentKind.Passage ? document.Id : null;
@@ -162,10 +224,11 @@ public sealed class UndeclaredVariableCheck : IModuleCheck
                 var names = ModuleScanner.NamesIn(ScalarRole.VariableName, target);
                 if (names is [var written, ..] && !declared.Contains(written.Name))
                 {
-                    Report(variable, $"The {type} sets '{written.Name}', which isn't a declared session variable.");
+                    Report(variable, $"The {type} sets '{written.Name}', which " +
+                        (textMaps?.Contains(written.Name) == true ? "is a text map, so nothing can be assigned to it." : "isn't a declared session variable."));
                 }
 
-                ReportOutOfScope("var", variable, names.Skip(1));
+                ReportOutOfScope("var", variable, names.Skip(1), ModuleScanner.TextMapsIn(ScalarRole.VariableName, target));
             }
             catch (ExprParseException ex)
             {
@@ -196,7 +259,7 @@ public sealed class UndeclaredVariableCheck : IModuleCheck
 
             try
             {
-                ReportOutOfScope(field!, scalar, ModuleScanner.NamesIn(role, value));
+                ReportOutOfScope(field!, scalar, ModuleScanner.NamesIn(role, value), ModuleScanner.TextMapsIn(role, value));
             }
             catch (ExprParseException ex)
             {
@@ -211,11 +274,11 @@ public sealed class UndeclaredVariableCheck : IModuleCheck
             return true;
         }
 
-        private void ReportOutOfScope(string field, YamlScalarNode scalar, IEnumerable<NameAt> names)
+        private void ReportOutOfScope(string field, YamlScalarNode scalar, IEnumerable<NameAt> names, IEnumerable<NameAt> read)
         {
-            foreach (var name in names.Select(n => n.Name).Where(n => !InScope(n)))
+            foreach (var problem in Problems(field, names, read, textMaps, InScope, "isn't a declared session variable, or a let or loop variable in scope here."))
             {
-                Report(scalar, $"'{name}' in {field} isn't a declared session variable, or a let or loop variable in scope here.");
+                Report(scalar, problem);
             }
         }
 
@@ -232,9 +295,11 @@ public sealed class UndeclaredVariableCheck : IModuleCheck
                     : message => Report(reference, message);
                 try
                 {
-                    foreach (var name in ValueNames.InTemplate(text.Text).Select(n => n.Name).Where(n => !InScope(n)))
+                    var where = $"{key}'s {text.Locale} text{source}";
+                    foreach (var problem in Problems(where, ValueNames.InTemplate(text.Text), ValueNames.TextMapsInTemplate(text.Text), textMaps, InScope,
+                        $"isn't a declared session variable, or a let or loop variable in scope where {Where} uses it."))
                     {
-                        report($"'{name}' in {key}'s {text.Locale} text{source} isn't a declared session variable, or a let or loop variable in scope where {Where} uses it.");
+                        report(problem);
                     }
                 }
                 catch (ExprParseException ex)

@@ -1,3 +1,4 @@
+using Masterwork.ModuleFormat;
 using YamlDotNet.RepresentationModel;
 
 namespace Masterwork.Authoring.Names;
@@ -35,6 +36,12 @@ internal enum ScalarRole
     /// <summary>A mapping key that declares a record type's field, under its <c>fields:</c>.</summary>
     FieldDeclaration,
 
+    /// <summary>A mapping key that declares a text map, under <c>textMaps:</c> in a variables file.</summary>
+    TextMapDeclaration,
+
+    /// <summary>A word of a choice type in a variables file: one of its <c>values:</c>, a <c>default:</c>, or a key of a text map.</summary>
+    ChoiceValue,
+
     /// <summary>Display text, whose <c>{…}</c> placeholders are expressions.</summary>
     Template,
 }
@@ -42,7 +49,7 @@ internal enum ScalarRole
 /// <summary>A YAML scalar and what it holds.</summary>
 internal readonly record struct ClassifiedScalar(YamlScalarNode Node, ScalarRole Role)
 {
-    /// <summary>For a <see cref="ScalarRole.FieldDeclaration"/>, the type the field belongs to.</summary>
+    /// <summary>For a <see cref="ScalarRole.FieldDeclaration"/> or <see cref="ScalarRole.ChoiceValue"/>, the type it belongs to; for a text map's text, the text map.</summary>
     public string? Owner { get; init; }
 
     /// <summary>In a passage, the field it's the value of.</summary>
@@ -75,6 +82,7 @@ internal static class YamlValues
         {
             ("variables", YamlMappingNode declarations) => Declarations(declarations, ScalarRole.Declaration),
             ("types", YamlMappingNode types) => Types(types),
+            ("textMaps", YamlMappingNode textMaps) => TextMaps(textMaps),
             _ => All(value, ScalarRole.Opaque),
         }),
         FileRole.Manifest => Fields(root, (field, value) => field switch
@@ -87,8 +95,8 @@ internal static class YamlValues
         _ => All(root, ScalarRole.Opaque),
     };
 
-    /// <summary>Whether a value of this role can hold a variable name.</summary>
-    public static bool HoldsNames(ScalarRole role) => role is ScalarRole.VariableName or ScalarRole.Declaration or ScalarRole.Expression or ScalarRole.WrappedExpression or ScalarRole.Template;
+    /// <summary>Whether a value of this role can hold the name of a variable or text map.</summary>
+    public static bool HoldsNames(ScalarRole role) => role is ScalarRole.VariableName or ScalarRole.Declaration or ScalarRole.TextMapDeclaration or ScalarRole.Expression or ScalarRole.WrappedExpression or ScalarRole.Template;
 
     private static IEnumerable<ClassifiedScalar> Passage(YamlNode node, string? field, bool isWord = false)
     {
@@ -139,12 +147,41 @@ internal static class YamlValues
     private static IEnumerable<ClassifiedScalar> Declarations(YamlMappingNode declarations, ScalarRole role, string? owner = null) =>
         declarations.Children.SelectMany(kv => Name(kv.Key, role, owner).Concat(kv.Value is YamlScalarNode type
             ? [new ClassifiedScalar(type, ScalarRole.TypeName)]
-            : Fields(kv.Value, (field, value) => All(value, TypeFields.Contains(field) ? ScalarRole.TypeName : ScalarRole.Opaque).Select(s => s with { IsWord = field == "default" && s.Role == ScalarRole.Opaque }))));
+            : Fields(kv.Value, (field, value) => field switch
+            {
+                _ when TypeFields.Contains(field) => All(value, ScalarRole.TypeName),
+                "default" when ItemType(kv.Value) is { } type => All(value, ScalarRole.ChoiceValue).Select(s => s with { IsWord = true, Owner = type }),
+                _ => All(value, ScalarRole.Opaque).Select(s => s with { IsWord = field == "default" && s.Role == ScalarRole.Opaque }),
+            })));
+
+    // The declared type of the words in a declaration's default: its own, or its items'. Null for a built-in one.
+    private static string? ItemType(YamlNode declaration) =>
+        declaration is YamlMappingNode map && (Text(map, "itemType") ?? Text(map, "type")) is { } type && !VarKindText.TryParse(type, out _) ? type : null;
+
+    private static string? Text(YamlMappingNode map, string field) =>
+        map.Children.TryGetValue(new YamlScalarNode(field), out var value) ? (value as YamlScalarNode)?.Value : null;
 
     private static IEnumerable<ClassifiedScalar> Types(YamlMappingNode types) =>
-        types.Children.SelectMany(kv => Name(kv.Key, ScalarRole.TypeName).Concat(Fields(kv.Value, (field, value) => field == "fields" && value is YamlMappingNode fields
-            ? Declarations(fields, ScalarRole.FieldDeclaration, (kv.Key as YamlScalarNode)?.Value)
-            : All(value, ScalarRole.Opaque))));
+        types.Children.SelectMany(kv => Name(kv.Key, ScalarRole.TypeName).Concat(Fields(kv.Value, (field, value) => (field, value) switch
+        {
+            ("fields", YamlMappingNode fields) => Declarations(fields, ScalarRole.FieldDeclaration, (kv.Key as YamlScalarNode)?.Value),
+            ("values", YamlSequenceNode values) => All(values, ScalarRole.ChoiceValue).Select(s => s with { Owner = (kv.Key as YamlScalarNode)?.Value }),
+            _ => All(value, ScalarRole.Opaque),
+        })));
+
+    private static IEnumerable<ClassifiedScalar> TextMaps(YamlMappingNode textMaps) =>
+        textMaps.Children.SelectMany(kv => Name(kv.Key, ScalarRole.TextMapDeclaration).Concat(Fields(kv.Value, (field, value) => (field, value) switch
+        {
+            ("keyType", _) => All(value, ScalarRole.TypeName),
+            ("values", YamlMappingNode texts) => texts.Children.SelectMany(t => TextMapKey(t.Key, Text((YamlMappingNode)kv.Value, "keyType"))
+                .Concat(All(t.Value, ScalarRole.Template)).Select(s => s.Role == ScalarRole.Template ? s with { Owner = (kv.Key as YamlScalarNode)?.Value } : s)),
+            ("default", _) => All(value, ScalarRole.Template).Select(s => s with { Owner = (kv.Key as YamlScalarNode)?.Value }),
+            _ => All(value, ScalarRole.Opaque),
+        })));
+
+    private static IEnumerable<ClassifiedScalar> TextMapKey(YamlNode key, string? keyType) =>
+        keyType is null || VarKindText.TryParse(keyType, out _) ? All(key, ScalarRole.Opaque)
+            : All(key, ScalarRole.ChoiceValue).Select(s => s with { Owner = keyType });
 
     private static IEnumerable<ClassifiedScalar> Name(YamlNode key, ScalarRole role, string? owner = null) =>
         key is YamlScalarNode name ? [new ClassifiedScalar(name, role) { Owner = owner }] : [];

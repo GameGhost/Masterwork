@@ -29,7 +29,7 @@ public sealed class VariableTypeMarkerCheck : IModuleCheck
     public IEnumerable<CheckIssue> Run(ModuleCheckContext module, YamlMappingNode options)
     {
         var passageIds = NamingConvention.PassageIds(module);
-        foreach (var declared in NamingConvention.Names(module).Where(n => n.Kind != DeclaredNameKind.Value))
+        foreach (var declared in NamingConvention.Names(module).Where(n => n.Kind is not (DeclaredNameKind.Value or DeclaredNameKind.TextMap)))
         {
             var name = declared.Name;
             if (declared.Kind == DeclaredNameKind.Variable)

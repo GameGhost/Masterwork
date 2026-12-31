@@ -11,6 +11,9 @@ public enum DeletedKind
 
     /// <summary>A variable, whose declaration is deleted.</summary>
     Variable,
+
+    /// <summary>A text map, whose declaration is deleted.</summary>
+    TextMap,
 }
 
 /// <summary>A rename map entry with no new name (<c>Old: ~</c>): what it names is deleted.</summary>
