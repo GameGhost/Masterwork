@@ -49,7 +49,8 @@ the photographic art (`backgrounds/` `manor-combined`, `mountain`, `sky-dome`, `
 `wwwroot/fonts/averia-libre-v16-latin-regular.woff2` are Google Fonts (SIL Open Font License) — an
 unrelated, separately-licensed source, copied here (also via `my-fathers-work-template`, which
 bundles the full family) purely for visual consistency between in-game chrome and the app's own
-shell, not part of the RGS asset exception above.
+shell, not part of the RGS asset exception above. Their licences, with the copyright notices, are beside
+them: `OFL-GermaniaOne.txt` and `OFL-Averia.txt`.
 
 ## Audio assets
 
