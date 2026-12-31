@@ -82,6 +82,10 @@ _Avoid_: term base (that's translation's), dictionary, style guide
 One of a fixed set of words a variable can hold, such as which faction won. It is the same in every language and players never see it: a passage chooses the text to show for it.
 _Avoid_: enum (that's code's), option, key, label
 
+**Text map**:
+The text shown for each value of a choice, a number or a yes/no, declared once for the module. Players never change it and saves never hold it, so it's always in the current text language.
+_Avoid_: text mapping, lookup, map (on its own, that's a variable)
+
 ### Playthrough
 
 **Timeline entry**:
