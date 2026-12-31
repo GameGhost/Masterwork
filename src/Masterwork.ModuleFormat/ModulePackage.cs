@@ -191,7 +191,7 @@ public static partial class ModulePackage
         }
     }
 
-    /// <summary>Zips an extractor-output-shaped directory (passages + <c>_variables.yaml</c> + one or more <c>{locale}.restext</c> files at its root, plus <c>manifest.yaml</c> and an optional <c>assets/</c> folder) into <c>.mwm</c> bytes. Excludes <c>.source/</c> (a module's own copy of the CC BY-NC-SA Cradle source it was extracted from — never distributable), markdown other than a root licence or notice, any <c>*.mwproj</c> project file, any <c>*.mwtest.yaml</c> passage tests, and any <c>*.mwcaptures.yaml</c> list of passages to capture — none belong in a distributable bundle.</summary>
+    /// <summary>Zips an extractor-output-shaped directory (passages + <c>_variables.yaml</c> + one or more <c>{locale}.restext</c> files at its root, plus <c>manifest.yaml</c> and an optional <c>assets/</c> folder) into <c>.mwm</c> bytes. Excludes <c>.source/</c> (a module's own copy of the Cradle source it was extracted from — never distributable), markdown other than a root licence or notice, any <c>*.mwproj</c> project file, any <c>*.mwtest.yaml</c> passage tests, and any <c>*.mwcaptures.yaml</c> list of passages to capture — none belong in a distributable bundle.</summary>
     /// <param name="sourceDirectory">The module's directory.</param>
     /// <param name="includeMarkdown">Whether to pack a markdown file, by its path relative to the module, that would otherwise be left out: what the module's project file includes.</param>
     public static byte[] WriteToBytes(string sourceDirectory, Func<string, bool>? includeMarkdown = null)
