@@ -9,14 +9,14 @@ namespace Masterwork.Authoring.Renames;
 public sealed class RenameMapFormatException(string message) : Exception(message);
 
 /// <summary>
-/// One batch of renames from old restext keys, variables, passage IDs, declared types and their fields to new
-/// names, and of keys, variables and passages to delete (see <c>docs/renames.md</c>). Keys, types and fields are
-/// renamed the same way in every module. A variable or passage is either renamed the same way everywhere or
+/// One batch of renames from old restext keys, variables, passage IDs, declared types, their fields and values, and
+/// text maps to new names, and of keys, variables, passages and text maps to delete (see <c>docs/renames.md</c>). All but
+/// variables and passages are renamed the same way in every module. A variable or passage is either renamed the same way everywhere or
 /// given a new name per module id, never both.
 /// </summary>
 public sealed partial class RenameMap
 {
-    private const string FieldList = "'keys:', 'variables:', 'passages:', 'types:' and 'fields:'";
+    private const string FieldList = "'keys:', 'variables:', 'passages:', 'types:', 'fields:', 'values:' and 'textMaps:'";
 
     private static readonly IReadOnlyDictionary<string, string> NoNames = new Dictionary<string, string>();
     private static readonly IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> NoNested = new Dictionary<string, IReadOnlyDictionary<string, string>>();
@@ -47,6 +47,15 @@ public sealed partial class RenameMap
     /// <summary>Old field name to new for each record type, by the type's old name.</summary>
     public IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> Fields { get; private init; } = NoNested;
 
+    /// <summary>Old value to new for each choice type, by the type's old name.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> Values { get; private init; } = NoNested;
+
+    /// <summary>Old text map name to new, in every module.</summary>
+    public IReadOnlyDictionary<string, string> TextMaps { get; private init; } = NoNames;
+
+    /// <summary>Whether the map renames anything that's told apart by the declared types: types, fields or values.</summary>
+    internal bool NeedsTypes => Types.Count + Fields.Count + Values.Count > 0;
+
     /// <summary>The names the map deletes.</summary>
     public IReadOnlyList<DeletedName> Deletions { get; private init; } = [];
 
@@ -55,6 +64,9 @@ public sealed partial class RenameMap
 
     /// <summary>The new name of a field of the type <paramref name="type"/>, given by its old name.</summary>
     internal string Field(string type, string field) => Fields.TryGetValue(type, out var fields) ? fields.GetValueOrDefault(field, field) : field;
+
+    /// <summary>The new form of a value of the choice type <paramref name="type"/>, given by its old name.</summary>
+    internal string Value(string type, string value) => Values.TryGetValue(type, out var values) ? values.GetValueOrDefault(value, value) : value;
 
     /// <summary>Reads the map file at <paramref name="path"/>.</summary>
     /// <exception cref="RenameMapFormatException">The file isn't shaped like a rename map.</exception>
@@ -99,14 +111,16 @@ public sealed partial class RenameMap
 
         var keys = Empty();
         var types = Empty();
+        var textMaps = Empty();
         var variables = new ScopedNames(DeletedKind.Variable);
         var passages = new ScopedNames(DeletedKind.Passage);
         var fields = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
+        var values = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
         var deletions = new List<DeletedName>();
         foreach (var (fieldNode, value) in root.Children)
         {
             var field = Scalar(fieldNode, source);
-            if (field is not ("keys" or "variables" or "passages" or "types" or "fields"))
+            if (field is not ("keys" or "variables" or "passages" or "types" or "fields" or "values" or "textMaps"))
             {
                 throw new RenameMapFormatException($"{source}:{fieldNode.Start.Line}: unknown field '{field}'; a rename map has {FieldList}.");
             }
@@ -130,6 +144,13 @@ public sealed partial class RenameMap
                     continue;
                 }
 
+                if (field == "values")
+                {
+                    var (choice, word) = ValueName(oldNode, source);
+                    Entry(values, choice)[word] = Name(newNode, source);
+                    continue;
+                }
+
                 // A passage ID written before the naming convention can hold anything, such as a space.
                 var old = field == "passages" ? Scalar(oldNode, source) : Name(oldNode, source);
                 switch (field, newNode)
@@ -139,6 +160,12 @@ public sealed partial class RenameMap
                         break;
                     case ("keys", YamlScalarNode):
                         keys[old] = Name(newNode, source);
+                        break;
+                    case ("textMaps", YamlScalarNode) when IsNull(newNode):
+                        deletions.Add(new DeletedName(DeletedKind.TextMap, old, ModuleId: null));
+                        break;
+                    case ("textMaps", YamlScalarNode):
+                        textMaps[old] = Name(newNode, source);
                         break;
                     case ("types", YamlScalarNode):
                         types[old] = Name(newNode, source);
@@ -166,6 +193,8 @@ public sealed partial class RenameMap
             ModulePassages = Nested(passages.PerModule),
             Types = types,
             Fields = Nested(fields),
+            Values = Nested(values),
+            TextMaps = textMaps,
             Deletions = deletions,
         };
     }
@@ -207,6 +236,8 @@ public sealed partial class RenameMap
             ModulePassages = SwapNested(ModulePassages),
             Types = Swap(Types),
             Fields = Fields.ToDictionary(kv => Type(kv.Key), kv => (IReadOnlyDictionary<string, string>)Swap(kv.Value), StringComparer.Ordinal),
+            Values = Values.ToDictionary(kv => Type(kv.Key), kv => (IReadOnlyDictionary<string, string>)Swap(kv.Value), StringComparer.Ordinal),
+            TextMaps = Swap(TextMaps),
         };
     }
 
@@ -225,6 +256,13 @@ public sealed partial class RenameMap
             problems.AddRange(SharedNewNames(fields, $"fields of {type}"));
         }
 
+        foreach (var (type, values) in Values)
+        {
+            problems.AddRange(SharedNewNames(values, $"values of {type}"));
+            problems.AddRange(values.Keys.Where(Keys.ContainsKey).Select(v => $"'{v}' is both a key and a value of '{type}', and a key is replaced as a whole token everywhere."));
+        }
+
+        problems.AddRange(SharedNewNames(TextMaps, "textMaps"));
         problems.AddRange(Types.SelectMany(t => new[] { t.Key, t.Value }).Where(n => VarKindText.TryParse(n, out _)).Distinct(StringComparer.Ordinal)
             .Select(n => $"'{n}' is a built-in type, whose name can't change or be given to another."));
         problems.AddRange(SharedNewNames(Variables, ModuleVariables, "variables"));
@@ -354,6 +392,16 @@ public sealed partial class RenameMap
         return name.Split('.') is [var type, var field] && NamePattern().IsMatch(type) && NamePattern().IsMatch(field)
             ? (type, field)
             : throw new RenameMapFormatException($"{source}:{node.Start.Line}: '{name}' isn't a field's name, which is given as type.field.");
+    }
+
+    // A choice's old value, given with its type's name: season.spring. A value written before the naming convention can
+    // hold anything, such as a space.
+    private static (string Type, string Value) ValueName(YamlNode node, string source)
+    {
+        var name = Scalar(node, source);
+        return name.Split('.', 2) is [var type, { Length: > 0 } value] && NamePattern().IsMatch(type)
+            ? (type, value)
+            : throw new RenameMapFormatException($"{source}:{node.Start.Line}: '{name}' isn't a choice's value, which is given as type.value.");
     }
 
     private static Dictionary<string, string> Entry(Dictionary<string, Dictionary<string, string>> map, string key)

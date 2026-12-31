@@ -16,4 +16,10 @@ public interface IRestextResolver
     /// <param name="locale">Locale dictionary from <see cref="IRestextFile.Parse"/>.</param>
     /// <param name="warnings">Collector for missing-key warnings. Pass <see langword="null"/> to discard them.</param>
     LayoutChromeDoc ResolveLayoutChrome(LayoutChromeDoc chrome, IReadOnlyDictionary<string, string> locale, ModuleWarnings? warnings = null);
+
+    /// <summary>Returns a copy of <paramref name="textMap"/> with every restext reference in its texts resolved.</summary>
+    /// <param name="textMap">The text map to resolve.</param>
+    /// <param name="locale">Locale dictionary from <see cref="IRestextFile.Parse"/>.</param>
+    /// <param name="warnings">Collector for missing-key warnings. Pass <see langword="null"/> to discard them.</param>
+    TextMapDef ResolveTextMap(TextMapDef textMap, IReadOnlyDictionary<string, string> locale, ModuleWarnings? warnings = null);
 }

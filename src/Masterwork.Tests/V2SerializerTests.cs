@@ -12,11 +12,11 @@ public class V2SerializerTests
         (Dictionary<string, object?>)((List<Dictionary<string, object?>>)passageDict["nodes"]!)[0];
 
     [Fact]
-    public void Format_IsMws04()
+    public void Format_IsTheCurrentVersion()
     {
         var passage = new MwsPassage { PassageId = "P1" };
         var d = V2Serializer.ToDict(passage);
-        Assert.Equal("mws/0.6", d["format"]);
+        Assert.Equal("mws/0.7", d["format"]);
     }
 
     [Fact]

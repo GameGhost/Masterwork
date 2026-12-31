@@ -138,7 +138,7 @@ public sealed class ModuleLoader : IModuleLoader
             variableYamls.Insert(0, variablesYaml);
         }
 
-        var variables = _variableManifest.Parse(variableYamls, warnings);
+        var declarations = _variableManifest.Parse(variableYamls, warnings);
 
         IReadOnlyDictionary<string, string> locale = restextText is null
             ? new Dictionary<string, string>()
@@ -273,7 +273,10 @@ public sealed class ModuleLoader : IModuleLoader
         return new LoadedModule
         {
             Passages = passages,
-            Variables = variables,
+            Variables = declarations.Variables,
+            TextMaps = declarations.TextMaps.Values
+                .Select(m => _restextResolver.ResolveTextMap(m, locale, warnings))
+                .ToDictionary(m => m.Name, StringComparer.Ordinal),
             Locale = locale,
             Warnings = warnings,
             StartPassageId = startPassageId,

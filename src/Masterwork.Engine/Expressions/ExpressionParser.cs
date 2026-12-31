@@ -55,6 +55,7 @@ public sealed class ExpressionParser : IExpressionParser
 
         private ExpressionToken Current => tokens[_pos];
         private bool IsPunct(string text) => Current.Kind == ExpressionTokenKind.Punctuation && Current.Text == text;
+        private bool IsDoubleBracket => IsPunct("[") && tokens[_pos + 1] is { Kind: ExpressionTokenKind.Punctuation, Text: "[" };
         private bool IsIdent(string text) => Current.Kind == ExpressionTokenKind.Identifier && Current.Text == text;
 
         private ExpressionToken Advance() => tokens[_pos++];
@@ -198,6 +199,10 @@ public sealed class ExpressionParser : IExpressionParser
                         expr = positions.Add(new Expr.PropertyAccess(expr, name), nameToken);
                     }
                 }
+                else if (IsDoubleBracket)
+                {
+                    throw new ExprParseException("'[[ ]]' reads a text map, so it must come right after the text map's name");
+                }
                 else if (IsPunct("["))
                 {
                     Advance();
@@ -309,6 +314,11 @@ public sealed class ExpressionParser : IExpressionParser
                         return new Expr.FunctionCall(tok.Text, ParseArgList());
                     }
 
+                    if (IsDoubleBracket)
+                    {
+                        return ParseTextMapRead(tok);
+                    }
+
                     return positions.Add(new Expr.VarRef(tok.Text), tok);
                 case ExpressionTokenKind.Punctuation when tok.Text == "(":
                     Advance();
@@ -322,6 +332,17 @@ public sealed class ExpressionParser : IExpressionParser
                 default:
                     throw new ExprParseException($"Unexpected token '{tok.Text}'");
             }
+        }
+
+        // The key may end in a bracket of its own, as in X[[players[0]]], which its own expression takes first.
+        private Expr.TextMapRead ParseTextMapRead(ExpressionToken name)
+        {
+            Expect("[");
+            Expect("[");
+            var key = ParseTernary();
+            Expect("]");
+            Expect("]");
+            return positions.Add(new Expr.TextMapRead(name.Text, key), name);
         }
 
         private Expr ParseArrayLiteral()

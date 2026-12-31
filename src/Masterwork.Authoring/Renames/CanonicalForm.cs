@@ -24,9 +24,12 @@ internal sealed class CanonicalForm
     // expression belongs to isn't known here, so any of the map's renames of its name counts as the same.
     private readonly IReadOnlyDictionary<string, string> _anyField;
 
+    // The same for the values of choices.
+    private readonly IReadOnlyDictionary<string, string> _anyValue;
+
     private CanonicalForm(
         IReadOnlyDictionary<string, string> variables, IReadOnlyDictionary<string, string> keys, IReadOnlyDictionary<string, string> passages,
-        IReadOnlyDictionary<string, string> fileNames, RenameMap? map, IReadOnlyDictionary<string, string> anyField)
+        IReadOnlyDictionary<string, string> fileNames, RenameMap? map, IReadOnlyDictionary<string, string> anyField, IReadOnlyDictionary<string, string> anyValue)
     {
         _variables = variables;
         _keys = keys;
@@ -34,6 +37,7 @@ internal sealed class CanonicalForm
         _fileNames = fileNames;
         _map = map;
         _anyField = anyField;
+        _anyValue = anyValue;
     }
 
     /// <summary>The form for a module before <paramref name="map"/>: old names print as their new ones.</summary>
@@ -41,15 +45,15 @@ internal sealed class CanonicalForm
     /// <param name="moduleId">The module.</param>
     /// <param name="fileNames">The new name of each file the map moves, by its old one.</param>
     public static CanonicalForm Before(RenameMap map, string moduleId, IReadOnlyDictionary<string, string> fileNames) =>
-        new(map.VariablesFor(moduleId), map.Keys, map.PassagesFor(moduleId), fileNames, map, AnyField(map));
+        new(map.VariablesFor(moduleId), map.Keys, map.PassagesFor(moduleId), fileNames, map, Any(map.Fields), Any(map.Values));
 
     /// <summary>The form for a module after <paramref name="map"/>: names print as they are.</summary>
-    public static CanonicalForm After(RenameMap map) => new(NoNames, NoNames, NoNames, NoNames, null, AnyField(map));
+    public static CanonicalForm After(RenameMap map) => new(NoNames, NoNames, NoNames, NoNames, null, Any(map.Fields), Any(map.Values));
 
-    private static Dictionary<string, string> AnyField(RenameMap map)
+    private static Dictionary<string, string> Any(IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> renames)
     {
         var same = new Dictionary<string, string>(StringComparer.Ordinal);
-        foreach (var (old, name) in map.Fields.Values.SelectMany(f => f))
+        foreach (var (old, name) in renames.Values.SelectMany(r => r))
         {
             var (first, second) = (same.GetValueOrDefault(old, old), same.GetValueOrDefault(name, name));
             foreach (var member in same.Where(s => s.Value == second).Select(s => s.Key).ToList())
@@ -69,7 +73,9 @@ internal sealed class CanonicalForm
     public string Scalar(ClassifiedScalar scalar, ScalarRole role)
     {
         var value = scalar.Node.Value ?? "";
-        return role == ScalarRole.PassageId || scalar.IsWord && _passages.ContainsKey(value) ? Passage(value) : Scalar(role, value, scalar.Owner);
+        return role == ScalarRole.PassageId || scalar.IsWord && _passages.ContainsKey(value) ? Passage(value)
+            : role == ScalarRole.ChoiceValue || (scalar.IsWord && role != ScalarRole.Pattern && _anyValue.ContainsKey(value)) ? Text(Value(value))
+            : Scalar(role, value, scalar.Owner);
     }
 
     private string Scalar(ScalarRole role, string value, string? owner) => role switch
@@ -77,7 +83,8 @@ internal sealed class CanonicalForm
         ScalarRole.VariableName when ModuleScanner.IsPath(value) => Expression(value),
         ScalarRole.TypeName => _map?.Type(value) ?? value,
         ScalarRole.FieldDeclaration => _map?.Field(owner!, value) ?? value,
-        ScalarRole.Pattern => Text(FieldPattern(value)),
+        ScalarRole.TextMapDeclaration => TextMap(value),
+        ScalarRole.Pattern => Text(Pattern(value)),
         ScalarRole.VariableName or ScalarRole.Declaration => Variable(value),
         ScalarRole.Expression => Expression(value),
         ScalarRole.WrappedExpression => "${" + Expression(value[2..^1]) + "}",
@@ -133,12 +140,24 @@ internal sealed class CanonicalForm
 
     private string Field(string name) => _anyField.GetValueOrDefault(name, name);
 
-    // A pattern on a field starts with its name and a colon.
-    private string FieldPattern(string pattern)
+    private string Value(string word) => _anyValue.GetValueOrDefault(word, word);
+
+    private string TextMap(string name) => _map?.TextMaps.GetValueOrDefault(name, name) ?? name;
+
+    // A pattern on a field starts with its name and a colon. What it's compared with may be a choice's value.
+    private string Pattern(string pattern)
     {
         var colon = pattern.IndexOf(':');
         var name = colon < 0 ? "" : pattern[..colon].Trim();
-        return _anyField.ContainsKey(name) ? Field(name) + pattern[colon..] : pattern;
+        if (_anyField.ContainsKey(name))
+        {
+            pattern = Field(name) + pattern[colon..];
+        }
+
+        var start = Math.Max(pattern.LastIndexOfAny([':', '=']) + 1, 0);
+        var word = pattern[start..].Trim();
+        var bare = word is ['"', .. var inner, '"'] ? inner : word;
+        return _anyValue.ContainsKey(bare) ? pattern[..start] + pattern[start..].Replace(bare, Value(bare)) : pattern;
     }
 
     // An argument whose text names a field: the same shapes the field uses are read from.
@@ -153,9 +172,10 @@ internal sealed class CanonicalForm
     private string Print(Expr expr) => expr switch
     {
         Expr.IntLiteral n => n.Value.ToString(System.Globalization.CultureInfo.InvariantCulture),
-        Expr.StringLiteral s => "Str(" + (_passages.TryGetValue(s.Value, out var passage) ? passage : Template(s.Value)) + ")",
+        Expr.StringLiteral s => "Str(" + (_passages.TryGetValue(s.Value, out var passage) ? passage : Template(Value(s.Value))) + ")",
         Expr.BoolLiteral b => b.Value ? "true" : "false",
         Expr.VarRef v => "Var(" + Variable(v.Name) + ")",
+        Expr.TextMapRead t => "TextMap(" + TextMap(t.Name) + ", " + Print(t.Key) + ")",
         Expr.PropertyAccess p => Print(p.Target) + "." + Field(p.Property),
         Expr.IndexAccess ix => Print(ix.Target) + "[" + Print(ix.Arg) + "]",
         Expr.Unary u => "(" + u.Op + Print(u.Operand) + ")",
@@ -165,7 +185,7 @@ internal sealed class CanonicalForm
         Expr.MethodCall { Method: "shuffled" } m => Print(m.Target) + ".shuffled(" + string.Join(", ", m.Args.Select(SeedKey)) + ")",
         Expr.FunctionCall { Name: "rand_between", Args: [var min, var max, var seed] } => "rand_between(" + Print(min) + ", " + Print(max) + ", " + SeedKey(seed) + ")",
         // Two methods take a string that names a field.
-        Expr.MethodCall { Method: "countif", Args: [var pattern] } m => Print(m.Target) + ".countif(" + Naming(pattern, p => _passages.GetValueOrDefault(p) ?? FieldPattern(p)) + ")",
+        Expr.MethodCall { Method: "countif", Args: [var pattern] } m => Print(m.Target) + ".countif(" + Naming(pattern, p => _passages.GetValueOrDefault(p) ?? Pattern(p)) + ")",
         Expr.MethodCall { Method: "toSorted", Args: [var order, var field] } m => Print(m.Target) + ".toSorted(" + Print(order) + ", " + Naming(field, Field) + ")",
         Expr.MethodCall m => Print(m.Target) + "." + m.Method + "(" + string.Join(", ", m.Args.Select(Print)) + ")",
         Expr.FunctionCall f => f.Name + "(" + string.Join(", ", f.Args.Select(Print)) + ")",
@@ -180,7 +200,7 @@ internal sealed class CanonicalForm
     };
 
     private string SeedKey(Expr seed) =>
-        _passages.Count == 0 ? Print(seed) : new CanonicalForm(_variables, _keys, NoNames, _fileNames, _map, _anyField).Print(seed);
+        _passages.Count == 0 ? Print(seed) : new CanonicalForm(_variables, _keys, NoNames, _fileNames, _map, _anyField, _anyValue).Print(seed);
 
     private string Print(IndexArg arg) => arg switch
     {

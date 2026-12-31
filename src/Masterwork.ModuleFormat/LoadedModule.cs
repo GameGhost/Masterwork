@@ -20,6 +20,9 @@ public sealed record LoadedModule
     /// <summary>Session and standard variable definitions, keyed by name.</summary>
     public required IReadOnlyDictionary<string, VarDef> Variables { get; init; }
 
+    /// <summary>The text maps by name, their texts in the language the module was loaded in.</summary>
+    public IReadOnlyDictionary<string, TextMapDef> TextMaps { get; init; } = new Dictionary<string, TextMapDef>();
+
     /// <summary>The <c>en-US.restext</c> locale dictionary, keyed by restext key.</summary>
     public required IReadOnlyDictionary<string, string> Locale { get; init; }
 

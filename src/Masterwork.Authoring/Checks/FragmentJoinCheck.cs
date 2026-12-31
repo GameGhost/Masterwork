@@ -25,7 +25,7 @@ public sealed class FragmentJoinCheck : IModuleCheck
     /// <inheritdoc/>
     public IEnumerable<CheckIssue> Run(ModuleCheckContext module, YamlMappingNode options)
     {
-        var declared = module.Variables ?? new Dictionary<string, VarDef>();
+        var declared = module.Declarations ?? ModuleDeclarations.Empty;
         var texts = new ReferencedTexts(module);
         var locales = module.Restext.Keys.DefaultIfEmpty(module.DefaultLocale)
             .OrderBy(l => l == module.DefaultLocale ? 0 : 1).ThenBy(l => l, StringComparer.Ordinal).ToList();
@@ -49,7 +49,7 @@ public sealed class FragmentJoinCheck : IModuleCheck
     }
 
     private static List<BrokenJoin> BrokenJoins(
-        YamlMappingNode root, string locale, IReadOnlyDictionary<string, VarDef> declared, ReferencedTexts texts, Func<string, IReadOnlySet<string>?> setBy)
+        YamlMappingNode root, string locale, ModuleDeclarations declared, ReferencedTexts texts, Func<string, IReadOnlySet<string>?> setBy)
     {
         string? Restext(string key) => texts.Of(key).FirstOrDefault(t => t.Locale == locale)?.Text;
 

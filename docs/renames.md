@@ -1,7 +1,7 @@
 # Renames
 
-`Masterwork.ModulePacker rename` changes the names of passages, variables, restext keys, declared types and
-their fields across modules, and deletes passages, variables and keys that nothing uses. It reads a **rename
+`Masterwork.ModulePacker rename` changes the names of passages, variables, restext keys, declared types, their
+fields and values, and text maps across modules, and deletes passages, variables, keys and text maps that nothing uses. It reads a **rename
 map** of old names to new ones, edits every module file in place, and checks the result against the modules as they were before writing anything. The work is done by the
 `Masterwork.Authoring` library, which plans a rename without touching disk. A future editor's
 "rename" refactor would be a one-entry map shown as a preview.
@@ -45,16 +45,23 @@ types:
   townsfolk: villager
 fields:
   townsfolk.name: fullName          # type.field, the type by its old name
+values:
+  faction.rebels: separatists       # type.value, the type by its old name
+textMaps:
+  SideName: FactionName
+  OldName: ~                        # deleted
 ```
 
-- `keys:`, `variables:`, `passages:`, `types:` and `fields:` map old names to new. All are
+- `keys:`, `variables:`, `passages:`, `types:`, `fields:`, `values:` and `textMaps:` map old names to new. All are
   optional. A trailing comment on an entry is ignored.
-- A key, type or field is renamed the same way in every module. A variable or passage is either **flat** (renamed
+- A key, type, field, value or text map is renamed the same way in every module. A variable or passage is either **flat** (renamed
   the same way everywhere) or **per-module**, mapping each module id (the manifest's `id`) to its new name. Never
   both.
-- An old passage ID can hold anything, such as a space. A new one is a name like any other: ASCII letters, digits
+- An old passage ID or value can hold anything, such as a space. A new one is a name like any other: ASCII letters, digits
   and `_`, not starting with a digit.
-- **`Old: ~` deletes** a key, variable or passage (see [Deletions](#deletions)). In a per-module entry, `~` deletes
+- Only the values of a declared type can be renamed. A choice declared inline on one variable has no type name to
+  give them by.
+- **`Old: ~` deletes** a key, variable, passage or text map (see [Deletions](#deletions)). In a per-module entry, `~` deletes
   it from that module only.
 - A passage's keys and its `_next` variables are never worked out from its ID. List each one in the same map.
 - Seed keys can't be renamed with a map: a new seed key changes what is drawn, so it isn't a mechanical change.
@@ -63,7 +70,7 @@ A map is **rejected**, with a report and nothing written, if:
 
 - two old names get the same new name within a module (flat entries apply to every module);
 - a new name is a name the module already uses and the map doesn't rename away (variables and lets
-  together; keys, types and each type's fields separately); a swap (`a: b` and `b: a`) is fine, and so is
+  together; keys, types, text maps, and each type's fields and values separately); a swap (`a: b` and `b: a`) is fine, and so is
   a variable named like a passage ID;
 - a variable starting with `_` is renamed, except the generated `_rnd_`/`_rpl_` lets, which must
   keep their prefix;
@@ -73,10 +80,13 @@ A map is **rejected**, with a report and nothing written, if:
 - an old passage ID that's used as text outside a target is also a declared choice value;
 - two passages, or a passage and another file, would get the same file name, upper and lower case counted as the same;
 - a name to delete is still used, or a passage to delete has a note beside it;
+- a text map and a variable or let would have the same name, ignoring case;
+- a value's new name is a passage's ID;
 - a type would take or change a built-in type's name;
-- it has `types:` or `fields:`, and a module's declarations are invalid, one place reads the same field of
-  two types that get different names, or a name can't be found in the file as written;
-- an old key is also a variable, passage, type or field name in a module (a key is replaced as a whole token
+- it has `types:`, `fields:` or `values:`, and a module's declarations are invalid, one place names the same field
+  or value of two types that get different names, or a name can't be found in the file as written;
+- values of one type are stored in or compared with another's, and a word both have would get different names;
+- an old key is also a variable, passage, type, field, value or text map name in a module (a key is replaced as a whole token
   everywhere, so it would rename the variable too).
 
 A map is read both ways, so within a module each old name has one new name and each new name one
@@ -108,16 +118,22 @@ In an expression only identifiers the engine parses as variable references count
 method names, `.property` names, record field names, or `{icon:…}` references. A passage ID that
 shares a variable's name (`target: 'round'`) is left alone.
 
-**Types and fields** are renamed where they're declared, and where a value of the type is used:
+**Text maps** are renamed at their key under `textMaps:`, and wherever one is read, `{SideName[[side]]}`: every place
+in the table above that takes an expression or a placeholder. Their own texts and `default:` are display text, so
+the variables, keys and values in them are renamed too.
+
+**Types, fields and values** are renamed where they're declared, and where a value of the type is used:
 
 | Name | Where |
 |---|---|
-| A type | Its key under `types:`, and any `type`, `itemType` or `keyType` that names it |
+| A type | Its key under `types:`, and any `type`, `itemType` or `keyType` that names it, a text map's included |
 | A field | Its key under the type's `fields:`; `.name` in expressions, placeholders and `var:` paths; a record literal stored in or compared with a value of the type; the field a `match:`, `countif()` or `toSorted()` names |
+| A value | Its entry under the type's `values:`; a `default:` of the type; the keys of a text map keyed by it; a string literal, `match:` or `countif()` pattern stored in, compared with or used as a key of the type; an input option's `value:` |
 
-A field's name alone doesn't say whose field it is, so each expression is read with the declared types,
+A field's or value's name alone doesn't say whose it is, so each expression is read with the declared types,
 following lets and loop variables. `villager.name: fullName` renames `elder.name` when `elder` is a
-`villager`, and leaves another type's `name` alone.
+`villager`, and leaves another type's `name` alone. In the same way, `faction.rebels: separatists` renames
+`"rebels"` where it's compared with a `faction`, and leaves the same word alone elsewhere.
 
 **Passages** are renamed only where a passage is named:
 
@@ -139,7 +155,7 @@ markdown notes. An entry that keeps the ID (`Setup_Intro: Setup_Intro`) renames 
 passage, an `.md` named after the passage's ID or its file, is renamed with it.
 
 **Passage tests** (`*.mwtest.yaml`) and lists of passages to capture (`*.mwcaptures.yaml`) get their restext
-keys and passages renamed, but not the variables, fields and types in them. Change those by hand: a test
+keys and passages renamed, but not the variables, fields, types and choice values in them. Change those by hand: a test
 or capture that names an old one fails.
 
 **Left alone, and reported:**
@@ -149,6 +165,7 @@ or capture that names an old one fails.
 - A field with an old name, read from a value whose type isn't known, such as a bare `record`, is listed.
   So is one named by a `countif()` or `toSorted()` argument that comes from a variable, since its text is
   written somewhere else.
+- Text that equals a choice's old value, but isn't known to be one, is listed.
 - Hand-written comments that mention an old variable name or passage ID are listed, not rewritten, since a word
   like "round" in prose may not mean the variable. The generated restext previews
   (`# ../en-US.restext:108 | "…{tracker}…"`) are copies of restext values, so their placeholders are
@@ -170,6 +187,7 @@ An entry with no new name deletes what it names:
 | `passages:` | The passage's file. A base passage and its override both go. |
 | `keys:` | The key's line in every locale, and in `.source/`'s drafts and common restext, with the `# origin:` line above it. |
 | `variables:` | The declaration. |
+| `textMaps:` | The declaration, with its texts. A key only those texts used can go in the same map. |
 
 **The map is rejected if anything it doesn't delete still uses the name**, and the report lists each use with its
 file and line. Only what the same map deletes is left out of that, so one map deletes a passage together with the
@@ -191,7 +209,8 @@ Each map is checked before anything is written, against the modules as they were
 |---|---|
 | `same-tree` | A value, once the map is applied to its old form, doesn't parse to the same tree as its new form. Every YAML scalar, restext value and draft string is compared, expressions and placeholders through the engine's own parser, independently of the code that made the edits. History files must be unchanged, and any other text file may differ only in keys and the names of moved files. What the map deletes must be gone, and nothing else. |
 | `field-use` | With `types:` or `fields:` in the map, a place names a different field from the one it named before, or the same field of a different type. The tree comparison can't tell two types' fields apart. |
-| `old-name` | An old or deleted name is still used: a variable or passage at any of the sites above, or a key anywhere outside the history files. |
+| `value-use` | With `types:`, `fields:` or `values:` in the map, the same for the values of choices. |
+| `old-name` | An old or deleted name is still used: a variable, text map or passage at any of the sites above, or a key anywhere outside the history files. |
 | `restext-reference` | A `restext://` reference that resolved in every locale before doesn't now. |
 | `locale-keys` | A locale lacks a key another locale has, and didn't before. |
 
@@ -275,7 +294,7 @@ input's variable, a passage's ID, a stored value that equals one, a computed `${
 evaluated until the link is followed), an
 unresolved `restext://` key and an error message. A field is printed back in the state and in paths,
 where the declared types say whose it is, and in an error message when only one renamed field has that
-name. Two variables that print as the same old name,
+name. A choice's value is printed back the same way. Two variables that print as the same old name,
 such as one a rename missed beside the one it renamed, are each shown with their current name:
 `round (now round) = 1`.
 

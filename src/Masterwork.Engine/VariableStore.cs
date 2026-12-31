@@ -15,6 +15,7 @@ public sealed class VariableStore : IStoryEvalContext
     private readonly Dictionary<string, StoryValue> _let = new(StringComparer.Ordinal);
     private readonly SessionPrng _prng;
     private readonly IExpressionEvaluator _evaluator;
+    private readonly IReadOnlyDictionary<string, TextMapDef> _textMaps;
 
     // Session state as of Clone() — only set on a clone (a sandbox), never on a "real" store. Lets
     // CommitChangesTo find what THIS sandbox itself changed, as opposed to what the live store may
@@ -29,10 +30,13 @@ public sealed class VariableStore : IStoryEvalContext
     /// <param name="manifest">Variable declarations used to seed session defaults.</param>
     /// <param name="prng">Seeded PRNG backing <see cref="RandBetween"/>/<see cref="Shuffled"/>.</param>
     /// <param name="evaluator">Evaluator used by <see cref="ExpandTemplate"/>. Defaults to a new <see cref="ExpressionEvaluator"/> if omitted.</param>
-    public VariableStore(IReadOnlyDictionary<string, VarDef> manifest, SessionPrng prng, IExpressionEvaluator? evaluator = null)
+    /// <param name="textMaps">The module's text maps, which expressions read beside the variables. They're never part of the session state.</param>
+    public VariableStore(IReadOnlyDictionary<string, VarDef> manifest, SessionPrng prng, IExpressionEvaluator? evaluator = null,
+        IReadOnlyDictionary<string, TextMapDef>? textMaps = null)
     {
         _prng = prng;
         _evaluator = evaluator ?? new ExpressionEvaluator();
+        _textMaps = textMaps ?? new Dictionary<string, TextMapDef>();
         foreach (var (name, def) in manifest)
         {
             _session[name] = StartingValues.Default(def);
@@ -47,25 +51,51 @@ public sealed class VariableStore : IStoryEvalContext
             return letVal;
         }
 
-        if (_session.TryGetValue(name, out var sessVal))
+        return GetSessionVariable(name);
+    }
+
+    /// <inheritdoc/>
+    public StoryValue GetSessionVariable(string name)
+    {
+        if (_session.TryGetValue(name, out var value))
         {
-            return sessVal;
+            return value;
         }
 
-        throw new StoryEvalException($"Unknown variable '{name}'");
+        throw new StoryEvalException(_textMaps.ContainsKey(name)
+            ? $"'{name}' is a text map, which is read with a key in double brackets: {name}[[key]]"
+            : $"Unknown variable '{name}'");
     }
+
+    /// <inheritdoc/>
+    public TextMapDef? FindTextMap(string name) => _textMaps.GetValueOrDefault(name);
 
     /// <summary>Sets a persistent session variable.</summary>
     public void SetSessionVariable(string name, StoryValue value) => _session[name] = value;
 
     /// <summary>Writes one field, item or entry of a session variable, or the whole variable.</summary>
     /// <exception cref="StoryEvalException">The path names nothing that exists; the message holds the path.</exception>
-    public void Write(VariablePath path, StoryValue value) =>
+    public void Write(VariablePath path, StoryValue value)
+    {
+        RequireNotTextMap(path.Variable);
         _session[path.Variable] = path.WriteTo(_session.GetValueOrDefault(path.Variable), value);
+    }
 
     /// <summary>Checks that <paramref name="path"/> can be written, for reporting a wrong path before anything else about the write fails.</summary>
     /// <exception cref="StoryEvalException">The path names nothing that exists; the message holds the path.</exception>
-    public void RequireExists(VariablePath path) => path.RequireExists(_session.GetValueOrDefault(path.Variable));
+    public void RequireExists(VariablePath path)
+    {
+        RequireNotTextMap(path.Variable);
+        path.RequireExists(_session.GetValueOrDefault(path.Variable));
+    }
+
+    private void RequireNotTextMap(string name)
+    {
+        if (_textMaps.ContainsKey(name))
+        {
+            throw new StoryEvalException($"'{name}' is a text map, so nothing can be assigned to it");
+        }
+    }
 
     /// <summary>Sets a passage-scoped let variable.</summary>
     public void SetLetVariable(string name, StoryValue value) => _let[name] = value;
@@ -134,7 +164,7 @@ public sealed class VariableStore : IStoryEvalContext
     /// </remarks>
     public VariableStore Clone()
     {
-        var clone = new VariableStore(new Dictionary<string, VarDef>(), _prng, _evaluator);
+        var clone = new VariableStore(new Dictionary<string, VarDef>(), _prng, _evaluator, _textMaps);
         var currentState = SessionSnapshot();
         clone.RestoreSession(currentState);
         clone.RestoreLets(_let);

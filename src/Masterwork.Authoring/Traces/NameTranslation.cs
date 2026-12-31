@@ -16,16 +16,15 @@ public sealed partial class NameTranslation
 {
     private const string ChromeActions = "_chrome_";
 
-    private static readonly IReadOnlyDictionary<string, VarDef> NoVariables = new Dictionary<string, VarDef>();
 
     // The maps read backwards, the last first, with the names each gives the module.
     private readonly IReadOnlyList<Step> _steps;
 
     // The maps as they were applied, to follow a recorded name to what it's called now.
     private readonly IReadOnlyList<AppliedMap> _applied;
-    private readonly IReadOnlyDictionary<string, VarDef> _declared;
+    private readonly ModuleDeclarations _declared;
 
-    private NameTranslation(IReadOnlyList<Step> steps, IReadOnlyList<AppliedMap> applied, IReadOnlyDictionary<string, VarDef> declared)
+    private NameTranslation(IReadOnlyList<Step> steps, IReadOnlyList<AppliedMap> applied, ModuleDeclarations declared)
     {
         _steps = steps;
         _applied = applied;
@@ -39,7 +38,7 @@ public sealed partial class NameTranslation
         IReadOnlyDictionary<string, string> Passages, IReadOnlySet<string> DeletedPassages);
 
     /// <summary>No translation: the replayed module uses the recorded names.</summary>
-    public static NameTranslation None { get; } = new([], [], NoVariables);
+    public static NameTranslation None { get; } = new([], [], ModuleDeclarations.Empty);
 
     /// <summary>Current names back to old ones, through <paramref name="maps"/> as applied to module <paramref name="moduleId"/>.</summary>
     /// <param name="maps">The rename maps, in the order they were applied.</param>
@@ -50,13 +49,16 @@ public sealed partial class NameTranslation
             [.. maps.Reverse().Select(m => m.Inverse()).Select(m => new Step(m.VariablesFor(moduleId), m.PassagesFor(moduleId), m))],
             [.. maps.Select(m => new AppliedMap(
                 m.VariablesFor(moduleId), m.DeletedFrom(moduleId, DeletedKind.Variable), m.PassagesFor(moduleId), m.DeletedFrom(moduleId, DeletedKind.Passage)))],
-            NoVariables);
+            ModuleDeclarations.Empty);
 
     /// <summary>This translation for a loaded module, whose declared variables say which type each field is of.</summary>
-    internal NameTranslation For(LoadedModule module) => new(_steps, _applied, module.Variables);
+    internal NameTranslation For(LoadedModule module) => new(_steps, _applied, new ModuleDeclarations(module.Variables, module.TextMaps));
 
     /// <summary>The declared type of variable <paramref name="name"/> in the module replayed, or null when that isn't known.</summary>
-    internal VarDef? TypeOf(string name) => _declared.GetValueOrDefault(name);
+    internal VarDef? TypeOf(string name) => _declared.Variables.GetValueOrDefault(name);
+
+    /// <summary>The declared type of what a path names, or null when that isn't known.</summary>
+    internal VarDef? TypeOf(Masterwork.Engine.VariablePath path) => path.DeclaredType(_declared.Variables);
 
     /// <summary>The recorded name of a field of the declared type <paramref name="type"/>.</summary>
     internal string Field(string type, string field)
@@ -67,6 +69,28 @@ public sealed partial class NameTranslation
         }
 
         return field;
+    }
+
+    /// <summary>The recorded form of a value of the choice type <paramref name="type"/>.</summary>
+    internal string Value(string type, string value)
+    {
+        foreach (var (_, _, map) in _steps)
+        {
+            (type, value) = (map.Type(type), map.Value(type, value));
+        }
+
+        return value;
+    }
+
+    /// <summary>The recorded name of text map <paramref name="name"/>.</summary>
+    internal string TextMap(string name)
+    {
+        foreach (var (_, _, map) in _steps)
+        {
+            name = map.TextMaps.GetValueOrDefault(name, name);
+        }
+
+        return name;
     }
 
     /// <summary>The recorded name of variable <paramref name="name"/>.</summary>
@@ -130,7 +154,7 @@ public sealed partial class NameTranslation
         return key;
     }
 
-    /// <summary>An expression with its variable references, the fields of session variables and the text that equals a passage's ID translated. One that doesn't parse is translated as a message.</summary>
+    /// <summary>An expression with its variable references, the text maps it reads, the fields and choice values of session variables and the text that equals a passage's ID translated. One that doesn't parse is translated as a message.</summary>
     public string InExpression(string expression)
     {
         if (_steps.Count == 0)
@@ -141,7 +165,9 @@ public sealed partial class NameTranslation
         List<(NameAt At, string Name)> names;
         try
         {
-            names = [.. ValueNames.InExpression(expression).Select(n => (n, Variable(n.Name))), .. Fields(expression),
+            names = [.. ValueNames.InExpression(expression).Select(n => (n, Variable(n.Name))),
+                .. ValueNames.TextMapsInExpression(expression).Select(n => (n, TextMap(n.Name))),
+                .. FieldsAndValues(expression),
                 .. ValueNames.WordsInExpression(expression).Select(w => (Word: w, Name: Passage(w.Name))).Where(w => w.Name != w.Word.Name)];
         }
         catch (ExprParseException)
@@ -150,7 +176,7 @@ public sealed partial class NameTranslation
         }
 
         var result = new StringBuilder(expression);
-        foreach (var (at, name) in names.OrderByDescending(n => n.At.Start))
+        foreach (var (at, name) in names.Where(n => n.Name != n.At.Name).DistinctBy(n => n.At.Start).OrderByDescending(n => n.At.Start))
         {
             result.Remove(at.Start, at.Name.Length).Insert(at.Start, name);
         }
@@ -158,12 +184,13 @@ public sealed partial class NameTranslation
         return KeysIn(result.ToString());
     }
 
-    private IEnumerable<(NameAt, string)> Fields(string expression)
+    private IEnumerable<(NameAt, string)> FieldsAndValues(string expression)
     {
         var uses = new FieldUses();
         var typer = new ExpressionTyper(_declared, name => TypeOf(name) is { } type ? [Shape.Of(type)] : null, _ => null, (_, _) => [], uses);
         typer.Expression(expression, new ValueSite((_, _) => { }, i => new SourcePlace("", i)));
-        return uses.All.Where(u => u.Type is not null).DistinctBy(u => u.Place).Select(u => (new NameAt(u.Place.Start, u.Field), Field(u.Type!, u.Field)));
+        return uses.All.Where(u => u.Type is not null).DistinctBy(u => u.Place).Select(u => (new NameAt(u.Place.Start, u.Field), Field(u.Type!, u.Field)))
+            .Concat(uses.Words.Where(w => w.Types.Count > 0).Select(w => (new NameAt(w.Place.Start, w.Word), Value(w.Types.Order(StringComparer.Ordinal).First(), w.Word))));
     }
 
     /// <summary>Text whose placeholders aren't filled yet, with the names in each translated as in an expression.</summary>
@@ -186,7 +213,8 @@ public sealed partial class NameTranslation
 
     /// <summary>
     /// Free text such as an error message: each <c>restext://</c> key and every other word that's a
-    /// renamed variable is translated, and so are a passage's ID and a word written as a field when only one renamed field has that name.
+    /// renamed variable or text map is translated, and so are a passage's ID, and a word written as a field or in quotes
+    /// when only one renamed field or choice value has that name.
     /// </summary>
     public string InMessage(string text)
     {
@@ -211,16 +239,23 @@ public sealed partial class NameTranslation
         Word().Replace(text, w =>
             w.Groups["passage"].Success ? Passage(w.Value)
             : w.Groups["field"].Success && AnyField(w.Value) is { } field ? field
-            : Variable(w.Value));
+            : w.Groups["value"].Success && AnyValue(w.Value) is { } value ? value
+            : Variable(w.Value) is var variable && variable != w.Value ? variable
+            : TextMap(w.Value));
 
-    // A message doesn't say whose field it names.
-    private string? AnyField(string name)
+    // A message doesn't say whose field or value it names.
+    private string? AnyField(string name) => Any(name, m => m.Fields.Keys, Field);
+
+    private string? AnyValue(string name) => Any(name, m => m.Values.Keys, Value);
+
+    private string? Any(string name, Func<RenameMap, IEnumerable<string>> named, Func<string, string, string> recorded)
     {
-        var types = _steps.SelectMany(s => s.Map.Fields.Keys.Concat(s.Map.Types.Keys)).Distinct(StringComparer.Ordinal);
-        return types.Select(t => Field(t, name)).Where(f => f != name).Distinct(StringComparer.Ordinal).ToList() is [var only] ? only : null;
+        var types = _steps.SelectMany(s => named(s.Map).Concat(s.Map.Types.Keys)).Distinct(StringComparer.Ordinal);
+        return types.Select(t => recorded(t, name)).Where(f => f != name).Distinct(StringComparer.Ordinal).ToList() is [var only] ? only : null;
     }
 
-    // The engine writes a field as 'name' after the word, or after a dot in a path, and a passage's ID as 'name' too.
-    [GeneratedRegex(@"(?<![A-Za-z0-9_])(?<passage>(?<=(?:Passage|requires) '))?(?<field>(?<=(?:[Ff]ield|Property) '|[A-Za-z0-9_\])]\.))?[A-Za-z_][A-Za-z0-9_]*")]
+    // The engine writes a field as 'name' after the word, or after a dot in a path, and a passage's ID as 'name' too. A choice's value is
+    // in quotes, or in the list of a map's keys.
+    [GeneratedRegex(@"(?<![A-Za-z0-9_])(?<passage>(?<=(?:Passage|requires) '))?(?<field>(?<=(?:[Ff]ield|Property) '|[A-Za-z0-9_\])]\.))?(?<value>(?<=['""]|keys are (?:\w+, )*))?[A-Za-z_][A-Za-z0-9_]*")]
     private static partial Regex Word();
 }

@@ -136,6 +136,9 @@ internal static partial class NamingConvention
     /// <summary>Whether a name is camelCase: a lower-case ASCII letter, then ASCII letters and digits.</summary>
     public static bool IsCamelCase(string name) => CamelCasePattern().IsMatch(name);
 
+    /// <summary>Whether a name is PascalCase: a capital ASCII letter, then ASCII letters and digits.</summary>
+    public static bool IsPascalCase(string name) => PascalCasePattern().IsMatch(name);
+
     /// <summary>Whether a name is one capital letter, as a choice's value may be when the value is a letter players see.</summary>
     public static bool IsCapitalLetter(string name) => name is [var letter] && char.IsAsciiLetterUpper(letter);
 
@@ -144,6 +147,9 @@ internal static partial class NamingConvention
 
     [GeneratedRegex(@"^[a-z][A-Za-z0-9]*$")]
     private static partial Regex CamelCasePattern();
+
+    [GeneratedRegex(@"^[A-Z][A-Za-z0-9]*$")]
+    private static partial Regex PascalCasePattern();
 
     /// <summary>A message's closing pointer to one section of the convention.</summary>
     public static string SeeSection(string anchor) => $" See {Doc}#{anchor}.";

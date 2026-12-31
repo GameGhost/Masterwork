@@ -1,3 +1,4 @@
+using Masterwork.ModuleFormat;
 using Masterwork.Engine;
 using Masterwork.Engine.Expressions;
 
@@ -13,6 +14,10 @@ public class ExpressionEvaluatorTests
 
         public StoryValue GetVariable(string name) =>
             _vars.TryGetValue(name, out var v) ? v : throw new InvalidOperationException($"Unbound variable '{name}'");
+
+        public StoryValue GetSessionVariable(string name) => GetVariable(name);
+
+        public TextMapDef? FindTextMap(string name) => null;
 
         public long RandBetween(long min, long max, string seedKey)
         {

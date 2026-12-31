@@ -16,6 +16,9 @@ internal enum DeclaredNameKind
 
     /// <summary>One of a choice's values, of a declared type or of a variable's own.</summary>
     Value,
+
+    /// <summary>A text map.</summary>
+    TextMap,
 }
 
 /// <summary>A name a module declares, and where.</summary>
@@ -34,6 +37,11 @@ internal static class DeclaredNames
             foreach (var name in Types(document).Concat(Declarations(document, Child(document.Root, "variables"), DeclaredNameKind.Variable, null)))
             {
                 yield return name;
+            }
+
+            foreach (var (key, _) in Entries(Child(document.Root, "textMaps")))
+            {
+                yield return At(document, DeclaredNameKind.TextMap, key, null);
             }
 
             // The legacy form: bare names, still loaded by the app.

@@ -10,13 +10,17 @@ public sealed class ExpressionTokens
     private readonly Dictionary<Expr, ExpressionToken> _names = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<Expr, List<ExpressionToken>> _fields = new(ReferenceEqualityComparer.Instance);
     private readonly List<ExpressionToken> _variables = [];
+    private readonly List<ExpressionToken> _textMaps = [];
 
     /// <summary>The identifiers that read a variable, in source order.</summary>
     public IReadOnlyList<ExpressionToken> Variables => _variables;
 
+    /// <summary>The identifiers that name a text map being read, in source order.</summary>
+    public IReadOnlyList<ExpressionToken> TextMaps => _textMaps;
+
     /// <summary>
-    /// The token of an <see cref="Expr.VarRef"/> or <see cref="Expr.StringLiteral"/>, or the field name
-    /// of an <see cref="Expr.PropertyAccess"/>.
+    /// The token of an <see cref="Expr.VarRef"/> or <see cref="Expr.StringLiteral"/>, the field name of an
+    /// <see cref="Expr.PropertyAccess"/>, or the text map's name in an <see cref="Expr.TextMapRead"/>.
     /// </summary>
     public ExpressionToken Of(Expr expr) => _names[expr];
 
@@ -29,6 +33,10 @@ public sealed class ExpressionTokens
         if (expr is Expr.VarRef)
         {
             _variables.Add(token);
+        }
+        else if (expr is Expr.TextMapRead)
+        {
+            _textMaps.Add(token);
         }
 
         return expr;

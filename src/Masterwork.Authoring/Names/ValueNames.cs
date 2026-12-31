@@ -14,30 +14,45 @@ internal static class ValueNames
 {
     private static readonly ExpressionParser Parser = new();
 
+    /// <summary>The variables an expression reads.</summary>
     /// <exception cref="ExprParseException">The expression, or a placeholder inside one of its string literals, doesn't parse.</exception>
-    public static List<NameAt> InExpression(string expression)
+    public static List<NameAt> InExpression(string expression) => InExpression(expression, t => t.Variables);
+
+    /// <summary>The variables the placeholders of display text read.</summary>
+    /// <exception cref="ExprParseException">A placeholder doesn't parse.</exception>
+    public static List<NameAt> InTemplate(string template) => InTemplate(template, t => t.Variables);
+
+    /// <summary>The text maps an expression reads.</summary>
+    /// <exception cref="ExprParseException">The expression, or a placeholder inside one of its string literals, doesn't parse.</exception>
+    public static List<NameAt> TextMapsInExpression(string expression) => InExpression(expression, t => t.TextMaps);
+
+    /// <summary>The text maps the placeholders of display text read.</summary>
+    /// <exception cref="ExprParseException">A placeholder doesn't parse.</exception>
+    public static List<NameAt> TextMapsInTemplate(string template) => InTemplate(template, t => t.TextMaps);
+
+    private static List<NameAt> InExpression(string expression, Func<ExpressionTokens, IReadOnlyList<ExpressionToken>> names)
     {
-        var names = Parser.FindVariableReferences(expression).Select(t => new NameAt(t.Start, t.Text)).ToList();
+        Parser.ParseWithTokens(expression, out var tokens);
+        var found = names(tokens).Select(t => new NameAt(t.Start, t.Text)).ToList();
         foreach (var literal in ExpressionTokenizer.Tokenize(expression).Where(t => t.Kind == ExpressionTokenKind.String))
         {
             var offsets = LiteralOffsets(literal);
-            names.AddRange(InTemplate(literal.Value).Select(n => n with { Start = offsets[n.Start] }));
+            found.AddRange(InTemplate(literal.Value, names).Select(n => n with { Start = offsets[n.Start] }));
         }
 
-        names.Sort((a, b) => a.Start.CompareTo(b.Start));
-        return names;
+        found.Sort((a, b) => a.Start.CompareTo(b.Start));
+        return found;
     }
 
-    /// <exception cref="ExprParseException">A placeholder doesn't parse.</exception>
-    public static List<NameAt> InTemplate(string template)
+    private static List<NameAt> InTemplate(string template, Func<ExpressionTokens, IReadOnlyList<ExpressionToken>> names)
     {
-        var names = new List<NameAt>();
+        var found = new List<NameAt>();
         foreach (var placeholder in TemplatePlaceholders.Find(template).Where(p => !p.IsIcon))
         {
-            names.AddRange(InExpression(placeholder.Content).Select(n => n with { Start = n.Start + placeholder.ContentStart }));
+            found.AddRange(InExpression(placeholder.Content, names).Select(n => n with { Start = n.Start + placeholder.ContentStart }));
         }
 
-        return names;
+        return found;
     }
 
     /// <summary>
@@ -136,6 +151,7 @@ internal static class ValueNames
     private static IEnumerable<Expr> WordParts(Expr expr) => expr switch
     {
         Expr.PropertyAccess p => [p.Target],
+        Expr.TextMapRead t => [t.Key],
         Expr.IndexAccess { Arg: IndexArg.Single s } ix => [ix.Target, s.Value],
         Expr.IndexAccess { Arg: IndexArg.Range r } ix => [ix.Target, .. new[] { r.Start, r.End }.OfType<Expr>()],
         Expr.Unary u => [u.Operand],

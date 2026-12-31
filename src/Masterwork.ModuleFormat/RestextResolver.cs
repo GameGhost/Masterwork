@@ -42,8 +42,8 @@ public sealed partial class RestextResolver : IRestextResolver
         _logger.LogDebug("Resolving restext references for passage '{PassageId}'", passage.PassageId);
         return passage with
         {
-            Title = ResolveTitleOrSubtitle(passage.Title, locale, warnings),
-            Subtitle = ResolveTitleOrSubtitle(passage.Subtitle, locale, warnings),
+            Title = ResolveTemplate(passage.Title, locale, warnings),
+            Subtitle = ResolveTemplate(passage.Subtitle, locale, warnings),
             Location = passage.Location is null ? null : passage.Location with
             {
                 Name = ResolveDisplay(passage.Location.Name, locale, warnings),
@@ -64,6 +64,13 @@ public sealed partial class RestextResolver : IRestextResolver
             AfterContent = ResolveNodeList(chrome.AfterContent, locale, warnings),
         };
     }
+
+    /// <inheritdoc/>
+    public TextMapDef ResolveTextMap(TextMapDef textMap, IReadOnlyDictionary<string, string> locale, ModuleWarnings? warnings = null) => textMap with
+    {
+        Texts = textMap.Texts.ToDictionary(t => t.Key, t => ResolveTemplate(t.Value, locale, warnings), StringComparer.Ordinal),
+        Default = ResolveTemplate(textMap.Default, locale, warnings),
+    };
 
     private List<Node> ResolveNodeList(IReadOnlyList<Node> nodes, IReadOnlyDictionary<string, string> locale, ModuleWarnings? warnings) =>
         [.. nodes.Select(n => ResolveNode(n, locale, warnings))];
@@ -157,22 +164,43 @@ public sealed partial class RestextResolver : IRestextResolver
     private string? ResolveDisplay(string? value, IReadOnlyDictionary<string, string> locale, ModuleWarnings? warnings) =>
         value is null ? null : RestextRefRegex().Replace(value, m => Lookup(m.Groups[1].Value, locale, warnings));
 
-    // Title/subtitle are ordinarily plain display text or a single bare "restext://Key" (the whole
-    // field) — never inside any quote context, so ResolveDisplay's unescaped splice is correct.
-    // But CradleExtractor.TryBuildTernaryHeading can collapse several branches' own headings into
-    // one computed title, e.g. '{gunsbonus == 1 ? "restext://Heading_A" : "restext://Heading_B"}' —
-    // there, each restext:// reference sits inside a double-quoted string literal that's itself
-    // part of a larger expression, so the looked-up text must be escaped (ResolveExpr) or a locale
-    // value containing '"' would break the ternary's own string-literal syntax. A field wrapped
-    // entirely in "{...}" is exactly (and only) this expression shape — RestextCollector.ExtractField
-    // never produces a plain display title starting with "{" for any other reason (a bare "{var}"
-    // placeholder never contains a restext:// reference in the first place, so which mode resolves
-    // it is moot — see that method's own remarks).
+    // For titles, subtitles and text maps, which can choose between texts in a placeholder, as in
+    // '{gunsbonus == 1 ? "restext://Heading_A" : "restext://Heading_B"}'. Text that goes into a string literal there
+    // is escaped, or a '"' in it would end the literal. Text that goes anywhere else is shown as it is.
     [return: NotNullIfNotNull(nameof(value))]
-    private string? ResolveTitleOrSubtitle(string? value, IReadOnlyDictionary<string, string> locale, ModuleWarnings? warnings) =>
-        value is not null && value.StartsWith('{') && value.EndsWith('}')
-            ? ResolveExpr(value, locale, warnings)
-            : ResolveDisplay(value, locale, warnings);
+    private string? ResolveTemplate(string? value, IReadOnlyDictionary<string, string> locale, ModuleWarnings? warnings) =>
+        value is null ? null : RestextRefRegex().Replace(value, m =>
+        {
+            var text = Lookup(m.Groups[1].Value, locale, warnings);
+            return IsInStringLiteral(value, m.Index) ? EscapeForExpr(text) : text;
+        });
+
+    // Whether a place in a template is inside a string literal of one of its placeholders.
+    private static bool IsInStringLiteral(string template, int index)
+    {
+        var depth = 0;
+        var quoted = false;
+        for (var i = 0; i < index; i++)
+        {
+            switch (template[i])
+            {
+                case '\\' when quoted:
+                    i++;
+                    break;
+                case '"' when depth > 0:
+                    quoted = !quoted;
+                    break;
+                case '{' when !quoted:
+                    depth++;
+                    break;
+                case '}' when !quoted && depth > 0:
+                    depth--;
+                    break;
+            }
+        }
+
+        return quoted;
+    }
 
     [return: NotNullIfNotNull(nameof(value))]
     private string? ResolveExpr(string? value, IReadOnlyDictionary<string, string> locale, ModuleWarnings? warnings) =>

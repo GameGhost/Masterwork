@@ -10,17 +10,22 @@ namespace Masterwork.Authoring.Types;
 /// <summary>A type's name at a place in a variables file.</summary>
 internal readonly record struct TypeUse(string Name, bool IsDeclaration, SourcePlace Place);
 
+/// <summary>A choice's word at a place in a module file.</summary>
+/// <param name="Type">The choice type it's a value of, or null when that isn't known.</param>
+internal readonly record struct ValueUse(string? Type, string Word, SourcePlace Place);
+
 /// <summary>
-/// Where a module names its declared types and their fields. Unlike a variable's name, a field's says
-/// nothing alone about what it's a field of, so each expression is read with the declared types.
+/// Where a module names its declared types, their fields and their values. Unlike a variable's name, a field's or a
+/// value's says nothing alone about whose it is, so each expression is read with the declared types.
 /// </summary>
 internal sealed partial class TypeNames
 {
     private readonly ModuleSource _module;
-    private readonly IReadOnlyDictionary<string, VarDef> _variables;
+    private readonly ModuleDeclarations _declared;
     private readonly FieldUses _uses = new();
     private readonly List<TypeUse> _types = [];
     private readonly List<FieldUse> _declaredFields = [];
+    private readonly List<ValueUse> _declaredValues = [];
     private readonly List<RestextValue> _restext = [];
     private readonly ILookup<string, RestextValue> _restextByKey;
     private readonly HashSet<string> _read = new(StringComparer.Ordinal);
@@ -28,10 +33,10 @@ internal sealed partial class TypeNames
     // A restext value, in any locale's file or as a draft, and where each of its characters is.
     private sealed record RestextValue(string Key, string Text, string Path, Func<int, int> Offset);
 
-    private TypeNames(ModuleSource module, IReadOnlyDictionary<string, VarDef> variables)
+    private TypeNames(ModuleSource module, ModuleDeclarations declared)
     {
         _module = module;
-        _variables = variables;
+        _declared = declared;
         foreach (var file in module.Files.Values)
         {
             _restext.AddRange(FileRoles.Of(file.Path) switch
@@ -57,6 +62,21 @@ internal sealed partial class TypeNames
     /// <summary>The places that name a field of a value whose type isn't known.</summary>
     public IReadOnlyList<FieldUse> UnknownFields { get; private set; } = [];
 
+    /// <summary>
+    /// Every place a value of a declared choice type is written, its declaration included, in file order. A place
+    /// whose word is a value of several types is there once for each. An inline choice's type is <c>string</c>.
+    /// </summary>
+    public IReadOnlyList<ValueUse> Values { get; private set; } = [];
+
+    /// <summary>The places that have a word that isn't known to be a value of any choice.</summary>
+    public IReadOnlyList<ValueUse> UnknownValues { get; private set; } = [];
+
+    /// <summary>The choice values in generated restext previews, as <see cref="Previews"/> has the fields.</summary>
+    public IReadOnlyList<ValueUse> ValuePreviews { get; private set; } = [];
+
+    /// <summary>Where values of one choice type are stored in or compared with another that shares a word with it.</summary>
+    public IReadOnlyList<ChoiceMeeting> Meetings { get; private set; } = [];
+
     /// <summary>The fields in generated restext previews: copies in comments of what <see cref="Fields"/> has in restext.</summary>
     public IReadOnlyList<FieldUse> Previews { get; private set; } = [];
 
@@ -69,12 +89,12 @@ internal sealed partial class TypeNames
     public static TypeNames? Find(ModuleSource module, IReadOnlyList<ModuleSource> modules)
     {
         var dependencies = Dependencies(module);
-        if (new ModuleCheckContext(module, [.. modules.Where(m => dependencies.Contains(m.Id))]).Variables is not { } variables)
+        if (new ModuleCheckContext(module, [.. modules.Where(m => dependencies.Contains(m.Id))]).Declarations is not { } declared)
         {
             return null;
         }
 
-        var names = new TypeNames(module, variables);
+        var names = new TypeNames(module, declared);
         names.Read();
         return names;
     }
@@ -103,14 +123,20 @@ internal sealed partial class TypeNames
         Fields = [.. found.Where(u => u.Type is not null).OrderBy(u => u.Place.Path, StringComparer.Ordinal).ThenBy(u => u.Place.Start).ThenBy(u => u.Type, StringComparer.Ordinal)];
         var known = Fields.Select(u => u.Place).ToHashSet();
         UnknownFields = [.. found.Where(u => u.Type is null && !known.Contains(u.Place))];
-        Previews = [.. PreviewFields()];
+        Previews = [.. InPreviews(Fields, f => f.Place, f => f.Field.Length, (f, place) => f with { Place = place })];
+
+        Values = [.. _uses.Words.SelectMany(w => w.Types.Select(t => new ValueUse(t, w.Word, w.Place))).Concat(_declaredValues)
+            .OrderBy(u => u.Place.Path, StringComparer.Ordinal).ThenBy(u => u.Place.Start).ThenBy(u => u.Type, StringComparer.Ordinal)];
+        UnknownValues = [.. _uses.Words.Where(w => w.Types.Count == 0).Select(w => new ValueUse(null, w.Word, w.Place))];
+        ValuePreviews = [.. InPreviews(Values, v => v.Place, v => v.Word.Length, (v, place) => v with { Place = place })];
+        Meetings = [.. _uses.Meetings];
     }
 
     private void Read(SourceFile file, FileRole role, YamlMappingNode root)
     {
         if (role == FileRole.Passage)
         {
-            new TypedWalker(root, _variables, Declared, node => Site(file, node), Restext, _uses).Walk();
+            new TypedWalker(root, _declared, Declared, node => Site(file, node), Restext, _uses).Walk();
             return;
         }
 
@@ -125,6 +151,9 @@ internal sealed partial class TypeNames
                 case ScalarRole.TypeName:
                     _types.Add(new TypeUse(node.Value ?? "", IsKey(root, node), Site(file, node).Locate(0)!.Value));
                     break;
+                case ScalarRole.ChoiceValue when scalar.Owner is { } type:
+                    _declaredValues.Add(new ValueUse(type, node.Value ?? "", Site(file, node).Locate(0)!.Value));
+                    break;
                 case ScalarRole.FieldDeclaration:
                     _declaredFields.Add(new FieldUse(scalar.Owner, node.Value ?? "", Site(file, node).Locate(0)!.Value));
                     break;
@@ -135,9 +164,9 @@ internal sealed partial class TypeNames
     private static bool IsKey(YamlMappingNode root, YamlScalarNode name) =>
         root.Children.TryGetValue(new YamlScalarNode("types"), out var types) && types is YamlMappingNode map && map.Children.Keys.Any(k => ReferenceEquals(k, name));
 
-    private ExpressionTyper Typer() => new(_variables, Declared, _ => null, Restext, _uses);
+    private ExpressionTyper Typer() => new(_declared, Declared, _ => null, Restext, _uses);
 
-    private IReadOnlyList<Shape>? Declared(string name) => _variables.TryGetValue(name, out var type) ? [Shape.Of(type)] : null;
+    private IReadOnlyList<Shape>? Declared(string name) => _declared.Variables.TryGetValue(name, out var type) ? [Shape.Of(type)] : null;
 
     private IEnumerable<(string, ValueSite)> Restext(string key, ValueSite reference)
     {
@@ -172,14 +201,14 @@ internal sealed partial class TypeNames
     }
 
     // A preview says which line of a restext file it copies, and is cut short when that's long.
-    private IEnumerable<FieldUse> PreviewFields()
+    private IEnumerable<T> InPreviews<T>(IReadOnlyList<T> uses, Func<T, SourcePlace> placeOf, Func<T, int> lengthOf, Func<T, SourcePlace, T> at)
     {
-        // Only the restext lines that name a field are worth finding.
-        var byLine = new Dictionary<(string Path, int Line), List<FieldUse>>();
-        foreach (var file in Fields.Where(f => FileRoles.Of(f.Place.Path) == FileRole.Restext).GroupBy(f => f.Place.Path))
+        // Only the restext lines that have a use are worth finding.
+        var byLine = new Dictionary<(string Path, int Line), List<T>>();
+        foreach (var file in uses.Where(u => FileRoles.Of(placeOf(u).Path) == FileRole.Restext).GroupBy(u => placeOf(u).Path))
         {
             var text = _module.Files[file.Key].Text;
-            foreach (var line in file.GroupBy(f => ModuleScanner.LineOf(text, f.Place.Start)))
+            foreach (var line in file.GroupBy(u => ModuleScanner.LineOf(text, placeOf(u).Start)))
             {
                 byLine[(file.Key, line.Key)] = [.. line];
             }
@@ -190,7 +219,7 @@ internal sealed partial class TypeNames
             yield break;
         }
 
-        foreach (var file in _module.Files.Values.Where(f => FileRoles.Of(f.Path) == FileRole.Passage))
+        foreach (var file in _module.Files.Values.Where(f => FileRoles.Of(f.Path) is FileRole.Passage or FileRole.Variables))
         {
             foreach (Match preview in Preview().Matches(file.Text))
             {
@@ -199,11 +228,12 @@ internal sealed partial class TypeNames
                 foreach (var use in byLine.GetValueOrDefault((path, int.Parse(preview.Groups["line"].Value))) ?? [])
                 {
                     var restext = _module.Files[path].Text;
-                    var value = restext.IndexOf('=', restext.LastIndexOf('\n', use.Place.Start) + 1) + 1;
-                    var length = use.Place.Start - value + use.Field.Length;
+                    var start = placeOf(use).Start;
+                    var value = restext.IndexOf('=', restext.LastIndexOf('\n', start) + 1) + 1;
+                    var length = start - value + lengthOf(use);
                     if (length <= text.Length && string.CompareOrdinal(restext, value, file.Text, text.Index, length) == 0)
                     {
-                        yield return use with { Place = new SourcePlace(file.Path, text.Index + use.Place.Start - value) };
+                        yield return at(use, new SourcePlace(file.Path, text.Index + start - value));
                     }
                 }
             }
@@ -235,6 +265,6 @@ internal sealed partial class TypeNames
     [GeneratedRegex(@"^(?<key>[^#=\r\n][^=\r\n]*)=(?<value>[^\r\n]*)", RegexOptions.Multiline)]
     private static partial Regex RestextLine();
 
-    [GeneratedRegex(@"#[ \t]*\.\./(?<file>[^\s:]+\.restext):(?<line>\d{1,9})[ \t]*\|[ \t]*""(?<text>[^\r\n]*)")]
+    [GeneratedRegex(@"#[ \t]*(?:\.\./)*(?<file>[^\s:]+\.restext):(?<line>\d{1,9})[ \t]*\|[ \t]*""(?<text>[^\r\n]*)")]
     private static partial Regex Preview();
 }

@@ -22,9 +22,33 @@ internal sealed class RecordLiteralUse
     public HashSet<string> Types { get; } = new(StringComparer.Ordinal);
 }
 
-/// <summary>Where a module names the fields of its records, collected as its expressions are read.</summary>
+/// <summary>
+/// A word written at a place in a module file, and the declared choice types it's a value of there: it has none of
+/// its own until it's stored in, compared with or used as a key of one.
+/// </summary>
+internal sealed class WordUse(string word, SourcePlace place)
+{
+    public string Word { get; } = word;
+
+    public SourcePlace Place { get; } = place;
+
+    public HashSet<string> Types { get; } = new(StringComparer.Ordinal);
+}
+
+/// <summary>A place where values of one declared choice type are stored in or compared with another.</summary>
+/// <param name="Shared">The words both have.</param>
+/// <param name="Path">The file.</param>
+/// <param name="Start">The offset of the value there.</param>
+internal sealed record ChoiceMeeting(string From, string To, string Shared, string Path, int Start)
+{
+    public string[] Words => Shared.Split('\n');
+}
+
+/// <summary>Where a module names the fields of its records and the words of its choices, collected as its expressions are read.</summary>
 internal sealed class FieldUses
 {
+    private readonly Dictionary<SourcePlace, WordUse> _words = [];
+    private readonly HashSet<ChoiceMeeting> _meetings = [];
     private readonly HashSet<FieldUse> _uses = [];
     private readonly List<RecordLiteralUse> _literals = [];
 
@@ -67,6 +91,40 @@ internal sealed class FieldUses
             }
         }
         while (changed);
+    }
+
+    /// <summary>Every word written where a value can be, whether or not it's a choice's.</summary>
+    public IReadOnlyCollection<WordUse> Words => _words.Values;
+
+    /// <summary>Where different choice types that share a word meet.</summary>
+    public IReadOnlyCollection<ChoiceMeeting> Meetings => _meetings;
+
+    /// <summary>The use of a word at a place, the same one however often the place is read.</summary>
+    public WordUse Word(string word, SourcePlace place)
+    {
+        if (!_words.TryGetValue(place, out var use))
+        {
+            _words[place] = use = new WordUse(word, place);
+        }
+
+        return use;
+    }
+
+    /// <summary>Notes that text is used as a value of a choice type: words written there are its own, and another choice's meet it.</summary>
+    /// <param name="values">The text.</param>
+    /// <param name="type">The type's name.</param>
+    /// <param name="words">The type's words.</param>
+    /// <param name="place">Where the text is read.</param>
+    public void Meet(IEnumerable<Shape> values, string type, IReadOnlyList<string> words, SourcePlace? place)
+    {
+        foreach (var text in values.OfType<Shape.Text>())
+        {
+            text.Literal?.Types.Add(type);
+            if (text is { Choice: { } choice, Words: { } others } && choice != type && place is { } at && others.Intersect(words, StringComparer.Ordinal).ToList() is { Count: > 0 } shared)
+            {
+                _meetings.Add(new ChoiceMeeting(choice, type, string.Join('\n', shared), at.Path, at.Start));
+            }
+        }
     }
 
     public void Add(FieldUse use) => _uses.Add(use);

@@ -1,6 +1,16 @@
-# Masterwork Script Format — v0.6 Reference
+# Masterwork Script Format — v0.7 Reference
 
 MWS (Masterwork Script) is the YAML-based passage format used to represent interactive narrative content for the Masterwork engine. Each `.mws.yaml` file is a single passage.
+
+### Changes since v0.6
+
+v0.7 adds text maps. A v0.6 module loads and plays as before, unless an expression reads an item with an array
+literal as the start of its index: `counts[[1, 2][0]]` now needs parentheses, `counts[([1, 2])[0]]`.
+
+- `textMaps:` in the variable files declares the text for each value of a choice, an integer or a boolean
+  (§2 *Text Maps*).
+- `{BuildingName[[building]]}` reads one, in double brackets, wherever text or an expression is evaluated.
+- Every `format:` field reads `mws/0.7`.
 
 ### Changes since v0.5
 
@@ -12,7 +22,7 @@ v0.6 changes where narration comes from. A v0.5 module still loads, but its narr
   `assets/audio/vo/` is never played, and the `<slug>.<culture>.<ext>` lookup is gone.
 - The narrator is chosen in the app's Options, not by the module: an `audio_track` names one plain slug
   instead of choosing between files with an expression on a module variable.
-- Every `format:` field reads `mws/0.6`.
+- Every `format:` field read `mws/0.6`.
 
 It also adds declared types (§2):
 
@@ -34,7 +44,7 @@ It also adds declared types (§2):
 Every passage file is a YAML document with a standard header followed by a `nodes:` list.
 
 ```yaml
-format: 'mws/0.6'
+format: 'mws/0.7'
 passage_id: 'Hospital1'
 title: 'The Hospital'
 tags:
@@ -54,7 +64,7 @@ nodes:
 
 | Field | Type | Required | Description |
 |---|---|---|---|
-| `format` | string | yes | Always `mws/0.6`. Identifies which format revision produced the file — bump when re-extracting or hand-authoring against a newer version of this spec |
+| `format` | string | yes | Always `mws/0.7`. Identifies which format revision produced the file — bump when re-extracting or hand-authoring against a newer version of this spec |
 | `passage_id` | string | yes | Canonical passage identifier |
 | `title` | string | no | Display title; defaults to `passage_id`. For `hub`/`narration` passages, the extractor hoists this from the source's leading bold-styled text block (see below) instead of leaving it as an ordinary body node |
 | `subtitle` | string | no | Optional subtitle shown alongside `title` in the passage header. Populated the same way as `title` — either the second line of a two-line bold heading, or the part after " - " in a single-line "Title - Subtitle" heading |
@@ -104,7 +114,7 @@ The passage `layout` is a CSS/structural hook, not a manifest-declared chrome de
 
 ## 2. Variable Types
 
-Variables exist at two scopes: **session variables** are module-global and persist across passages; **let variables** are passage-scoped and discarded after each render. Both scopes hold the same kinds of value. Session variables declare their type (§9 *Module Variables*); a let variable takes whatever its expression gives.
+Variables exist at two scopes: **session variables** are module-global and persist across passages; **let variables** are passage-scoped and discarded after each render. Both scopes hold the same kinds of value. **Text maps** are module-global too, but aren't variables: they give text to show, and never change. Session variables declare their type (§9 *Module Variables*); a let variable takes whatever its expression gives.
 
 Every value is immutable: an operation on an array, record or map gives a new value and never changes the one it read.
 
@@ -146,7 +156,7 @@ variables:
 - A type has either `values:` or `fields:`, never both.
 - A type can be used in any of the module's variable files, whichever one declares it, and before or after its declaration.
 - A type can't be called `string`, `int`, `bool`, `array`, `map` or `record`, nor one of the old array names.
-- An invalid type or variable stops the module from loading, with an error that names it.
+- An invalid type, variable or text map stops the module from loading, with an error that names it.
 
 ### Choices
 
@@ -154,7 +164,7 @@ A choice is a `string` that holds one word from a declared set. A set used by on
 
 It starts unset, as `""`, unless it declares a `default:`, which must be one of its values. `values:` lists at least one word, with no repeats and no `""`.
 
-The engine doesn't check what is stored in a choice or compared with it: `values:` is there for authors and tools, and to give a map its keys. The `variable-type` module check does (`docs/module-project.md`). Players never see the word itself, so a passage that shows a choice turns it into text where it's shown (§3 *Text in logic*).
+The engine doesn't check what is stored in a choice or compared with it: `values:` is there for authors and tools, and to give a map its keys. The `variable-type` module check does (`docs/module-project.md`). Players never see the word itself, so a passage that shows a choice turns it into text where it's shown, usually with a text map (§3 *Text in logic*).
 
 One choice may be stored in another when every one of its values is also a value of the other, but not the other way round.
 
@@ -204,6 +214,53 @@ An entry starts at the item type's own default, or at the map's `default:`, a si
 | Anything else | An error |
 
 A map has no positions, so `harvest[^1]` and `harvest[0..2]` are errors, and it can't be a `foreach` source. `==` and `!=` compare every entry.
+
+### Text Maps
+
+A **text map** gives the text shown for each value of a choice, an integer or a boolean. `textMaps:` sits beside `types:` and `variables:` in the variable files (§9 *Module Variables*).
+
+```yaml
+types:
+  building: { values: ['hardwareStore', 'wireService'] }
+textMaps:
+  BuildingName:
+    keyType: 'building'
+    values:
+      hardwareStore: 'restext://Building_HardwareStore'
+      wireService: 'restext://Building_WireService'
+  PlayerCountWord:
+    keyType: 'int'
+    default: 'restext://Number_Four_Lower'
+    values:
+      2: 'restext://Number_Two_Lower'
+      3: 'restext://Number_Three_Lower'
+```
+
+| Field | Required | Description |
+|---|---|---|
+| `keyType` | yes | `int`, `bool`, or a type declared with `values:`. A choice declared inline on one variable has no type name, so it can't be used |
+| `values` | yes | The text for each key. With `bool`, the keys are `true` and `false` |
+| `default` | no | The text for any key not listed, `""` (an unset choice) included |
+
+**Reading one:** the text map's name, then the key in double brackets, in expressions and string formatting alike. The key is any expression.
+
+```
+{BuildingName[[spotABuilding]]}
+{BuildingName[[buildings[0]]]}
+{playerCount < 3 ? DuoName[[activePlayer]] : GroupName[[activePlayer]]}
+```
+
+A read works wherever text or an expression is evaluated: restext, titles, labels, timeline labels, save metadata, layouts, popups and a `let`.
+
+**A key with no text**, where there's no `default:`, gives empty text and a warning in the log. It never stops the game, but the play check reports it as a failure.
+
+**A text can hold placeholders**, which are filled each time it's read. They read icons, session variables and other text maps, but never the `let` or loop variables of the passage that reads it, so a text means the same everywhere.
+
+**A text map isn't a variable.** Nothing can assign to it, and its name without `[[ ]]` has no value. It's never in a save or a timeline entry, so its text is always in the language the module was loaded in.
+
+**Brackets aren't interchangeable.** `X[key]` on a text map, and `X[[key]]` on anything else, are errors that say which to use.
+
+These stop the module from loading, with an error that names the text map: an unknown `keyType`; a key that isn't one of the choice's values, or doesn't fit `int` or `bool`; and a name a session variable has too, ignoring case. The module checks find the rest, such as a value left without a text (`docs/module-project.md`, `text-map`).
 
 ### How Deep Values Nest
 
@@ -385,13 +442,24 @@ from a declared set (§2 *Choices*), and text the players typed. It never holds 
 Such text is in the language the player was reading when it was stored, so a comparison with it can
 only match in one language. So:
 
-- **Don't store it.** An `assign` stores a choice value, `expr: '"separatists"'`, never
+- **Don't store it**, whether it comes from a `restext://` reference or a text map. An `assign` stores a choice value, `expr: '"separatists"'`, never
   `expr: '"restext://Faction_Separatists"'`. The same goes for an input option's `value:`, whose
   `label:` holds the text.
 - **Don't compare it.** Logic compares choice values, numbers and booleans, never a `restext://`
   reference or a `let` that holds one.
 - **Don't show a choice value.** `separatists` is the same word in every language, and isn't written for
-  players. Turn it into text where it's shown, in the passage that shows it, usually through a `let`:
+  players. Turn it into text where it's shown.
+
+**Use a text map first** (§2 *Text Maps*). The text for each value is written once, for every passage
+that shows it:
+
+```yaml
+- type: 'text'
+  value: 'restext://PeaceVote_Winner'  # {FactionName[[warWinner]]} won the war.
+```
+
+Choose the text in the passage instead, through a `let`, when only that passage shows it that way, or when
+the choice depends on more than one value:
 
 ```yaml
 - type: 'let'
@@ -401,7 +469,7 @@ only match in one language. So:
   value: '{winnerName} won the war.'
 ```
 
-A `let` may hold restext because it lasts only as long as the passage, which is always shown in one
+A `let` may hold restext, or text from a text map, because it lasts only as long as the passage, which is always shown in one
 language.
 
 The engine doesn't enforce this. The `stored-text` module check does, by default as an error, so
@@ -544,6 +612,8 @@ all_players[0].vp
 harvest[currentSeason]
 ```
 
+A text map is read with double brackets, `BuildingName[[building]]` (§2 *Text Maps*).
+
 ### Operators
 
 **Math** — integers only; integer divide and modulo:
@@ -627,7 +697,7 @@ Uses C# range semantics:
 | `str[2]` | Character at position 2 (returned as string) |
 | `str[1..4]` | Substring from index 1 to 3 |
 
-A map takes a key in the brackets instead of a position (§2 *Maps*).
+A map takes a key in the brackets instead of a position (§2 *Maps*). Double brackets read a text map, `BuildingName[[building]]` (§2 *Text Maps*). So an index can't start with an array literal unless it's in parentheses, `counts[([1, 2])[0]]`.
 
 ### Array Operations
 
@@ -1639,7 +1709,7 @@ name means. One file per layout, in a `layouts/` folder alongside `passages/`/`p
 
 ```yaml
 # layouts/hub_early.mws.yaml
-format: 'mws/0.6'
+format: 'mws/0.7'
 layout_id: 'hub_early'
 header:
 - type: 'image'
@@ -1771,15 +1841,15 @@ variables:
 | `itemType` | `array` and `map`; required | The type of the items |
 | `keyType` | `map`; required | The choice type whose words are the keys |
 
-§2 describes the types, their starting values, and how `types:` declares choices and records.
+§2 describes the types, their starting values, and how `types:` declares choices and records. The same files can declare text maps, under `textMaps:` (§2 *Text Maps*).
 
 For an extracted module, this block normally lives in the extractor-owned `_variables.yaml` at
 the module root — regenerated wholesale on every re-extraction, so hand edits there don't
-survive. A module can additionally declare variables and types of its own in a `variables/` folder
+survive. A module can additionally declare variables, types and text maps of its own in a `variables/` folder
 (sibling to `passages/`/`passages-override/`/`layouts/`): zero or more `.yaml` files, each using
 the exact same shape as `_variables.yaml`. Files load after
 `_variables.yaml` and are applied with the same add-or-override-by-key semantics as
-`passages-override/` and `layouts/*.yaml`: a variable or type name already declared in `_variables.yaml`
+`passages-override/` and `layouts/*.yaml`: a variable, type or text map name already declared in `_variables.yaml`
 is replaced, a new name is added. Splitting declarations across multiple files (e.g.
 `variables/scoring.yaml`, `variables/achievements.yaml`) is purely an authoring convenience —
 the loader doesn't care about file names or count, just that everything under `variables/` ends
@@ -2120,7 +2190,7 @@ A passage from *A Time of War*:
 ```yaml
 # ATimeOfWar.cs:9247
 ---
-format: 'mws/0.6'
+format: 'mws/0.7'
 passage_id: 'BattleTime'
 title: 'BattleTime'
 layout: 'narration'
@@ -2181,4 +2251,4 @@ nodes:
 
 ---
 
-*MWS format v0.6 — Masterwork project.*
+*MWS format v0.7 — Masterwork project.*

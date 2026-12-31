@@ -7,8 +7,8 @@ namespace Masterwork.Authoring.Checks;
 /// <summary>
 /// The <c>variable-type</c> check: what a module stores in a session variable, compares it with and reads
 /// from it fits the variable's declared type. It works out what each expression can give from the
-/// declarations and the lets in scope, and reports only what can't be right, except for a map's key, which
-/// has to be shown to be one. The old <c>*_array</c> type names are reported too, in a module of format
+/// declarations and the lets in scope, and reports only what can't be right, except for the key of a map
+/// or a text map, which has to be shown to be one. The old <c>*_array</c> type names are reported too, in a module of format
 /// v0.6 or later. Specified in <c>docs/module-project.md</c>.
 /// </summary>
 public sealed class VariableTypeCheck : IModuleCheck

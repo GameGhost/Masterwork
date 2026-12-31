@@ -1,6 +1,6 @@
-# Naming convention for passages, restext keys, variables, types and seed keys
+# Naming convention for passages, restext keys, variables, types, text maps and seed keys
 
-How to name a module's passages, restext keys, variables, types, logic values and seed keys, so an editor or
+How to name a module's passages, restext keys, variables, types, logic values, text maps and seed keys, so an editor or
 translator can tell what each is for without tracing the logic. The naming checks (`docs/module-project.md`) enforce the
 mechanical parts of it. The rest is left to review: see
 [What the checks enforce](#what-the-checks-enforce).
@@ -184,7 +184,7 @@ it, and it's the same in every language (see "Text in logic" in `docs/mws-format
 - One capital letter is fine where the value is a letter players know something by: `A`.
 - A set used by one variable is declared on that variable. A set used by several is a type.
 
-The text shown for a value is an ordinary restext key, and each passage chooses it where it shows the
+The text shown for a value is an ordinary restext key. A [text map](#text-maps) says which key belongs to which
 value.
 
 ### Next-passage variables
@@ -202,6 +202,15 @@ camelCase description: `{_rnd_townHallScene}`, not `{_rnd_RumorD_0}`.
 
 A variable whose name starts with `_` is a name the system shares, such as `_ProgressRound`. Never
 rename one.
+
+## Text maps
+
+A text map is PascalCase, which tells it apart from a variable where it's read, and is named for the text it
+gives: `{BuildingName[[building]]}`, `{PlayerCountWord[[playerCount]]}`. It gets no `Text` suffix, since text is all
+it can give.
+
+When one choice is shown in several ways, each way is a text map with a name that says which: `SeasonName` for
+"Spring" and `SeasonInSentence` for "in the spring".
 
 ## Seed keys
 
@@ -235,6 +244,7 @@ file once its names follow the convention.
 | `run-numbering` | A run's numbers have two digits, start at `01`, have no gaps or repeats, and follow the order its passage reads them. |
 | `variable-camel-case` | A declared variable, type or field is camelCase, apart from a variable's `_next`, `_next2` and `_submitted` suffixes and reserved `_` names. A choice's value is camelCase or one capital letter. |
 | `variable-type-marker` | A declared variable, type or field doesn't end in a type marker. |
+| `text-map-pascal-case` | A text map's name is PascalCase. |
 
 These parts are left to review, because a tool can't tell them apart:
 
@@ -242,6 +252,7 @@ These parts are left to review, because a tool can't tell them apart:
 - **What a seed key says.** Nothing checks that it starts with its passage's ID or names what's drawn.
 - **Capital-letter suffixes.** A player `A` and a spot `A` look the same.
 - **Shared-key prefixes.** There's no fixed list.
+- **What a text map's name says**, a `Text` suffix included.
 - **Whole words.** `townname` is valid camelCase.
 - **A passage key with a misspelled stem.** `RumourCreep_Title` doesn't start with a passage ID, so it
   looks like a shared key and isn't checked.

@@ -63,6 +63,10 @@ internal sealed record ExprText(string Text, IReadOnlySet<string> Names, bool Dr
                     Write(access.Target);
                     Text.Append('.').Append(access.Property);
                     break;
+                case Expr.TextMapRead read:
+                    Text.Append(read.Name);
+                    WriteAll("[[", "", "]]", [read.Key]);
+                    break;
                 case Expr.IndexAccess { Arg: IndexArg.Single single } access:
                     Write(access.Target);
                     Text.Append(single.FromEnd ? "[^" : "[");

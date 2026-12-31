@@ -9,15 +9,18 @@ namespace Masterwork.Authoring.Joins;
 /// Reads the expressions and text of one locale along a path: which way a condition can go given what the
 /// path has established, and which pieces of text a value can show.
 /// </summary>
-/// <param name="declared">The declared session variables.</param>
+/// <param name="declared">The declared session variables and text maps.</param>
 /// <param name="restext">A restext key's text in the locale, or null when it has none.</param>
-internal sealed class PathReader(IReadOnlyDictionary<string, VarDef> declared, Func<string, string?> restext)
+internal sealed class PathReader(ModuleDeclarations declared, Func<string, string?> restext)
 {
     private static readonly ExpressionEvaluator Expressions = new();
     private static readonly HashSet<string> NoNames = [];
 
     // The restext keys being read, in case one refers to itself.
     private readonly HashSet<string> _reading = new(StringComparer.Ordinal);
+
+    // The text maps being read, in case one leads back to itself.
+    private readonly HashSet<string> _readingTextMaps = new(StringComparer.Ordinal);
 
     // ── Conditions ───────────────────────────────────────────────────────────
 
@@ -134,7 +137,7 @@ internal sealed class PathReader(IReadOnlyDictionary<string, VarDef> declared, F
 
     private VarDef? TypeOf(Expr expression) => expression switch
     {
-        Expr.VarRef variable => declared.GetValueOrDefault(variable.Name),
+        Expr.VarRef variable => declared.Variables.GetValueOrDefault(variable.Name),
         Expr.PropertyAccess access => TypeOf(access.Target)?.Fields?.GetValueOrDefault(access.Property),
         Expr.IndexAccess { Arg: IndexArg.Single } access => TypeOf(access.Target)?.ItemType,
         _ => null,
@@ -173,10 +176,13 @@ internal sealed class PathReader(IReadOnlyDictionary<string, VarDef> declared, F
 
             case Expr.VarRef variable:
                 return [(state, state.Values.GetValueOrDefault(variable.Name)
-                    ?? (state.Facts.IsUnset(variable.Name) && declared.GetValueOrDefault(variable.Name)?.VarType == VarKind.String
+                    ?? (state.Facts.IsUnset(variable.Name) && declared.Variables.GetValueOrDefault(variable.Name)?.VarType == VarKind.String
                         ? new Known([new Alternative(StoryValue.Of(""), [])])
                         : TypeOf(variable)?.VarType == VarKind.Integer ? Known.Number
                         : Known.Nothing))];
+
+            case Expr.TextMapRead read:
+                return [(state, TextMap(read, state, piece))];
 
             case Expr.Ternary choice:
                 return Assume(choice.Condition, true, state).SelectMany(s => Evaluate(choice.WhenTrue, s, piece))
@@ -205,6 +211,22 @@ internal sealed class PathReader(IReadOnlyDictionary<string, VarDef> declared, F
             default:
                 return [(state, TypeOf(expression)?.VarType == VarKind.Integer ? Known.Number : Known.Nothing)];
         }
+    }
+
+    // Any of the texts the key can give, or the one a literal key does. Which one it is isn't followed along the path.
+    private Known TextMap(Expr.TextMapRead read, PathState state, Piece? piece)
+    {
+        if (!declared.TextMaps.TryGetValue(read.Name, out var textMap) || !_readingTextMaps.Add(read.Name))
+        {
+            return Known.Nothing;
+        }
+
+        var texts = Constant(read.Key) is { } value && ExpressionEvaluator.TextMapKey(value) is { } key
+            ? [textMap.Texts.GetValueOrDefault(key) ?? textMap.Default ?? ""]
+            : textMap.Texts.Values.Concat(textMap.Default is { } fallback ? [fallback] : []).Distinct(StringComparer.Ordinal).ToList();
+        var known = Known.Of(texts.SelectMany(text => Evaluate(new Expr.StringLiteral(text), state, piece)).ToList().SelectMany(v => v.Value.Alternatives));
+        _readingTextMaps.Remove(read.Name);
+        return known;
     }
 
     // Two strings, or a string and a value, put together; two numbers give a number.

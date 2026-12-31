@@ -1,4 +1,5 @@
 using System.Text;
+using Masterwork.ModuleFormat;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -54,6 +55,7 @@ public sealed class ExpressionEvaluator : IExpressionEvaluator
         Expr.StringLiteral s => StoryValue.Of(ExpandTemplate(s.Value, ctx)),
         Expr.BoolLiteral b => StoryValue.Of(b.Value),
         Expr.VarRef v => ctx.GetVariable(v.Name),
+        Expr.TextMapRead t => EvalTextMap(t, ctx),
         Expr.PropertyAccess p => EvalProperty(p, ctx),
         Expr.IndexAccess ix => EvalIndex(ix, ctx),
         Expr.Unary u => EvalUnary(u, ctx),
@@ -113,6 +115,7 @@ public sealed class ExpressionEvaluator : IExpressionEvaluator
                 Expr.PropertyAccess p => (p.Target, (VariablePath.Step)new VariablePath.Field(p.Property)),
                 Expr.IndexAccess { Arg: IndexArg.Single single } ix =>
                     (ix.Target, new VariablePath.Index(Evaluate(single.Value, ctx), single.FromEnd)),
+                Expr.TextMapRead t => throw new StoryEvalException($"'{t.Name}' is a text map, so nothing can be assigned to it"),
                 _ => throw new StoryEvalException($"'{source}' isn't a path: only a variable's fields, items and entries can be written"),
             };
             steps.Insert(0, step);
@@ -131,6 +134,60 @@ public sealed class ExpressionEvaluator : IExpressionEvaluator
         }
 
         return value;
+    }
+
+    // ── Text maps ────────────────────────────────────────────────────────────
+
+    private StoryValue EvalTextMap(Expr.TextMapRead read, IStoryEvalContext ctx)
+    {
+        var textMap = ctx.FindTextMap(read.Name)
+            ?? throw new StoryEvalException($"There's no text map '{read.Name}'; an array or a map is read with single brackets: {read.Name}[key]");
+        var key = TextMapKey(Evaluate(read.Key, ctx))
+            ?? throw new StoryEvalException($"Text map '{read.Name}' is read with one value, not a list or a record");
+
+        if (!textMap.Texts.TryGetValue(key, out var text) && (text = textMap.Default) is null)
+        {
+            _logger.LogWarning("Text map '{TextMap}' has no text for '{Key}' and no default, so it gave no text", read.Name, key);
+            return StoryValue.Of("");
+        }
+
+        return StoryValue.Of(ExpandTemplate(text, TextMapContext.Reading(read.Name, key, ctx)));
+    }
+
+    /// <summary>A value as it's written for a key in <see cref="TextMapDef.Texts"/>, or <see langword="null"/> for a list, map or record.</summary>
+    public static string? TextMapKey(StoryValue value) => value switch
+    {
+        StoryValue.BoolVal flag => flag.Value ? "true" : "false",
+        StoryValue.IntVal or StoryValue.StringVal => value.AsString(),
+        _ => null,
+    };
+
+    /// <summary>
+    /// What a text map's own text can read: session variables and text maps, but not the lets of the passage
+    /// reading it. Holds the texts being read, since one that leads back to itself would never end.
+    /// </summary>
+    private sealed class TextMapContext(IStoryEvalContext outer, IReadOnlyList<(string Name, string Key)> reading) : IStoryEvalContext
+    {
+        public static TextMapContext Reading(string name, string key, IStoryEvalContext ctx)
+        {
+            var (outer, reading) = ctx is TextMapContext nested ? (nested._outer, nested._reading) : (ctx, []);
+            return reading.Contains((name, key))
+                ? throw new StoryEvalException($"Text map '{name}' leads back to itself: {string.Join(" → ", reading.Select(r => r.Name))} → {name}")
+                : new TextMapContext(outer, [.. reading, (name, key)]);
+        }
+
+        private readonly IStoryEvalContext _outer = outer;
+        private readonly IReadOnlyList<(string Name, string Key)> _reading = reading;
+
+        public StoryValue GetVariable(string name) => _outer.GetSessionVariable(name);
+
+        public StoryValue GetSessionVariable(string name) => _outer.GetSessionVariable(name);
+
+        public TextMapDef? FindTextMap(string name) => _outer.FindTextMap(name);
+
+        public long RandBetween(long min, long max, string seedKey) => _outer.RandBetween(min, max, seedKey);
+
+        public IReadOnlyList<StoryValue> Shuffled(IReadOnlyList<StoryValue> items, string seedKey) => _outer.Shuffled(items, seedKey);
     }
 
     // ── Indexing ─────────────────────────────────────────────────────────────

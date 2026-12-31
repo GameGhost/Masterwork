@@ -131,7 +131,7 @@ public sealed class GameSession
         _passageRenderer = passageRenderer ?? new PassageRenderer(_expressionEvaluator);
         _draws = draws;
         _prng = new SessionPrng(masterSeed, draws);
-        _store = new VariableStore(module.Variables, _prng, _expressionEvaluator);
+        _store = new VariableStore(module.Variables, _prng, _expressionEvaluator, module.TextMaps);
         if (standardVars is not null)
         {
             foreach (var (k, v) in standardVars)
@@ -160,7 +160,7 @@ public sealed class GameSession
         _passageRenderer = passageRenderer ?? new PassageRenderer(_expressionEvaluator);
         _draws = draws;
         _prng = new SessionPrng(_masterSeed, draws);
-        _store = new VariableStore(module.Variables, _prng, _expressionEvaluator);
+        _store = new VariableStore(module.Variables, _prng, _expressionEvaluator, module.TextMaps);
         ViewState = new SessionViewState();
 
         _logger.LogDebug("Restoring session: {SnapshotCount} snapshots, history index {HistoryIndex}", save.Timeline.Count, save.HistoryIndex);
@@ -237,7 +237,7 @@ public sealed class GameSession
     {
         var prng = new SessionPrng(_masterSeed, _draws);
         prng.RestoreOccurrences(_prng.SnapshotOccurrences());
-        var detached = new VariableStore(new Dictionary<string, VarDef>(), prng, _expressionEvaluator);
+        var detached = new VariableStore(new Dictionary<string, VarDef>(), prng, _expressionEvaluator, _module.TextMaps);
         detached.RestoreSession(_store.SessionSnapshot());
         foreach (var (name, value) in lets ?? new Dictionary<string, StoryValue>())
         {

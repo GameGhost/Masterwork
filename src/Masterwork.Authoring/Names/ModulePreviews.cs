@@ -8,14 +8,14 @@ namespace Masterwork.Authoring.Names;
 public static class ModulePreviews
 {
     /// <summary>
-    /// The module with the previews in every passage and layout regenerated from its restext as it loads. A base
+    /// The module with the previews in every passage, layout and text map regenerated from its restext as it loads. A base
     /// passage that an override replaces is included.
     /// </summary>
-    /// <exception cref="InvalidDataException">A passage or layout isn't valid YAML.</exception>
+    /// <exception cref="InvalidDataException">A passage, layout or variable file isn't valid YAML.</exception>
     public static ModuleSource Regenerate(ModuleSource module)
     {
         var entries = Entries(new ModuleCheckContext(module, []));
-        return module.WithFiles(module.Files.Values.Where(f => FileRoles.Of(f.Path) == FileRole.Passage).Select(file =>
+        return module.WithFiles(module.Files.Values.Where(f => FileRoles.Of(f.Path) is FileRole.Passage or FileRole.Variables).Select(file =>
         {
             try
             {

@@ -7,7 +7,7 @@ namespace Masterwork.Authoring.Renames;
 
 /// <summary>
 /// The text a rename map deletes from a module, by file: a passage's whole file, a key's line in each locale and
-/// a variable's declaration. A name used only inside it goes with it.
+/// a variable's or text map's declaration. A name used only inside it goes with it.
 /// </summary>
 internal sealed class Removals
 {
@@ -22,6 +22,9 @@ internal sealed class Removals
     /// <summary>How many variable declarations go.</summary>
     public int Declarations { get; private set; }
 
+    /// <summary>How many text map declarations go.</summary>
+    public int TextMaps { get; private set; }
+
     /// <summary>Comments directly above a deleted declaration, which stay: they may be about what follows it too.</summary>
     public List<CommentMention> CommentsAbove { get; } = [];
 
@@ -31,6 +34,7 @@ internal sealed class Removals
         removals.Files.UnionWith(passageFiles.Where(f => f.NewPath is null && !f.IsNote).Select(f => f.Path));
         var keys = map.DeletedFrom(module.Id, DeletedKind.Key);
         var variables = map.DeletedFrom(module.Id, DeletedKind.Variable);
+        var textMaps = map.DeletedFrom(module.Id, DeletedKind.TextMap);
         foreach (var file in module.Files.Values.Where(f => !removals.Files.Contains(f.Path)))
         {
             switch (FileRoles.Of(file.Path))
@@ -41,8 +45,9 @@ internal sealed class Removals
                 case FileRole.Drafts when keys.Count > 0:
                     removals.AddDrafts(file, keys);
                     break;
-                case FileRole.Variables when variables.Count > 0:
-                    removals.AddDeclarations(module, file, variables);
+                case FileRole.Variables:
+                    removals.Declarations += removals.AddDeclarations(module, file, "variables", variables);
+                    removals.TextMaps += removals.AddDeclarations(module, file, "textMaps", textMaps);
                     break;
             }
         }
@@ -105,16 +110,23 @@ internal sealed class Removals
         }
     }
 
-    private void AddDeclarations(ModuleSource module, SourceFile file, IReadOnlySet<string> variables)
+    // Deletes the entries with these names under one field of a variable file, and says how many there were.
+    private int AddDeclarations(ModuleSource module, SourceFile file, string field, IReadOnlySet<string> names)
     {
+        var count = 0;
+        if (names.Count == 0)
+        {
+            return count;
+        }
+
         List<YamlMappingNode> lists;
         try
         {
-            lists = [.. ModuleScanner.Documents(file.Text).OfType<YamlMappingNode>().Select(d => PassageNodes.Child(d, "variables")).OfType<YamlMappingNode>()];
+            lists = [.. ModuleScanner.Documents(file.Text).OfType<YamlMappingNode>().Select(d => PassageNodes.Child(d, field)).OfType<YamlMappingNode>()];
         }
         catch (YamlException)
         {
-            return; // Reported when variables are looked for.
+            return count; // Reported when variables are looked for.
         }
 
         foreach (var list in lists)
@@ -122,21 +134,23 @@ internal sealed class Removals
             var entries = list.Children.Select(e => (Name: (e.Key as YamlScalarNode)?.Value ?? "", Start: (int)e.Key.Start.Index, Value: e.Value)).ToList();
             if (list.Style == MappingStyle.Flow)
             {
-                Declarations += AddRuns(file, [.. entries.Select(e => (e.Name, e.Start, (int)e.Value.End.Index))], variables);
+                count += AddRuns(file, [.. entries.Select(e => (e.Name, e.Start, (int)e.Value.End.Index))], names);
                 continue;
             }
 
-            foreach (var (name, start, value) in entries.Where(e => variables.Contains(e.Name)))
+            foreach (var (name, start, value) in entries.Where(e => names.Contains(e.Name)))
             {
                 var line = LineStart(file.Text, start);
                 Add(file, line, DeclarationEnd(file.Text, line, start - line, value));
-                Declarations++;
+                count++;
                 if (line > 0 && LineStart(file.Text, line - 1) is var above && file.Text[above..line].Trim() is ['#', ..] comment)
                 {
                     CommentsAbove.Add(new CommentMention(new SourceLocation(module.Id, file.Path, ModuleScanner.LineOf(file.Text, above)), name, comment));
                 }
             }
         }
+
+        return count;
     }
 
     // A declaration ends with its value and the last line indented under it. Blank lines and comments after

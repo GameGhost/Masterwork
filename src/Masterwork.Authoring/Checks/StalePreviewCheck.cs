@@ -23,7 +23,7 @@ public sealed class StalePreviewCheck : IModuleCheck
     public IEnumerable<CheckIssue> Run(ModuleCheckContext module, YamlMappingNode options)
     {
         var entries = ModulePreviews.Entries(module);
-        foreach (var document in module.Documents.Where(d => d.Kind is DocumentKind.Passage or DocumentKind.Layout).DistinctBy(d => d.File))
+        foreach (var document in module.Documents.Where(d => d.Kind is DocumentKind.Passage or DocumentKind.Layout or DocumentKind.Variables).DistinctBy(d => d.File))
         {
             foreach (var stale in RestextPreviews.FindStale(module.Source.Files[document.File].Text, ModulePreviews.Find(entries, document.File)))
             {

@@ -21,7 +21,7 @@ public sealed record FileChange(string ModuleId, string Path, IReadOnlyList<Text
 /// <summary>A file the map deletes, with the passage in it.</summary>
 public sealed record DeletedFile(string ModuleId, string Path);
 
-/// <summary>A value that may hold a name to change but was left as it was: it couldn't be parsed or located, or it reads a field of a value whose type isn't known.</summary>
+/// <summary>A value that may hold a name to change but was left as it was: it couldn't be parsed or located, it reads a field of a value whose type isn't known, or it equals a choice's old value but isn't known to be one.</summary>
 public sealed record UnparsedValue(SourceLocation Where, string Text, string Error);
 
 /// <summary>A hand-written comment, or a line of a text file, that mentions an old name and is left for a person to reword.</summary>
@@ -82,6 +82,12 @@ public sealed class RenamePlan
     /// <summary>How many field names were replaced, generated previews' aside.</summary>
     public int FieldReferences { get; init; }
 
+    /// <summary>How many choice values were replaced, generated previews' aside.</summary>
+    public int ValueReferences { get; init; }
+
+    /// <summary>How many text map names were replaced.</summary>
+    public int TextMapReferences { get; init; }
+
     /// <summary>How many passage IDs were replaced, each passage's own included.</summary>
     public int PassageReferences { get; init; }
 
@@ -90,6 +96,9 @@ public sealed class RenamePlan
 
     /// <summary>How many variable declarations were deleted.</summary>
     public int DeletedDeclarations { get; init; }
+
+    /// <summary>How many text map declarations were deleted.</summary>
+    public int DeletedTextMaps { get; init; }
 
     /// <summary>The names to delete that no module has, which may be misspelled.</summary>
     public IReadOnlyList<DeletedName> NotFound { get; init; } = [];

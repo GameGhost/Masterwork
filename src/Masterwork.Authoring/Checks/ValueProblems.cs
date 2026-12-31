@@ -7,25 +7,25 @@ namespace Masterwork.Authoring.Checks;
 
 /// <summary>
 /// What the <c>variable-type</c> and <c>stored-text</c> checks find in the values of a module's passages,
-/// layouts and save metadata. One reading serves both, since both follow what each expression can give.
+/// layouts, save metadata and text maps. One reading serves both, since both follow what each expression can give.
 /// </summary>
 internal static class ValueProblems
 {
     /// <summary>Every problem, with the rule it breaks. None when the declarations are invalid: the module can't load, which is reported already.</summary>
     public static IReadOnlyList<(ValueRule Rule, CheckIssue Issue)> Of(ModuleCheckContext module)
     {
-        if (module.Variables is not { } declared)
+        if (module.Declarations is not { } declared)
         {
             return [];
         }
 
         var texts = new ReferencedTexts(module);
-        var stored = new StoredValues(declared);
+        var stored = new StoredValues(declared.Variables);
         return stored.Settle(() => Read(module, declared, stored, texts));
     }
 
     private static List<(ValueRule, CheckIssue)> Read(
-        ModuleCheckContext module, IReadOnlyDictionary<string, VarDef> declared, StoredValues stored, ReferencedTexts texts)
+        ModuleCheckContext module, ModuleDeclarations declared, StoredValues stored, ReferencedTexts texts)
     {
         // Each problem once: a restext entry can be used from several places in one passage.
         var problems = new List<(ValueRule, CheckIssue)>();
@@ -49,6 +49,16 @@ internal static class ValueProblems
                 foreach (var (node, _) in YamlValues.Walk(document.Root, FileRole.Manifest).Where(s => s.Role == ScalarRole.Template))
                 {
                     typer.Template(node.Value ?? "", Site(message => new CheckIssue(document.File, (int)node.Start.Line, $"save_metadata: {message}")), shown: true);
+                }
+            }
+            else if (document.Kind == DocumentKind.Variables)
+            {
+                // A text map's texts are shown wherever it's read, and read only session variables.
+                foreach (var scalar in YamlValues.Walk(document.Root, FileRole.Variables).Where(s => s.Role == ScalarRole.Template))
+                {
+                    var where = $"text map '{scalar.Owner}'";
+                    var typer = new ExpressionTyper(declared, stored.Read, _ => null, (key, reference) => Texts(key, reference, where, null));
+                    typer.Template(scalar.Node.Value ?? "", Site(message => new CheckIssue(document.File, (int)scalar.Node.Start.Line, $"{where}: {message}")), shown: true);
                 }
             }
         }

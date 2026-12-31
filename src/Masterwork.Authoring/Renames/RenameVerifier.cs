@@ -37,6 +37,9 @@ public static class RenameVerifier
     /// <summary>A record field is named that isn't the one named there before, by its new name.</summary>
     public const string FieldUse = "field-use";
 
+    /// <summary>A choice's value is written that isn't the one written there before, by its new name.</summary>
+    public const string ValueUse = "value-use";
+
     /// <summary>A <c>restext://</c> reference that resolved before doesn't now.</summary>
     public const string RestextReference = "restext-reference";
 
@@ -63,7 +66,7 @@ public static class RenameVerifier
             compared += CompareFiles(map, files, old, renamed, oldForm, newForm, failures);
             failures.AddRange(OldNames(renamed, map));
             failures.AddRange(RestextChecks(map, old, renamed, oldForm));
-            failures.AddRange(FieldChecks(map, files, old, before, renamed, after));
+            failures.AddRange(TypeChecks(map, files, old, before, renamed, after));
         }
 
         return new RenameVerification(failures, compared);
@@ -73,7 +76,8 @@ public static class RenameVerifier
     {
         var compared = 0;
         var deletedKeys = map.DeletedFrom(old.Id, DeletedKind.Key);
-        var deletedVariables = map.DeletedFrom(old.Id, DeletedKind.Variable);
+        (string, IReadOnlySet<string>)[] deleted =
+            [("variables", map.DeletedFrom(old.Id, DeletedKind.Variable)), ("textMaps", map.DeletedFrom(old.Id, DeletedKind.TextMap))];
         var moved = passageFiles.ToDictionary(f => f.Path, f => f.NewPath, StringComparer.Ordinal);
         var oldPaths = old.Files.Keys.Where(p => moved.GetValueOrDefault(p, p) is not null).ToDictionary(p => moved.GetValueOrDefault(p, p)!, p => p, StringComparer.Ordinal);
         foreach (var path in oldPaths.Keys.Union(renamed.Files.Keys).Order(StringComparer.Ordinal))
@@ -90,7 +94,7 @@ public static class RenameVerifier
             var pairs = role switch
             {
                 FileRole.Passage or FileRole.Variables or FileRole.Manifest or FileRole.PassageTest or FileRole.OtherYaml =>
-                    YamlPairs(oldFile.Text, newFile.Text, role, oldForm, newForm, deletedVariables),
+                    YamlPairs(oldFile.Text, newFile.Text, role, oldForm, newForm, deleted),
                 FileRole.Restext => RestextPairs(oldFile.Text, newFile.Text, oldForm, newForm, deletedKeys),
                 FileRole.Drafts => JsonPairs(oldFile.Text, newFile.Text, oldForm, newForm, deletedKeys),
                 FileRole.History => [new ValuePair("the file", oldFile.Text, newFile.Text)],
@@ -113,12 +117,12 @@ public static class RenameVerifier
     // What one value should be after the rename, and what it is; both in canonical form.
     private readonly record struct ValuePair(string What, string Expected, string Actual);
 
-    private static List<ValuePair> YamlPairs(string oldText, string newText, FileRole role, CanonicalForm oldForm, CanonicalForm newForm, IReadOnlySet<string> deletedVariables)
+    private static List<ValuePair> YamlPairs(string oldText, string newText, FileRole role, CanonicalForm oldForm, CanonicalForm newForm, (string Field, IReadOnlySet<string> Names)[] deleted)
     {
         List<ClassifiedScalar> olds, news;
         try
         {
-            olds = ModuleScanner.Documents(oldText).Select(d => role == FileRole.Variables ? Without(d, deletedVariables) : d).SelectMany(d => YamlValues.Walk(d, role)).ToList();
+            olds = ModuleScanner.Documents(oldText).Select(d => role == FileRole.Variables ? deleted.Aggregate(d, (left, names) => Without(left, names.Field, names.Names)) : d).SelectMany(d => YamlValues.Walk(d, role)).ToList();
         }
         catch (YamlException)
         {
@@ -145,20 +149,20 @@ public static class RenameVerifier
             newForm.Scalar(n, o.Role))).ToList();
     }
 
-    // A variables file as it is without some declarations. With none left, "variables:" has no value.
-    private static YamlNode Without(YamlNode document, IReadOnlySet<string> variables)
+    // A variables file as it is without some declarations. With none left, their field has no value.
+    private static YamlNode Without(YamlNode document, string field, IReadOnlySet<string> names)
     {
-        if (document is not YamlMappingNode root || PassageNodes.Child(root, "variables") is not YamlMappingNode declarations)
+        if (document is not YamlMappingNode root || PassageNodes.Child(root, field) is not YamlMappingNode declarations)
         {
             return document;
         }
 
-        foreach (var key in declarations.Children.Keys.OfType<YamlScalarNode>().Where(k => variables.Contains(k.Value ?? "")).ToList())
+        foreach (var key in declarations.Children.Keys.OfType<YamlScalarNode>().Where(k => names.Contains(k.Value ?? "")).ToList())
         {
             declarations.Children.Remove(key);
             if (declarations.Children.Count == 0 && declarations.Style != MappingStyle.Flow)
             {
-                root.Children[new YamlScalarNode("variables")] = new YamlScalarNode("");
+                root.Children[new YamlScalarNode(field)] = new YamlScalarNode("");
             }
         }
 
@@ -274,6 +278,12 @@ public static class RenameVerifier
             yield return new(OldName, $"{Location(site.Path, site.Start)} still names variable '{site.Name}'.");
         }
 
+        var oldTextMaps = map.TextMaps.Keys.Except(map.TextMaps.Values).ToHashSet(StringComparer.Ordinal);
+        foreach (var site in scan.TextMaps.Where(t => oldTextMaps.Contains(t.Name)))
+        {
+            yield return new(OldName, $"{Location(site.Path, site.Start)} still names text map '{site.Name}'.");
+        }
+
         var passages = map.PassagesFor(renamed.Id);
         var oldPassages = passages.Keys.Except(passages.Values).ToHashSet(StringComparer.Ordinal);
         foreach (var site in scan.Passages.Where(p => oldPassages.Contains(p.Name)))
@@ -301,15 +311,16 @@ public static class RenameVerifier
         {
             DeletedKind.Passage => passages.Values,
             DeletedKind.Key => map.Keys.Values,
+            DeletedKind.TextMap => map.TextMaps.Values,
             _ => variables.Values,
         }).ToHashSet(StringComparer.Ordinal);
     }
 
-    // That every field named belongs to the type it did before, by the name the map gives it. The tree
-    // comparison can't tell: an expression alone doesn't say whose field it reads.
-    private static IEnumerable<VerificationFailure> FieldChecks(RenameMap map, List<PassageFile> passageFiles, ModuleSource old, IReadOnlyList<ModuleSource> before, ModuleSource renamed, IReadOnlyList<ModuleSource> after)
+    // That every field and value belongs to the type it did before, by the name the map gives it. The tree
+    // comparison can't tell: an expression alone doesn't say whose field or value it names.
+    private static IEnumerable<VerificationFailure> TypeChecks(RenameMap map, List<PassageFile> passageFiles, ModuleSource old, IReadOnlyList<ModuleSource> before, ModuleSource renamed, IReadOnlyList<ModuleSource> after)
     {
-        if (map.Types.Count == 0 && map.Fields.Count == 0)
+        if (!map.NeedsTypes)
         {
             yield break;
         }
@@ -322,21 +333,35 @@ public static class RenameVerifier
 
         var removals = Removals.Find(map, old, passageFiles);
         var moved = passageFiles.Where(f => f.NewPath is not null).ToDictionary(f => f.Path, f => f.NewPath!, StringComparer.Ordinal);
-        var expected = TypeNames.Find(old, before)?.Fields.Where(f => !removals.Cover(f.Place.Path, f.Place.Start))
-            .Select(f => (f.Place, Name: $"{map.Type(f.Type!)}.{map.Field(f.Type!, f.Field)}")).ToLookup(f => moved.GetValueOrDefault(f.Place.Path, f.Place.Path));
-        var found = now.Fields.Select(f => (f.Place, Name: $"{f.Type}.{f.Field}")).ToLookup(f => f.Place.Path);
-        foreach (var path in renamed.Files.Keys)
+        var was = TypeNames.Find(old, before);
+        var fields = Compare(FieldUse, "field",
+            was?.Fields.Select(f => (f.Place, $"{map.Type(f.Type!)}.{map.Field(f.Type!, f.Field)}")) ?? [],
+            now.Fields.Select(f => (f.Place, $"{f.Type}.{f.Field}")));
+        var values = Compare(ValueUse, "value",
+            was?.Values.Select(v => (v.Place, $"{map.Type(v.Type!)}.{map.Value(v.Type!, v.Word)}")) ?? [],
+            now.Values.Select(v => (v.Place, $"{v.Type}.{v.Word}")));
+        foreach (var failure in fields.Concat(values))
         {
-            // Names at one place, of several types, may sort differently by their new names.
-            var olds = InOrder(expected?[path] ?? []);
-            var news = InOrder(found[path]);
-            var differs = Enumerable.Range(0, Math.Max(olds.Count, news.Count)).FirstOrDefault(i => olds.ElementAtOrDefault(i).Name != news.ElementAtOrDefault(i).Name, -1);
-            if (differs >= 0)
+            yield return failure;
+        }
+
+        IEnumerable<VerificationFailure> Compare(string check, string what, IEnumerable<(SourcePlace Place, string Name)> expected, IEnumerable<(SourcePlace Place, string Name)> found)
+        {
+            var expectedIn = expected.Where(u => !removals.Cover(u.Place.Path, u.Place.Start)).ToLookup(u => moved.GetValueOrDefault(u.Place.Path, u.Place.Path));
+            var foundIn = found.ToLookup(u => u.Place.Path);
+            foreach (var path in renamed.Files.Keys)
             {
-                var (text, place) = differs < news.Count ? (renamed.Files[path].Text, news[differs].Place) : (old.Files[olds[differs].Place.Path].Text, olds[differs].Place);
-                yield return new(FieldUse,
-                    $"{renamed.Id}: {path}:{ModuleScanner.LineOf(text, place.Start)}: expected the field {olds.ElementAtOrDefault(differs).Name ?? "(none)"}, " +
-                    $"found {news.ElementAtOrDefault(differs).Name ?? "(none)"}.");
+                // Names at one place, of several types, may sort differently by their new names.
+                var olds = InOrder(expectedIn[path]);
+                var news = InOrder(foundIn[path]);
+                var differs = Enumerable.Range(0, Math.Max(olds.Count, news.Count)).FirstOrDefault(i => olds.ElementAtOrDefault(i).Name != news.ElementAtOrDefault(i).Name, -1);
+                if (differs >= 0)
+                {
+                    var (text, place) = differs < news.Count ? (renamed.Files[path].Text, news[differs].Place) : (old.Files[olds[differs].Place.Path].Text, olds[differs].Place);
+                    yield return new(check,
+                        $"{renamed.Id}: {path}:{ModuleScanner.LineOf(text, place.Start)}: expected the {what} {olds.ElementAtOrDefault(differs).Name ?? "(none)"}, " +
+                        $"found {news.ElementAtOrDefault(differs).Name ?? "(none)"}.");
+                }
             }
         }
 

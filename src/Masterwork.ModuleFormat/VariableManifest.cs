@@ -9,8 +9,8 @@ namespace Masterwork.ModuleFormat;
 /// <c>name: type</c> line, and the variable starts at its type's own default (see
 /// <see cref="VarDef.Default"/>). The expanded <c>name: {type: ..., default: ...}</c> form sets another
 /// starting value, inline <c>values:</c>, or an array's or map's <c>itemType</c>/<c>keyType</c>.
-/// <c>types:</c> names choice types (<c>values:</c>) and record types (<c>fields:</c>). The format is
-/// specified in <c>docs/mws-format-latest.md</c> §2.
+/// <c>types:</c> names choice types (<c>values:</c>) and record types (<c>fields:</c>), and <c>textMaps:</c>
+/// declares text maps (<see cref="TextMapDef"/>). The format is specified in <c>docs/mws-format-latest.md</c> §2.
 ///
 /// <c>standard_variables:</c> is a legacy-compat read path only — the extractor no longer
 /// generates it (every discovered variable, including nameA-E, townname, players, etc., now gets
@@ -36,7 +36,7 @@ public sealed class VariableManifest : IVariableManifest
     }
 
     /// <inheritdoc/>
-    public IReadOnlyDictionary<string, VarDef> Parse(IReadOnlyList<string> yamlTexts, ModuleWarnings? warnings = null)
+    public ModuleDeclarations Parse(IReadOnlyList<string> yamlTexts, ModuleWarnings? warnings = null)
     {
         var ctx = new YamlParseContext(warnings, "variable declarations", _logger);
         var roots = yamlTexts.Select(LoadRoot).ToList();
@@ -64,11 +64,12 @@ public sealed class VariableManifest : IVariableManifest
                 result[name] = ParseDeclaration(name, $"variable '{name}'", node, types, ctx);
             }
 
-            root.WarnUnmatchedFields(ctx, "variable file", "standard_variables", "types", "variables");
+            root.WarnUnmatchedFields(ctx, "variable file", "standard_variables", "types", "variables", "textMaps");
         }
 
-        _logger.LogDebug("Parsed variable manifest: {Count} variables, {TypeCount} types", result.Count, types.Count);
-        return result;
+        var textMaps = ParseTextMaps(roots, types, result, ctx);
+        _logger.LogDebug("Parsed variable manifest: {Count} variables, {TypeCount} types, {TextMapCount} text maps", result.Count, types.Count, textMaps.Count);
+        return new ModuleDeclarations(result, textMaps);
     }
 
     private static YamlMappingNode LoadRoot(string yamlText)
@@ -262,6 +263,81 @@ public sealed class VariableManifest : IVariableManifest
         VarKind.RecordArray => new VarDef { Name = "record", TypeName = "record", VarType = VarKind.Record },
         _ => null,
     };
+
+    // ── textMaps: ────────────────────────────────────────────────────────────
+
+    private static Dictionary<string, TextMapDef> ParseTextMaps(
+        List<YamlMappingNode> roots, Dictionary<string, VarDef> types, Dictionary<string, VarDef> variables, YamlParseContext ctx)
+    {
+        if (roots.Select(r => r.TryGet("textMaps")).FirstOrDefault(t => t is not (null or YamlMappingNode)) is { } misshapen)
+        {
+            throw Invalid(ctx, "'textMaps'", $"expected a mapping but found a {YamlNodeExtensions.DescribeKind(misshapen)}");
+        }
+
+        var declared = new Dictionary<string, YamlNode>(StringComparer.Ordinal);
+        foreach (var (name, node) in roots.SelectMany(r => Entries(r.GetMapping("textMaps", ctx))))
+        {
+            declared[name] = node;
+        }
+
+        return declared.ToDictionary(d => d.Key, d => ParseTextMap(d.Key, d.Value, types, variables, ctx), StringComparer.Ordinal);
+    }
+
+    private static TextMapDef ParseTextMap(
+        string name, YamlNode node, Dictionary<string, VarDef> types, Dictionary<string, VarDef> variables, YamlParseContext ctx)
+    {
+        var label = $"text map '{name}'";
+        if (node is not YamlMappingNode map)
+        {
+            throw Invalid(ctx, label, $"expected a mapping but found a {YamlNodeExtensions.DescribeKind(node)}");
+        }
+
+        if (variables.Keys.FirstOrDefault(v => string.Equals(v, name, StringComparison.OrdinalIgnoreCase)) is { } variable)
+        {
+            throw Invalid(ctx, label, $"the session variable '{variable}' has the same name");
+        }
+
+        var keyType = TypeField(label, map, "keyType", types, ctx);
+        if (keyType.Values is null && keyType.VarType is not (VarKind.Integer or VarKind.Boolean))
+        {
+            throw Invalid(ctx, label, $"'keyType' must be 'int', 'bool' or a declared type with 'values', but is '{keyType.Name}'");
+        }
+
+        if (map.TryGet("values") is not YamlMappingNode { Children.Count: > 0 } values)
+        {
+            throw Invalid(ctx, label, "'values' must be a mapping of one or more keys to their texts");
+        }
+
+        var texts = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var (written, text) in Entries(values))
+        {
+            if (!TextMapDef.TryParseKey(keyType, written, out var key))
+            {
+                var expected = keyType.Values is { } words ? $"one of {string.Join(", ", words)}"
+                    : keyType.VarType == VarKind.Integer ? "an integer" : "'true' or 'false'";
+                throw Invalid(ctx, label, $"a key must be {expected} but is '{written}'");
+            }
+
+            if (!texts.TryAdd(key, ParseText(label, $"the text for '{written}'", text, ctx)))
+            {
+                throw Invalid(ctx, label, $"'values' gives the key '{key}' twice");
+            }
+        }
+
+        map.WarnUnmatchedFields(ctx, label, "keyType", "values", "default");
+        return new TextMapDef
+        {
+            Name = name,
+            KeyType = keyType,
+            Texts = texts,
+            Default = map.TryGet("default") is { } fallback ? ParseText(label, "'default'", fallback, ctx) : null,
+        };
+    }
+
+    private static string ParseText(string label, string what, YamlNode node, YamlParseContext ctx) =>
+        node is YamlScalarNode text
+            ? text.Value ?? ""
+            : throw Invalid(ctx, label, $"{what} must be a text value but is a {YamlNodeExtensions.DescribeKind(node)}");
 
     // ── default: ─────────────────────────────────────────────────────────────
 

@@ -326,7 +326,7 @@ pause/resume, wire `AppLifecycleAudioBridge` to `OnResignActivation`/`OnActivate
 
 | File | Purpose |
 |---|---|
-| `docs/mws-format-latest.md` | **Authoritative current spec** — currently v0.6; edit this for changes |
+| `docs/mws-format-latest.md` | **Authoritative current spec** — currently v0.7; edit this for changes |
 | `docs/mws-format-v0.5.md` | Frozen v0.5, kept because v0.6 changed how narration resolves (not additive) |
 
 The extractor stamps `format:` from `MwsFormatVersion.Current`, so bumping that constant is all a new
@@ -334,13 +334,15 @@ version needs on the extractor side. Older frozen versions don't exist: v0.3 was
 `latest` was revised (a process gap), and `mws-format-v0.4.md` was deleted on purpose because v0.5 was
 purely additive (new `audio:` fields/`audio_track` node, nothing renamed or removed) and the only
 consumers of the format are the template and canonical modules in `Masterwork-Modules`, which get
-updated in lockstep with engine changes anyway. Freezing remains the default for major revisions
+updated in lockstep with engine changes anyway. There's no `mws-format-v0.6.md` for the same reason:
+v0.7 adds text maps (`textMaps:`, `X[[key]]`), and the one older form it takes over, an index that
+starts with an array literal, is one no module uses. Freezing remains the default for major revisions
 (below); skip it only when the same reasoning applies (purely additive, no external/frozen consumers
 depending on the old spec text).
 
 **Versioning protocol for format docs:**
 - **Minor / QoL changes** (clarifications, new examples, field descriptions) → edit `mws-format-latest.md` inline.
-- **Major revisions** (new node types, breaking field renames, structural changes) → first copy `mws-format-latest.md` to `mws-format-vN.md` to freeze the current version, then make the v(N+1) changes to `latest`, unless the additive/no-frozen-consumers exception above applies. Example: before introducing v0.7, copy `latest` as `mws-format-v0.6.md`, then revise `latest` for v0.7.
+- **Major revisions** (new node types, breaking field renames, structural changes) → first copy `mws-format-latest.md` to `mws-format-vN.md` to freeze the current version, then make the v(N+1) changes to `latest`, unless the additive/no-frozen-consumers exception above applies. Example: before introducing v0.8, copy `latest` as `mws-format-v0.7.md`, then revise `latest` for v0.8.
 
 ---
 

@@ -31,6 +31,14 @@ public sealed record ModuleDocument(string File, DocumentKind Kind, string? Id, 
 {
     /// <summary>The 1-based line of a passage's <c>passage_id</c>, or 0 without one.</summary>
     internal int IdLine => (int)(PassageNodes.Scalar(Root, "passage_id")?.Start.Line ?? 0);
+
+    /// <summary>Where names can appear in it.</summary>
+    internal FileRole Role => Kind switch
+    {
+        DocumentKind.Manifest => FileRole.Manifest,
+        DocumentKind.Variables => FileRole.Variables,
+        _ => FileRole.Passage,
+    };
 }
 
 /// <summary>One restext entry as the module loads it.</summary>
@@ -88,10 +96,13 @@ public sealed class ModuleCheckContext
     public string DefaultLocale { get; }
 
     /// <summary>
-    /// The declared session variables, the asset packs' included, as the app reads them; null when a
-    /// declaration is invalid, which stops the module from loading.
+    /// The declared session variables and text maps, the asset packs' included, as the app reads them, with the
+    /// text maps' texts as written; null when a declaration is invalid, which stops the module from loading.
     /// </summary>
-    public IReadOnlyDictionary<string, VarDef>? Variables { get; private set; }
+    public ModuleDeclarations? Declarations { get; private set; }
+
+    /// <summary>The variables of <see cref="Declarations"/>, or null when it is.</summary>
+    public IReadOnlyDictionary<string, VarDef>? Variables => Declarations?.Variables;
 
     /// <summary>
     /// Whether the module was written for a format older than v0.6, which added declared types: going by its
@@ -175,7 +186,7 @@ public sealed class ModuleCheckContext
             .ToList();
     }
 
-    // An invalid type or variable stops the module from loading. The declarations are read together, as the
+    // An invalid type, variable or text map stops the module from loading. The declarations are read together, as the
     // app does: the module's own file, its asset packs', then variables/.
     private void LoadDeclarations()
     {
@@ -185,7 +196,7 @@ public sealed class ModuleCheckContext
             .Concat(own.Where(f => f != "_variables.yaml").Select(f => Source.Files[f].Text));
         try
         {
-            Variables = new VariableManifest().Parse(texts.ToList());
+            Declarations = new VariableManifest().Parse(texts.ToList());
         }
         catch (MwsParseException ex)
         {
