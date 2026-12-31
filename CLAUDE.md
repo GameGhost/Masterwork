@@ -355,8 +355,10 @@ depending on the old spec text).
   images, and audio (BGM/SFX/VO) alike — comes from Renegade Game Studios' own community-resources
   release for *My Father's Work*:
   <https://renegadegamestudios.com/blog/my-fathers-work-app-update-community-resources/>
-  Per that release, individual files may be copied and modified into a real project as needed; only
-  the reference archive itself must never be mirrored wholesale into a public repo.
+  The release page names no licence, so this project treats the material as CC BY-NC-SA 4.0 as a
+  working assumption: never write that Renegade licensed it that way. This project copies and modifies
+  individual files as needed; the reference archive itself must never be mirrored wholesale into a
+  public repo.
   `src/Masterwork.App.Theme.MyFathersWork/` (images/fonts — see its own `NOTICE.md`) and each
   module's `.source/*.cs` (see `Masterwork-Modules/NOTICE.md`) are the documented examples so far;
   any other file pulled from this same release (e.g. Phase 4's real audio content) follows the same

@@ -8,14 +8,14 @@ Studios' own community-resources release for *My Father's Work*:
 
 <https://renegadegamestudios.com/blog/my-fathers-work-app-update-community-resources/>
 
-Per that release, individual files may be copied and modified as needed; the reference source
-itself (the full asset/project archive it was drawn from) is not mirrored here — only the specific
-files this theme actually uses, cherry-picked per screen.
+The release page names no licence. It says the files are released "so that interested community
+members can continue companion app development efforts independently". Until Renegade Game Studios
+states terms, this project treats the material as CC BY-NC-SA 4.0: credited, non-commercial and shared
+alike. That is this project's own working assumption, not a licence Renegade Game Studios has given.
 
-This is a deliberate, documented exception to this repo's general rule against committing CC
-BY-NC-SA reference material derived from the official app (see this repo's own `CLAUDE.md`) — that
-rule covers the broader reference material used for content extraction, not this specific community
-release.
+The reference source itself (the full asset/project archive) is not mirrored here — only the specific
+files this theme actually uses, cherry-picked per screen. That is a deliberate, documented exception to
+this repo's general rule against committing reference material (see this repo's own `CLAUDE.md`).
 
 Some files under `wwwroot/images/ui/` (`button_brown.webp`, `button_green.webp`, `button_red.webp`,
 `button_question.webp`, `slider_base.webp`, `slider_button.webp`, `checkbox_outline.webp`,
@@ -31,8 +31,7 @@ just via an already-processed copy.
 
 `wwwroot/images/module-select/tile-border-inactive.webp` and `tile-border-active.webp` are a
 different case: they were moved here from the `cost-of-disease` module's own `assets/images/`
-(`Masterwork-Modules` repo), not from the RGS community release. Per that repo's own `CLAUDE.md`,
-module assets are project-internal/original MWS content, not CC BY-NC-SA — these were
+(`Masterwork-Modules` repo), not from the RGS community release. These were
 module-specific per-tile borders that became theme-owned defaults instead (any module can still
 supply its own via `ModuleThumbnail.BorderInactive`/`BorderActive`, just not consumed by the app's
 default rendering yet).
@@ -50,7 +49,8 @@ the photographic art (`backgrounds/` `manor-combined`, `mountain`, `sky-dome`, `
 `wwwroot/fonts/averia-libre-v16-latin-regular.woff2` are Google Fonts (SIL Open Font License) — an
 unrelated, separately-licensed source, copied here (also via `my-fathers-work-template`, which
 bundles the full family) purely for visual consistency between in-game chrome and the app's own
-shell, not part of the RGS asset exception above.
+shell, not part of the RGS asset exception above. Their licences, with the copyright notices, are beside
+them: `OFL-GermaniaOne.txt` and `OFL-Averia.txt`.
 
 ## Audio assets
 

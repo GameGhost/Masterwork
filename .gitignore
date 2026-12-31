@@ -57,7 +57,7 @@ CodeCoverage/
 TestResult.xml
 nunit-*.xml
 
-# Extracted scenario output (CC BY-NC-SA derived; not committed)
+# Extracted scenario output (derived from Renegade's release; not committed)
 _extracted/
 
 # AI
