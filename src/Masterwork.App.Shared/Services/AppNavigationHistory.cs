@@ -51,6 +51,18 @@ public sealed class AppNavigationHistory
         return true;
     }
 
+    /// <summary>
+    /// Puts back a route <see cref="TryGoBack"/> popped, for a page that stayed open instead of leaving for
+    /// it, so the next back-press still has it. A route already next in line isn't added twice.
+    /// </summary>
+    public void CancelGoBack(string relativeUri)
+    {
+        if (!_history.TryPeek(out var next) || next != relativeUri)
+        {
+            _history.Push(relativeUri);
+        }
+    }
+
     private static bool IsPlayRoute(string relativeUri) =>
         relativeUri.TrimStart('/').Equals("play", StringComparison.OrdinalIgnoreCase);
 }

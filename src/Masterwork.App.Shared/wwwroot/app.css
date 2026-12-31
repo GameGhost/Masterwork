@@ -628,16 +628,81 @@ body {
     border-radius: 0.5rem;
 }
 
-.mws-module-language {
-    position: absolute;
-    bottom: 0.75rem;
-    right: 1rem;
+/* The language pickers with Play beside them. The pickers sit side by side, and stack when their
+   names don't fit. */
+.mws-module-start {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.75rem;
+    min-width: 0;
 }
 
-/* The voice dropdown takes the opposite corner from the text language dropdown. */
-.mws-module-language.mws-module-voice {
-    right: auto;
-    left: 1rem;
+.mws-module-languages {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0.4rem 0.75rem;
+    min-width: 0;
+}
+
+.mws-module-language-field {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    gap: 0.15rem;
+    max-width: 100%;
+    font-size: 0.85rem;
+}
+
+.mws-module-language {
+    width: 100%;
+    text-overflow: ellipsis;
+}
+
+/* New Game stays in the page behind the voice step, so going back finds it as it was. */
+.mws-start-new-game[hidden] {
+    display: none;
+}
+
+/* The voice step (VoiceStep.razor): centred in the screen, scrolling when the tracks don't fit. */
+.mws-voice-step {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    box-sizing: border-box;
+    width: min(32rem, 100%);
+    min-height: 0;
+    margin: auto;
+    overflow-y: auto;
+}
+
+.mws-voice-step h2,
+.mws-voice-step p {
+    margin: 0;
+    text-align: center;
+}
+
+.mws-voice-step-tracks {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+}
+
+.mws-voice-step-tracks label {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    min-height: 2.6rem;
+    cursor: pointer;
+}
+
+.mws-voice-step-tracks input {
+    flex: none;
+}
+
+.mws-voice-step .mws-dialog-actions {
+    justify-content: center;
+    margin-top: 0;
 }
 
 .mws-save-row {

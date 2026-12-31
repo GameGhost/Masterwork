@@ -1901,8 +1901,9 @@ voices:
     name: 'Female narrator'
 ```
 
-Each playthrough keeps its own voice language (or None) and voice track, chosen on the New Game
-screen, changed from the in-game Options, and stored with its saves. The New Game choice lists
+Each playthrough keeps its own voice language (or None) and voice track, stored with its saves. The
+language is chosen on the New Game screen, and the track just before the game starts, when that
+language has more than one. Both can be changed from the in-game Options. The language choice lists
 None and every language the module is narrated in, installed or offered by a catalog voice pack. It is
 preselected by the app-wide **voice language** in Options, one of:
 
@@ -1914,8 +1915,12 @@ preselected by the app-wide **voice language** in Options, one of:
 
 Only best match tries more than one language. Each choice matches the tracks' languages as under
 *Matching a locale*, so a `fr-CA` choice plays a `fr` track. The in-game Options list only None and
-the module's languages, and show None while nothing is narrated. The track picked in game is also remembered per
-module, to preselect next time. A save made before voice languages were stored resumes with
+the module's languages, and show None while nothing is narrated.
+
+The track last picked, when starting a game or in game, is remembered per module and voice language,
+and preselects the next new game's; without one, the language's first track is preselected. Changing
+the voice language in game keeps the same track id if the new language has it, else takes that
+language's first track. A save made before voice languages were stored resumes with
 the one the app-wide setting picks from what's installed.
 
 ### Voice packs

@@ -17,7 +17,7 @@ public static class LanguageNames
             var name = culture.NativeName;
 
             // A culture the platform has no data for comes back named after its own code, e.g. "xx (YY)".
-            var language = code.Split('-')[0];
+            var language = Language(code);
             if (string.IsNullOrWhiteSpace(name) || culture.Equals(CultureInfo.InvariantCulture)
                 || string.Equals(name, language, StringComparison.OrdinalIgnoreCase)
                 || name.StartsWith(language + " (", StringComparison.OrdinalIgnoreCase))
@@ -32,4 +32,27 @@ public static class LanguageNames
             return code;
         }
     }
+
+    /// <summary>
+    /// <paramref name="code"/>'s name as a picker listing <paramref name="list"/> shows it: its own
+    /// name without the region (<c>"Français"</c> for <c>fr-CA</c>), or with it
+    /// (<see cref="Native"/>) when the list holds another variant of the same language.
+    /// </summary>
+    public static string InList(string code, IEnumerable<string> list)
+    {
+        var language = Language(code);
+        var hasOtherVariant = list.Any(other =>
+            string.Equals(Language(other), language, StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(other, code, StringComparison.OrdinalIgnoreCase));
+        if (hasOtherVariant)
+        {
+            return Native(code);
+        }
+
+        // A language the platform has no name for keeps its whole code.
+        var name = Native(language);
+        return name == language ? Native(code) : name;
+    }
+
+    private static string Language(string code) => code.Split('-')[0];
 }

@@ -40,7 +40,7 @@ public class AppStringsTests
     [Fact]
     public void FrenchIsOfferedOnce_AsGenericFrench()
     {
-        Assert.Equal([("en-US", "English (United States)"), ("fr", "Français")], AppUiCultures.Supported);
+        Assert.Equal([("en-US", "English"), ("fr", "Français")], AppUiCultures.Supported);
     }
 
     [Fact]

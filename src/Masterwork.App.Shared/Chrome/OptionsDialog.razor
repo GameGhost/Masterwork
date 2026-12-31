@@ -49,6 +49,7 @@
 
                 @if (DialogContext == OptionsDialogContext.MainMenu)
                 {
+                    var moduleLanguages = ModuleLanguageChoices();
                     <label class="mws-options-row">
                         <span class="mws-options-label">@AppStrings.OptionsDialog_AppLanguage</span>
                         <div class="mws-options-controls">
@@ -67,9 +68,9 @@
                         <div class="mws-options-controls">
                             <select value="@(_draft.PreferredModuleLanguage ?? "")" @onchange="OnPreferredModuleLanguageChanged">
                                 <option value="">@AppStrings.OptionsDialog_SameAsApp</option>
-                                @foreach (var lang in ModuleLanguageChoices())
+                                @foreach (var lang in moduleLanguages)
                                 {
-                                    <option value="@lang">@LanguageNames.Native(lang)</option>
+                                    <option value="@lang">@LanguageNames.InList(lang, moduleLanguages)</option>
                                 }
                             </select>
                             <span class="mws-options-hint" title="@AppStrings.OptionsDialog_ModuleLanguageHint">ⓘ</span>
@@ -87,19 +88,20 @@
                                 <option value="@VoiceSelection.None">@AppStrings.OptionsDialog_VoiceNone</option>
                                 @foreach (var lang in _sessionVoiceLanguages)
                                 {
-                                    <option value="@lang">@LanguageNames.Native(lang)</option>
+                                    <option value="@lang">@LanguageNames.InList(lang, _sessionVoiceLanguages)</option>
                                 }
                             </select>
                         }
                         else
                         {
+                            var voiceLanguages = VoiceLanguageChoices();
                             <select class="mws-voice-language" value="@(_draft.VoiceLanguage ?? "")" @onchange="OnVoiceLanguageChanged">
                                 <option value="">@AppStrings.OptionsDialog_VoiceBestMatch</option>
                                 <option value="@VoiceSelection.SameAsText">@AppStrings.OptionsDialog_VoiceSameAsModule</option>
                                 <option value="@VoiceSelection.None">@AppStrings.OptionsDialog_VoiceNone</option>
-                                @foreach (var lang in VoiceLanguageChoices())
+                                @foreach (var lang in voiceLanguages)
                                 {
-                                    <option value="@lang">@LanguageNames.Native(lang)</option>
+                                    <option value="@lang">@LanguageNames.InList(lang, voiceLanguages)</option>
                                 }
                             </select>
                             <span class="mws-options-hint" title="@AppStrings.OptionsDialog_VoiceLanguageHint">ⓘ</span>
@@ -238,20 +240,21 @@
     private void ResetSessionVoice()
     {
         _sessionVoice = Session.Voice?.Track.Language;
-        _sessionTrackId = Session.Voice?.Track.Id;
+        // The stored track when it isn't playing (its pack is missing), so turning narration back on keeps it.
+        _sessionTrackId = Session.Voice?.Track.Id ?? Session.VoiceChoice?.TrackId;
     }
 
     // Every known language, plus the current choice so it stays selectable.
-    private IEnumerable<string> ModuleLanguageChoices() => WithChoice(_known.Text, _draft.PreferredModuleLanguage);
+    private IReadOnlyList<string> ModuleLanguageChoices() => WithChoice(_known.Text, _draft.PreferredModuleLanguage);
 
     // Every known voice language, plus the current choice.
-    private IEnumerable<string> VoiceLanguageChoices() =>
+    private IReadOnlyList<string> VoiceLanguageChoices() =>
         WithChoice(_known.Voice, _draft.VoiceLanguage is VoiceSelection.None or VoiceSelection.SameAsText ? null : _draft.VoiceLanguage);
 
-    private static IEnumerable<string> WithChoice(IEnumerable<string> languages, string? chosen) =>
-        (chosen is null ? languages : languages.Append(chosen))
+    private static IReadOnlyList<string> WithChoice(IEnumerable<string> languages, string? chosen) =>
+        [.. (chosen is null ? languages : languages.Append(chosen))
             .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(LanguageNames.Native, StringComparer.CurrentCultureIgnoreCase);
+            .OrderBy(LanguageNames.Native, StringComparer.CurrentCultureIgnoreCase)];
 
     private static bool SameLanguage(string? a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
@@ -260,10 +263,10 @@
             ? [.. Session.Voices.Select(v => v.Track).Where(t => SameLanguage(t.Language, language))]
             : [];
 
+    // The track to play after a change of voice language: the same id if the new language has it, else
+    // its first. The one remembered for that language only preselects a new game's.
     private string? DraftTrackId(IReadOnlyList<Masterwork.ModuleFormat.VoiceTrack> tracks) =>
-        Session.ModuleId is { } moduleId && tracks.Count > 0
-            ? VoiceSelection.SelectTrack(tracks[0].Language, tracks, _sessionTrackId ?? VoiceSelection.PreferredTrackId(_draft, moduleId, tracks[0].Language))?.Id
-            : null;
+        VoiceSelection.SelectTrack(tracks.FirstOrDefault()?.Language, tracks, _sessionTrackId)?.Id;
 
     private void OnVoiceLanguageChanged(ChangeEventArgs e)
     {
@@ -275,7 +278,6 @@
     {
         var value = e.Value?.ToString();
         _sessionVoice = string.IsNullOrEmpty(value) || value == VoiceSelection.None ? null : value;
-        _sessionTrackId = null;
     }
 
     // The track picked is also remembered for the module, to preselect next time.
@@ -289,13 +291,14 @@
     }
 
     private bool SessionVoiceChanged() =>
-        !SameLanguage(_sessionVoice, Session.Voice?.Track.Language) || _sessionTrackId != Session.Voice?.Track.Id;
+        !SameLanguage(_sessionVoice, Session.Voice?.Track.Language)
+        || (_sessionVoice is not null && _sessionTrackId != Session.Voice?.Track.Id);
 
     // In game, a voice language whose pack isn't installed asks first. Declining resets the voice
     // and leaves the dialog open, with nothing applied.
     private async Task<SessionVoice?> ConfirmSessionVoiceAsync(string moduleId)
     {
-        var voice = new SessionVoice(_sessionVoice, _sessionTrackId);
+        var voice = new SessionVoice(_sessionVoice, DraftTrackId(DraftVoiceTracks()));
         if (SameLanguage(_sessionVoice, Session.Voice?.Track.Language))
         {
             return voice;
@@ -307,9 +310,9 @@
             return null;
         }
 
-        // Picks up the tracks of a pack just downloaded.
+        // Picks up the tracks of a pack just downloaded, before choosing among them.
         await Narration.ActivateAsync();
-        return confirmed;
+        return confirmed with { TrackId = DraftTrackId(DraftVoiceTracks()) };
     }
 
     // Volume/mute changes are pushed live (immediately audible while dragging/toggling), not just
