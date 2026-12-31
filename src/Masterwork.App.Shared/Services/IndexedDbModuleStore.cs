@@ -42,13 +42,11 @@ public sealed class IndexedDbModuleStore(IJSRuntime js, IModuleLoader loader, IA
         string? ManifestYaml
     );
 
-    // Thumbnails resolve to blob: object URLs (see ResolveThumbnailAsync) that must be revoked or the
-    // browser keeps their backing data alive for the tab's remaining lifetime (same concern
-    // SessionAssetSource.RevokeAllAsync exists for). This store is DI-scoped, which on
-    // WASM/MAUI BlazorWebView effectively means "app lifetime" (see AssetResolver's own remarks on the
-    // same lifetime), so the previous batch is revoked at the top of every ListAsync call rather than
-    // needing a Razor component to remember to clean up after itself.
-    private readonly List<string> _thumbnailBlobUrls = [];
+    // Thumbnails resolve to blob: object URLs, which the browser keeps in memory until they're revoked.
+    // This store lives as long as the app, and pages list the modules while another part of the page still
+    // shows the covers of an earlier list. So a module's URL is made once and shared by every list, and is
+    // revoked only when that copy of the module has been replaced or removed.
+    private readonly Dictionary<string, (string Sha256, string Url)> _thumbnails = [];
 
     private async Task<IJSObjectReference> ModuleAsync() =>
         await js.InvokeAsync<IJSObjectReference>("import", "./_content/Masterwork.App.Shared/moduleStore.js");
@@ -58,25 +56,23 @@ public sealed class IndexedDbModuleStore(IJSRuntime js, IModuleLoader loader, IA
     {
         var jsModule = await ModuleAsync();
 
-        foreach (var url in _thumbnailBlobUrls)
-        {
-            await jsModule.InvokeVoidAsync("revokeObjectUrl", url);
-        }
-        _thumbnailBlobUrls.Clear();
-
         var rows = await jsModule.InvokeAsync<ModuleMetaSummary[]>("listModuleMeta");
+
+        foreach (var (id, thumbnail) in _thumbnails.ToList())
+        {
+            if (!rows.Any(m => m.Id == id && m.Sha256 == thumbnail.Sha256))
+            {
+                _thumbnails.Remove(id);
+                await jsModule.InvokeVoidAsync("revokeObjectUrl", thumbnail.Url);
+            }
+        }
+
         var result = new List<InstalledModule>(rows.Length);
         foreach (var m in rows)
         {
             var manifest = m.ManifestYaml is null ? null : new ManifestParser().Parse(m.ManifestYaml);
 
-            var thumbnailUrl = manifest is null
-                ? null
-                : await ModuleThumbnailResolver.ResolveAsync(new IndexedDbModuleAssetSource(jsModule, m.Id), manifest.Thumbnail?.Image);
-            if (thumbnailUrl is not null)
-            {
-                _thumbnailBlobUrls.Add(thumbnailUrl);
-            }
+            var thumbnailUrl = manifest is null ? null : await ThumbnailUrlAsync(jsModule, m, manifest);
 
             result.Add(new InstalledModule(m.Id, m.Version, m.Languages, m.Sha256, thumbnailUrl, manifest?.Dependencies ?? [], manifest?.DefaultLocale ?? ModuleLocales.Default, InstalledModule.VoiceLanguagesOf(manifest))
             {
@@ -86,6 +82,30 @@ public sealed class IndexedDbModuleStore(IJSRuntime js, IModuleLoader loader, IA
         }
 
         return result;
+    }
+
+    private async Task<string?> ThumbnailUrlAsync(IJSObjectReference jsModule, ModuleMetaSummary module, ModuleManifest manifest)
+    {
+        if (_thumbnails.TryGetValue(module.Id, out var known) && known.Sha256 == module.Sha256)
+        {
+            return known.Url;
+        }
+
+        var url = await ModuleThumbnailResolver.ResolveAsync(new IndexedDbModuleAssetSource(jsModule, module.Id), manifest.Thumbnail?.Image);
+        if (url is null)
+        {
+            return null;
+        }
+
+        // Another list may have made one in the meantime.
+        if (_thumbnails.TryGetValue(module.Id, out known) && known.Sha256 == module.Sha256)
+        {
+            await jsModule.InvokeVoidAsync("revokeObjectUrl", url);
+            return known.Url;
+        }
+
+        _thumbnails[module.Id] = (module.Sha256, url);
+        return url;
     }
 
     /// <inheritdoc/>
