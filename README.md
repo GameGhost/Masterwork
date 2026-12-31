@@ -34,9 +34,9 @@ Playable modules (converted scenarios) live in the separate
 ## Getting the app
 
 - **Web:** play *My Father's Work* at <https://myfatherswork.masterworkapp.com>, nothing to install.
-- **Windows and Android:** download the latest build from [Releases](../../releases): a portable
-  Windows zip and an Android APK for side-loading. Microsoft Store and Google Play listings are on
-  the way.
+- **Windows:** get it from the [Microsoft Store](https://apps.microsoft.com/detail/9NV069JSK450).
+- **Windows and Android, by hand:** download the latest build from [Releases](../../releases): a portable
+  Windows zip and an Android APK for side-loading. A Google Play listing is on the way.
 
 The app lists the available scenarios and installs them itself. To install a scenario by hand
 instead, download its `.mwm` file from

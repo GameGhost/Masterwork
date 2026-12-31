@@ -17,7 +17,7 @@ as with `site/privacy.html`.
 | Website | `https://masterworkapp.com` |
 | Support email | `support@masterworkapp.com` |
 | Privacy policy | `https://masterworkapp.com/privacy.html` |
-| Languages | App: English, French. Scenarios: English |
+| Languages | App and scenarios: English, French. Narration: English |
 
 ## Listing text — Draft
 

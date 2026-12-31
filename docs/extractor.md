@@ -404,7 +404,7 @@ dotnet run --project src/Masterwork.Extractor -- reconcile <english-extract-dir>
 
 | Argument / option | Description |
 |---|---|
-| `<english-extract-dir>` | A fresh English extraction of the module's `.source/*.cs`, with the module's usual options. It reproduces the live `en-US.restext` exactly, so its structure carries the live keys. |
+| `<english-extract-dir>` | A fresh English extraction of the module's `.source/*.cs`, with the module's usual options. It reproduced the live `en-US.restext` exactly when the import ran, so its structure carried the live keys. The English has been edited since, so review a re-run's output by hand against `fr.restext`. |
 | `<french-extract-dir>` | The French script extracted with the same options. Its restext is still named `en-US.restext`. |
 | `<module-dir>` | The live module. Its `en-US.restext`, and `en-US.overrides.restext` if it has one, are the target keys. Only the outputs below are written into it. |
 | `--out <file>` | Restext output. Default: `<module-dir>/<locale>.restext`. |

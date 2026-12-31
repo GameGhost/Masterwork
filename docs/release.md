@@ -23,6 +23,7 @@ The display version is `VersionPrefix` in the root `Directory.Build.props`; Andr
   that share the same display version — Android treats `versionCode` as the sole
   update/downgrade signal, so a repeat value means the Play Store / sideload install will refuse to
   treat the new APK as an update.
+  `release.ps1` refuses to build a version code the last release tag already used.
 
 Commit the version bump with (or ahead of) whatever change is driving the release.
 
@@ -56,14 +57,22 @@ on the remote.
 
 ## 2. Build the release artifacts
 
-**Run this yourself, in a terminal Claude Code doesn't share** — it asks for the Android signing
-passwords. Claude Code can prepare everything else and check the results afterwards.
+**Run this yourself, in a terminal Claude Code doesn't share**: it asks for the signing passwords.
+Claude Code can prepare everything else and check the results afterwards.
 
 ```powershell
+# The app and the content together:
+./scripts/release.ps1 -ContentTag v<MODULES-VERSION>
+# The app alone:
 ./scripts/release.ps1
 ```
 
-It runs the tests, then builds every target into `artifacts\<VERSION>\` with a `SHA256SUMS.txt`:
+It asks for every password at the start and tries each one on its key, so a mistyped one is asked for again
+at once and the rest runs unattended. It publishes nothing. With `-ContentTag`, step 4's packages and step
+5's catalog are built and signed too, into `artifacts\modules-<TAG>\`.
+
+It runs the tests, then builds every target into `artifacts\<VERSION>\`, with a `SHA256SUMS.txt` that lists
+the two files the GitHub release carries:
 
 | File | What it is | Goes to |
 |---|---|---|
@@ -90,9 +99,9 @@ flags can't be forgotten:
   `obj\Store\` so its package identity never reaches the portable build. The identity comes from the
   flavor's `Store*` properties (step 6); the build stops with an error if they're empty.
 - **Android signing**: the APK is signed with `masterwork-release.keystore` and the AAB with
-  `masterwork-upload.keystore`. The script reads each password without echoing it, passes the APK's as
-  an environment variable and the AAB's as a temporary file (an AAB can't take `env:`), and deletes
-  both afterwards. It also clears the Android `bin`/`obj` Release folders first, because an incremental
+  `masterwork-upload.keystore`. The script reads each password without echoing it, passes the APK's and the
+  content's as an environment variable and the AAB's as a temporary file (an AAB can't take `env:`), and
+  deletes them afterwards. It also clears the Android `bin`/`obj` Release folders first, because an incremental
   build once skipped re-signing and still produced a plausible-looking file.
 - **Every Android artifact is checked** against the certificate in the keystore it was meant for. A
   build missing `AndroidKeyStore=true` silently signs with the debug key (`CN=Android Debug`) instead;
@@ -128,6 +137,17 @@ This creates `masterwork-upload.keystore` in the repository root, beside `master
 That's where `release.ps1` looks for both. `*.keystore` is gitignored. Back up both keystores and
 their passwords outside the working tree.
 
+## Publishing order
+
+Publishing the app and the content together, for a content release that needs the new app:
+
+1. **Modules GitHub release** (step 4). Nothing points at it yet, so players see no change.
+2. **Merge the release branch into `main`.** The push deploys the web app. Wait for `Deploy web app`.
+3. **App GitHub release** (step 3), tagged on that merge.
+4. **Catalog** (step 5). The push redeploys the site with the new content. From here on, an app older than
+   the catalog needs can't list scenarios until it's updated.
+5. **Stores** (steps 6 and 7), last, so a reviewer who installs a scenario gets the new content.
+
 ## 3. GitHub Release — Masterwork
 
 Tag format: `v<VERSION>` (e.g. `v0.1.1`), matching `VersionPrefix`.
@@ -140,13 +160,11 @@ $a = "artifacts\<VERSION>"
 gh release create v<VERSION> `
   "$a\Masterwork-<VERSION>-win-x64.zip" `
   "$a\Masterwork-<VERSION>-android.apk" `
+  "$a\SHA256SUMS.txt" `
   --repo GameGhost/Masterwork `
   --title "v<VERSION>" `
   --notes-file <approved notes file>
 ```
-
-Upload a `SHA256SUMS.txt` holding only those two lines, rather than the script's full one, which also
-lists the store packages.
 
 Release notes template (see `v0.1.0`'s release for a full example):
 
@@ -175,35 +193,24 @@ First run the play check on every module ([passage-tests.md](passage-tests.md#th
 dotnet run -c Release --project src\Masterwork.ModulePacker -- playcheck ..\Masterwork-Modules
 ```
 
-Then, from `Masterwork-Modules`:
+Then pack, sign and check everything. `release.ps1 -ContentTag` (step 2) does this; to do it alone, run
+this from `Masterwork-Modules`, in your own terminal (it asks for the signing password):
 
 ```powershell
-# Content signing — the release bundles must be signed, or players get an "unsigned content"
-# prompt on every install. The .pfx is the maintainer's private key; never commit it.
-$env:MASTERWORK_SIGNING_PASSWORD = "<pfx password>"
+.\scripts\release.ps1 v<VERSION>
+```
 
-# Two runs: repack.ps1 defaults to -Mode module and packs ONLY module directories. The asset pack
-# needs its own -Mode asset run — a bare repack.ps1 leaves mwf-common-assets.mwassets untouched.
-.\scripts\repack.ps1 -SignWith <path>\masterwork-signing.pfx
-.\scripts\repack.ps1 -Mode asset -SignWith <path>\masterwork-signing.pfx
+It packs every module, asset pack and voice pack, signs them, builds and signs the catalog, and fails unless
+each file verifies as signed by the publisher the app pins. It refuses to run with uncommitted changes. To
+publish the packages:
 
-Remove-Item env:\MASTERWORK_SIGNING_PASSWORD
-
-# Verify every bundle before it goes out — each must report Valid with the expected thumbprint.
-# Unsigned means a -SignWith run was missed; Invalid means the file changed after signing.
-Get-ChildItem *.mwm, *.mwassets | ForEach-Object {
-  dotnet run --project ..\Masterwork\src\Masterwork.ModulePacker -- verify $_.FullName
-}
-
+```powershell
+$c = "..\Masterwork\artifacts\modules-v<VERSION>"
 gh release create v<VERSION> `
-  "cost-of-disease.mwm" `
-  "fear-of-the-unknown.mwm" `
-  "a-time-of-war.mwm" `
-  "my-fathers-work-template.mwm" `
-  "mwf-common-assets.mwassets" `
+  (Get-ChildItem $c -File | ForEach-Object FullName) `
   --repo GameGhost/Masterwork-Modules `
   --title "v<VERSION>" `
-  --notes "<what changed in the module content>"
+  --notes-file <approved notes file>
 ```
 
 The thumbprint every bundle reports must match the flavor's pinned `PublisherThumbprint` in the app
@@ -222,7 +229,7 @@ two are one decision, so they move together or not at all.
 The catalog that makes these installable from inside the app is published separately, in step 5 —
 after this step, never before.
 
-All four module bundles ship together even though `my-fathers-work-template` isn't a playable
+The voice packs ship here too. All four module bundles ship together even though `my-fathers-work-template` isn't a playable
 scenario (it's a design/reference module) — since v0.2.0, every Modules release includes it
 alongside the three scenarios rather than treating it as a separate, unbundled artifact.
 `mwf-common-assets.mwassets` ships alongside them too — all four modules declare it as a
@@ -241,20 +248,14 @@ This is what makes the release installable from inside the app. It runs **after*
 are named by release tag, so publishing the catalog first would point players at files that aren't
 uploaded yet.
 
+Step 4 already built and signed the catalog, from the same files it packed. Upload those files, not repacked
+ones: the catalog lists their exact hashes. From `Masterwork-Modules`, on an up-to-date `main`:
+
 ```powershell
-# From Masterwork-Modules, using the bundles just uploaded. The tag argument must match step 4's
-# release tag — it becomes the first path segment of every entry.
-dotnet run --project ..\Masterwork\src\Masterwork.ModulePacker -- catalog `
-  .catalog\catalog.json "My Father's Work — Official Content" v<VERSION> `
-  cost-of-disease.mwm fear-of-the-unknown.mwm a-time-of-war.mwm `
-  mwf-common-assets.mwassets
-
-# Sign it — the app won't install from a catalog it can't verify.
-dotnet run --project ..\Masterwork\src\Masterwork.ModulePacker -- signfile `
-  .catalog\catalog.json <path>\masterwork-signing.pfx "<pfx password>"
-
-# Must report Valid, with the same thumbprint the bundles carry.
-dotnet run --project ..\Masterwork\src\Masterwork.ModulePacker -- verifyfile .catalog\catalog.json
+$c = "..\Masterwork\artifacts\modules-v<VERSION>\catalog"
+Remove-Item .catalog\* -Recurse
+Copy-Item $c\* .catalog -Recurse
+dotnet run --project ..\Masterwork\src\Masterwork.ModulePacker -- verifyfile .catalog\catalog.json   # Valid
 
 git add .catalog/
 git commit -m "catalog: v<VERSION>"
@@ -272,7 +273,7 @@ browsed or installed directly, only pulled in as a module's dependency. The comm
 other image in `.catalog/thumbnails/` (a retired module's art, or a `.png` replaced by a `.webp`), so
 `git add .catalog/` stages those deletions and nothing the catalog no longer references stays published.
 
-Voice packs (`.mwvoices`) go on the same command line as everything else. The catalog lists one
+The catalog lists one
 version of each package, so passing several versions of one pack (or module) keeps only the latest.
 
 **Pushing the catalog publishes it.** Players never read it from GitHub: each flavor's site serves its
@@ -293,10 +294,9 @@ Each entry also carries a `thumbnail_sha256`. The app caches thumbnails by that 
 refresh that doesn't change the art re-downloads nothing — which matters, since the thumbnails are
 by far the largest thing a browse view fetches.
 
-**The order of the package arguments is the order players see.** Entries are written in the order
-the files are passed, and the app lists a source's modules in exactly that order — so arrange them
-deliberately rather than alphabetically. Asset packs can go anywhere; they're never listed on their
-own.
+**The order of the entries is the order players see.** It's the `$scenarios` list in
+`Masterwork-Modules/scripts/release.ps1`: arrange it deliberately rather than alphabetically, and add a new
+scenario there. Asset and voice packs come after; they're never listed on their own.
 
 Each entry's hash and size are measured from the bundle bytes themselves, and its browse metadata
 (title, description, languages, player count, playtime, dependencies) is read from that package's own
@@ -306,9 +306,9 @@ describes.
 Two properties worth knowing:
 
 - **Only republished entries need to move.** Entry paths start with the release tag, so a module that
-  didn't change this cycle can keep pointing at the tag it was last published under. Passing every
-  bundle (as above) is the simple case; a partial release means listing only what changed and
-  carrying the unchanged entries forward.
+  didn't change this cycle can keep pointing at the tag it was last published under. The
+  script lists every package under the new tag; a partial release means building the catalog by hand
+  (`ModulePacker catalog`, then `signfile`) and carrying the unchanged entries forward.
 - **Rolling back is reverting the catalog commit.** The releases themselves stay put, so a rollback
   never removes content anyone already installed — it just stops offering the newer version. The
   revert's push redeploys the site like any other catalog push.
@@ -330,16 +330,28 @@ Two properties worth knowing:
 
 ### Each release
 
-1. `artifacts\<VERSION>\Masterwork-<VERSION>.msixupload` from step 2. Its package version is
-   `<VERSION>.0` (the Store reserves the fourth part), and each submission's must be higher than the
-   last, so a resubmission of the same display version needs a version bump.
-2. Optional local check: the Windows App Certification Kit (`appcert.exe`, from the full Windows SDK).
-   Partner Center runs the same certification on upload.
-3. Create a submission: upload the package, and fill in or confirm the listing from
-   `docs/store-listing.md`, the age rating questionnaire, pricing (free), and the privacy policy
-   (`https://masterworkapp.com/privacy.html`). Partner Center asks why the app declares
-   `runFullTrust`: it's a desktop app (.NET MAUI on the Windows App SDK) that runs as an ordinary
-   full-trust process.
+Partner Center is <https://partner.microsoft.com/dashboard>. Its labels move around; the order below doesn't.
+
+1. Open **Apps and games › Masterwork: My Father's Work** and choose **Start update** (or **Update**) on the
+   product's overview. This makes a new submission that starts as a copy of the last one, so the age rating,
+   pricing and privacy policy carry over.
+2. **Packages**: drag in `artifacts\<VERSION>\Masterwork-<VERSION>.msixupload` and wait for it to validate.
+   It lists x64 and arm64, version `<VERSION>.0`. Remove the old version's package if the page still shows it.
+   - Each submission's version must be higher than the last, and the Store reserves the fourth part, so a
+     resubmission with a changed package needs a version bump.
+   - A warning about the restricted capability `runFullTrust` is expected.
+3. **Store listings › English**: paste "What's new in this version", and bring the description into line with
+   `docs/store-listing.md` if it changed. Replace screenshots that no longer look like the app.
+4. **Submission options**: if it asks why the app declares `runFullTrust`: it's a desktop app (.NET MAUI on
+   the Windows App SDK) that runs as an ordinary full-trust process. Leave publishing on "as soon as it
+   passes certification".
+5. **Submit for certification** ("Submit to the Store"). It usually takes from a few hours to three business
+   days, and Partner Center emails the result.
+6. When it's live, update the app from the Store on one machine, and check that the main menu shows
+   `<VERSION>` and New Game lists the scenarios.
+
+To check the package before uploading, run the Windows App Certification Kit (`appcert.exe`, from the full
+Windows SDK). Partner Center runs the same certification on upload.
 
 A Store install keeps its data in its package folder, `%LOCALAPPDATA%\Packages\<package family
 name>\LocalState\` (log under `logs\`), separate from the portable build's. The two never share
@@ -411,11 +423,24 @@ Google's identity and device verification must finish before anything can be pub
 
 ### Each release
 
-1. `ApplicationVersion` (step 0) must be higher than any version code already uploaded, to any track.
-2. Upload `artifacts\<VERSION>\Masterwork-<VERSION>-android.aab` to the track, with release notes
-   ("What's new", 500 characters).
-3. In **App bundle explorer**, check the DEX optimization, shrinking and obfuscation percentages
+Play Console is <https://play.google.com/console>. Its labels move around; the order below doesn't.
+
+1. Open the app, then **Test and release › Testing › Closed testing**, and **Manage track** on the track the
+   testers are in. (Once the app has production access, use **Production** instead.)
+2. **Create new release**, and upload `artifacts\<VERSION>\Masterwork-<VERSION>-android.aab`. Its version
+   code (`ApplicationVersion`, step 0) must be higher than any already uploaded, to any track.
+   - "Signed with the wrong key" means the upload key isn't the one Play has: see One-time setup, step 2.
+3. **Release name**: `<VERSION>`. **Release notes**: the "What's new" text, at most 500 characters, between
+   the language tags the box already holds.
+4. **Next**, read the warnings (a missing deobfuscation file is only advice), then **Save**.
+5. **Publishing overview › Send changes for review**. Nothing reaches testers until this is done.
+6. In **App bundle explorer**, check the DEX optimization, shrinking and obfuscation percentages
    (Google Play expects at least 25% of each for an app this size).
+7. When it's approved, update on a tester's device through the opt-in link, and check that the main menu shows
+   `<VERSION>`.
+
+A new release to the same closed track doesn't restart the 14 days: they count how long testers have been
+opted in.
 
 ## 8. Post-release checklist
 

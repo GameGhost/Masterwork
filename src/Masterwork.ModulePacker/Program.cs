@@ -27,6 +27,7 @@ void PrintUsage()
     Console.Error.WriteLine("  Masterwork.ModulePacker catalog <output.json> <source-title> <release-tag> <package-file> [package-file ...]");
     Console.Error.WriteLine("      Entry paths become <release-tag>/<file name>. Sign the result with 'signfile'.");
     Console.Error.WriteLine("  Masterwork.ModulePacker signfile <file> <pfx-file> <pfx-password>");
+    Console.Error.WriteLine("      A password given as env:NAME is read from the environment variable NAME, which keeps it off the command line.");
     Console.Error.WriteLine("      Writes a detached <file>.sig beside it.");
     Console.Error.WriteLine("  Masterwork.ModulePacker verifyfile <file>");
     Console.Error.WriteLine("      Checks <file> against its <file>.sig sibling.");
@@ -105,7 +106,7 @@ if (mode == "gencert")
 
     var subject = args[1];
     var pfxPath = args[2];
-    var password = args[3];
+    var password = SigningPassword.Resolve(args[3]);
     var years = args.Length > 4 ? int.Parse(args[4]) : 1;
 
     var cert = SelfSignedCertificateGenerator.Create(subject, years);
@@ -132,7 +133,7 @@ if (mode == "sign")
 
     var packagePath = args[1];
     var pfxPath = args[2];
-    var password = args[3];
+    var password = SigningPassword.Resolve(args[3]);
     var outputPath = args.Length > 4 ? args[4] : packagePath;
 
     if (!File.Exists(packagePath))
@@ -253,7 +254,7 @@ if (mode == "signfile")
 
     var filePath = args[1];
     var pfx = args[2];
-    var pfxPassword = args[3];
+    var pfxPassword = SigningPassword.Resolve(args[3]);
 
     if (!File.Exists(filePath))
     {
