@@ -52,7 +52,7 @@
          Android build, even between the same display version — Android treats versionCode as the sole
          update/downgrade signal. -->
     <ApplicationDisplayVersion>$(VersionPrefix)</ApplicationDisplayVersion>
-    <ApplicationVersion>8</ApplicationVersion>
+    <ApplicationVersion>9</ApplicationVersion>
 
     <!-- Unpackaged (the portable zip) unless this is a Microsoft Store build; see below. -->
     <WindowsPackageType Condition="'$(StorePackage)' != 'true'">None</WindowsPackageType>
