@@ -6,14 +6,12 @@ using Masterwork.Engine;
 using Masterwork.Engine.Rendering;
 using Masterwork.ModuleFormat;
 using Microsoft.AspNetCore.Components;
-using Microsoft.AspNetCore.Components.HtmlRendering.Infrastructure;
-using Microsoft.AspNetCore.Components.RenderTree;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.JSInterop;
 
-// Finding the child component that raises an event means reading render tree frames, which Blazor marks as internal.
+// The static renderer is in a namespace Blazor marks as internal.
 #pragma warning disable BL0006
 
 namespace Masterwork.Tests;
@@ -111,8 +109,7 @@ public class PlayQuitTests
                 module, page._urls.Source("assets/images/own.png"), [page._urls.Source("assets/images/shared.png")], StyleCss: null)
                 .WithPreloadedAssetsAsync(page._urls);
             page.State.Start("m", "1.0.0", "en-US", content, new GameSession(module, masterSeed: 1), new SessionVoice(null));
-            await page._renderer.Dispatcher.InvokeAsync(
-                () => page._renderer.BeginRenderingComponent(typeof(Play), ParameterView.Empty).QuiescenceTask);
+            await page._renderer.OpenAsync<Play>();
             Assert.Equal(2, page._urls.Live.Count);
             return page;
         }
@@ -184,28 +181,5 @@ public class PlayQuitTests
         public Task SaveAsync(SaveEntry entry, string json) => Task.CompletedTask;
         public Task DeleteAsync(string id) => Task.CompletedTask;
         public Task ExportAsync(string id, string fileName, string json) => Task.CompletedTask;
-    }
-
-    /// <summary>Static HTML rendering, plus finding a component on the page.</summary>
-    private sealed class PageRenderer(IServiceProvider services, ILoggerFactory loggerFactory) : StaticHtmlRenderer(services, loggerFactory)
-    {
-        public T Find<T>() where T : IComponent => FindIn<T>(componentId: 0).Single();
-
-        private IEnumerable<T> FindIn<T>(int componentId) where T : IComponent
-        {
-            var range = GetCurrentRenderTreeFrames(componentId);
-            foreach (var frame in range.Array.Take(range.Count).Where(f => f.FrameType == RenderTreeFrameType.Component).ToList())
-            {
-                if (frame.Component is T found)
-                {
-                    yield return found;
-                }
-
-                foreach (var inner in FindIn<T>(frame.ComponentId))
-                {
-                    yield return inner;
-                }
-            }
-        }
     }
 }

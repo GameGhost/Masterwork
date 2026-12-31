@@ -57,6 +57,9 @@ Tick these off in order; each step's expected result is in italics.
   pack's size. Back returns to New Game. Play without narration starts silent. Download installs it,
   then starts with "French reader, pack fr version 1.0.0".*
 - [ ] Play on to the third passage in French. *No narration player there: fr v1.0.0 has a gap.*
+- [ ] Install the en-US pack from Manage Modules and play in English. *Choose a voice offers "Pack reader
+  (replaces built-in)" and "Second reader" before the game starts. Back returns to New Game with no save
+  made. Continue starts with the voice chosen, which is preselected next time.*
 
 **In-game Options**
 - [ ] *Voice Language lists None and the module's languages only, with no Best match or Same as
@@ -67,7 +70,7 @@ Tick these off in order; each step's expected result is in italics.
   voice language is kept: after Save and Quit and Continue, it asks about that pack again.*
 
 **Override, tracks, refusals**
-- [ ] Install the en-US pack from Manage Modules and play in English. *"English pack reader, replacing
+- [ ] With the en-US pack installed, play in English. *"English pack reader, replacing
   the built-in one". The track picker offers "Pack reader (replaces built-in)" and "Second reader";
   switching loads the other one without autoplay.*
 - [ ] Install the conflict pack. *Refused: it adds a voice track the en-US pack already installed.*

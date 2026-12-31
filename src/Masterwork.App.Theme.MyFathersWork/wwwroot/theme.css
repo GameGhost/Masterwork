@@ -1211,17 +1211,17 @@ body {
 }
 
 /* Same closed-control treatment as the settings dialog's own dropdowns (see that rule's comment for
-   why only the closed box is reachable). Sized down to fit inline in the header row. Greyscale when
-   disabled (a module with only one language), same convention as every other disabled control. */
+   why only the closed box is reachable). Sized down to fit inline in the header row. */
 .mws-module-language {
-    position: static;
     height: 2rem;
+    min-width: 6.2rem;
+    padding: 0 1.8rem 0 0.5rem;
+    background-size: 1.4rem;
     font-size: 0.85rem;
 }
 
-.mws-module-language:disabled {
-    filter: grayscale(1);
-    cursor: default;
+.mws-module-language-field {
+    color: #e8c9a0;
 }
 
 /* Play -- icon-only, same "graphical trigger, aria via visually-hidden text" pattern as the
@@ -1296,6 +1296,15 @@ body {
         order: 2;
         justify-content: flex-end;
     }
+
+    .mws-module-start {
+        flex: 1 1 100%;
+        justify-content: flex-end;
+    }
+
+    .mws-scenario-play-button {
+        width: 3rem;
+    }
 }
 
 /* -- Landscape (short viewport) -----------------------------------------------------------------
@@ -1344,6 +1353,46 @@ body {
         width: 0;
         margin-right: 1rem;
     }
+}
+
+/* -- Voice step (VoiceStep.razor) ----------------------------------------------------------------
+ * The same framed panel as the detail well above. The radio art is what the modules use for their
+ * own radio inputs. */
+.mws-voice-step {
+    padding: 1em 1.2em;
+    background: rgba(18, 15, 13, 0.55);
+    border: 7px silver solid;
+    border-image-source: url('images/module-select/hub-section-border.webp');
+    border-image-slice: 14;
+    border-image-width: 7px;
+    border-image-repeat: stretch;
+    border-radius: 15px;
+    scrollbar-width: thin;
+    scrollbar-color: grey transparent;
+}
+
+.mws-voice-step h2 {
+    color: #ffbc53;
+    font-family: 'Germania One', 'Averia Libre', serif;
+    font-size: 1.7em;
+}
+
+.mws-voice-step-tracks {
+    font-size: 1.15rem;
+}
+
+.mws-voice-step-tracks input[type="radio"] {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 2.25rem;
+    height: 2.25rem;
+    margin: 0;
+    background: url('images/ui/radio_unselected.webp') center / contain no-repeat;
+    cursor: pointer;
+}
+
+.mws-voice-step-tracks input[type="radio"]:checked {
+    background-image: url('images/ui/radio_selected.webp');
 }
 
 /* -- Manage Modules / Continue (ManageModules.razor, ContinueList.razor) -----------------------

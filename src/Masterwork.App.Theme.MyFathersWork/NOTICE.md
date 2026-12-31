@@ -20,10 +20,11 @@ release.
 Some files under `wwwroot/images/ui/` (`button_brown.webp`, `button_green.webp`, `button_red.webp`,
 `button_question.webp`, `slider_base.webp`, `slider_button.webp`, `checkbox_outline.webp`,
 `checkbox_checkmark.webp`, `input_small.webp`, `input_large.webp`, `button_back_orange.webp`, `button_forward_orange.webp`,
-`arrow_left.webp`, `arrow_right.webp`),
+`arrow_left.webp`, `arrow_right.webp`, `radio_selected.webp`, `radio_unselected.webp`),
 `wwwroot/images/backgrounds/` (`border.webp`, `panel_general.webp`, `panel_general_small.webp`),
 `wwwroot/images/module-select/` (`hub-section-border.webp`, `leather-background.webp`), and
-`wwwroot/images/help/` (`popup-parchment-border.webp`) were copied from `my-fathers-work-template`'s (or, for `input_large.webp`, `mwf-common-assets`')
+`wwwroot/images/help/` (`popup-parchment-border.webp`) were copied from `my-fathers-work-template`'s (or, for `input_large.webp`, `radio_selected.webp` and
+`radio_unselected.webp`, `mwf-common-assets`')
 already-cropped/processed versions of the same underlying Renegade Game Studios source art
 (`Masterwork-Modules` repo) rather than re-derived from `Reference/` directly — same provenance,
 just via an already-processed copy.

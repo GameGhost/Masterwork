@@ -134,9 +134,11 @@ public static class AppUiCultures
 {
     public const string Default = "en-US";
 
+    private static readonly string[] Codes = [Default, "fr"];
+
     /// <summary>Culture code → display name, in the order shown in the Options dropdown.</summary>
     public static readonly IReadOnlyList<(string Code, string DisplayName)> Supported =
-        [.. new[] { Default, "fr" }.Select(code => (code, LanguageNames.Native(code)))];
+        [.. Codes.Select(code => (code, LanguageNames.InList(code, Codes)))];
 
     /// <summary>
     /// The UI language in effect (the culture <see cref="AppSettingsApplier.ApplyCulture"/> set), or

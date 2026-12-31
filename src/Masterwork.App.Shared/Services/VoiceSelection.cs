@@ -72,6 +72,17 @@ public static class VoiceSelection
         return null;
     }
 
+    /// <summary>
+    /// The tracks a playthrough narrated in <paramref name="voice"/> can choose between: every one in
+    /// its language, matched as <see cref="Select(SessionVoice, AppSettings, string, IReadOnlyList{VoiceTrack})"/>
+    /// matches it. Empty for no narration.
+    /// </summary>
+    public static IReadOnlyList<VoiceTrack> Choices(SessionVoice voice, IReadOnlyList<VoiceTrack> tracks)
+    {
+        var language = SelectVoiceLanguage(voice.Language ?? None, null, null, null, tracks);
+        return [.. tracks.Where(t => t.Language == language)];
+    }
+
     /// <summary>The track to play in <paramref name="voiceLanguage"/>: <paramref name="preferredTrackId"/> if that language has it, else its first track. <see langword="null"/> under None.</summary>
     public static VoiceTrack? SelectTrack(string? voiceLanguage, IEnumerable<VoiceTrack> tracks, string? preferredTrackId)
     {

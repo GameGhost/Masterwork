@@ -111,13 +111,13 @@
   <data name="Help_Saves_ImportExport" xml:space="preserve"><value>"Export" writes a save to a file you can keep or move to another device. "Import Save" adds such a file to the list, and warns you first if its module isn't installed or is a different version.</value></data>
   <data name="Help_LanguagesNarration_Title" xml:space="preserve"><value>Languages and Narration</value></data>
   <data name="Help_LanguagesNarration_App" xml:space="preserve"><value>"App Language", in Settings on the main menu, is the language of the app's own menus and help.</value></data>
-  <data name="Help_LanguagesNarration_Text" xml:space="preserve"><value>A game's text language is the one its story, instructions and in-game text appear in. Pick it on the New Game screen, beside the module's title; it stays the same for the whole game. "Preferred Module Language" in Settings picks it for you when the module has that language ("Same as app", the default, means the app language); otherwise the module's default language is used.</value></data>
-  <data name="Help_LanguagesNarration_Voice" xml:space="preserve"><value>A game's voice language is the language of its spoken narration, or "None". Pick it beside the text language when the module has narration. "Voice Language" in Settings preselects it:</value></data>
+  <data name="Help_LanguagesNarration_Text" xml:space="preserve"><value>A game's text language is the one its story, instructions and in-game text appear in. When the module has more than one, pick it under "Text" on the New Game screen; it stays the same for the whole game. "Preferred Module Language" in Settings picks it for you when the module has that language ("Same as app", the default, means the app language); otherwise the module's default language is used.</value></data>
+  <data name="Help_LanguagesNarration_Voice" xml:space="preserve"><value>A game's voice language is the language of its spoken narration, or "None". When the module has narration, pick it under "Voice" on the New Game screen. "Voice Language" in Settings preselects it:</value></data>
   <data name="Help_LanguagesNarration_VoiceBestMatch" xml:space="preserve"><value>"Best match" (the default): the text language, else the app language, else the module's default language, whichever has narration.</value></data>
   <data name="Help_LanguagesNarration_VoiceSameAsModule" xml:space="preserve"><value>"Same as module": the text language only.</value></data>
   <data name="Help_LanguagesNarration_VoiceNone" xml:space="preserve"><value>"None": no narration.</value></data>
   <data name="Help_LanguagesNarration_VoiceSpecific" xml:space="preserve"><value>A specific language: narration in that language only.</value></data>
-  <data name="Help_LanguagesNarration_InGame" xml:space="preserve"><value>During a game, the options button changes that game's voice language. "Voice" picks the voice track, one reader's recordings, when a language has more than one. Each game keeps its own choice, and its saves remember it.</value></data>
+  <data name="Help_LanguagesNarration_InGame" xml:space="preserve"><value>When the voice language has more than one voice track (one reader's recordings), you choose a voice before the game starts, and the app preselects it next time. During a game, the options button changes the voice language, and "Voice" picks the voice track. Changing the language keeps the same voice track if the new language has it, else uses its first. Each game keeps its own choice, and its saves remember it.</value></data>
   <data name="Help_LanguagesNarration_Audio" xml:space="preserve"><value>The voice language never changes music or sound effects. Narration plays at the "Sound Effects Volume", so muting sound effects mutes it too.</value></data>
   <data name="Help_ModulesVoicePacks_Title" xml:space="preserve"><value>Modules and Voice Packs</value></data>
   <data name="Help_ModulesVoicePacks_Install" xml:space="preserve"><value>New Game lists your installed modules alongside those your sources offer. Choose "Download" to install one marked "Available", or "Update to v…" for one marked "Update".</value></data>
@@ -236,6 +236,8 @@
   <data name="StartNewGame_UploadModule" xml:space="preserve"><value>Add</value></data>
   <data name="StartNewGame_SelectPrompt" xml:space="preserve"><value>Select a module to get started.</value></data>
   <data name="StartNewGame_Play" xml:space="preserve"><value>Play</value></data>
+  <data name="StartNewGame_TextLabel" xml:space="preserve"><value>Text</value></data>
+  <data name="StartNewGame_VoiceLabel" xml:space="preserve"><value>Voice</value></data>
   <data name="StartNewGame_AvailableBadge" xml:space="preserve"><value>Available</value></data>
   <data name="StartNewGame_UpdateBadge" xml:space="preserve"><value>Update</value></data>
   <data name="StartNewGame_Download" xml:space="preserve"><value>Download</value></data>
@@ -284,6 +286,9 @@
   <data name="OptionsDialog_VoiceNone" xml:space="preserve"><value>None</value></data>
   <data name="OptionsDialog_VoiceLanguageHint" xml:space="preserve"><value>Preselects the narration for a new game; each game keeps its own. Spoken narration only, never music or sound effects. Best match: the module language, else the app language, else the module's default language, whichever has narration. Same as module: the module language only. None: no narration. A specific language: narration in that language only.</value></data>
   <data name="OptionsDialog_VoiceTrack" xml:space="preserve"><value>Voice</value></data>
+  <data name="VoiceStep_Title" xml:space="preserve"><value>Choose a voice</value></data>
+  <data name="VoiceStep_Hint" xml:space="preserve"><value>You can change it during the game, in Options.</value></data>
+  <data name="VoiceStep_Continue" xml:space="preserve"><value>Continue</value></data>
   <data name="VoicePackPrompt_MissingTitle" xml:space="preserve"><value>Download narration?</value></data>
   <data name="VoicePackPrompt_MissingBody" xml:space="preserve"><value>Narration in {0} for {1} comes in a voice pack ({2}).</value></data>
   <data name="VoicePackPrompt_UnavailableTitle" xml:space="preserve"><value>Narration not installed</value></data>

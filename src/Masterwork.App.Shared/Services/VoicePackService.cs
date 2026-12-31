@@ -71,6 +71,26 @@ public sealed class VoicePackService(
     }
 
     /// <summary>
+    /// The tracks a new game of <paramref name="module"/> narrated in <paramref name="voice"/> can
+    /// choose between (<see cref="VoiceSelection.Choices"/>), from the module itself and its installed
+    /// packs. Empty for no narration, or if the packs can't be read.
+    /// </summary>
+    public async Task<IReadOnlyList<VoiceTrack>> VoiceTracksAsync(string moduleId, LoadedModule module, SessionVoice voice)
+    {
+        try
+        {
+            var packs = await voicePackStore.ListForModuleAsync(moduleId);
+            var offered = VoiceSelection.Offered(module.Version ?? "0.0.0", module.Voices, EmptyModuleAssetSource.Instance, packs);
+            return VoiceSelection.Choices(voice, [.. offered.Select(o => o.Track)]);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not list the voice tracks of {ModuleId}", moduleId);
+            return [];
+        }
+    }
+
+    /// <summary>
     /// What playing <paramref name="moduleId"/> narrated in <paramref name="language"/> needs first
     /// (<see cref="VoicePackOffers.NeedFor"/>). An update is offered only while its catalog's source
     /// can be reached; anything that can't be read counts as needing nothing.
